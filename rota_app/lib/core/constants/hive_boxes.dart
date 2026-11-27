@@ -45,3 +45,29 @@
  * - [ ] Define all SharedPreferences key constants for session and seed state tracking.
  * ============================================================================
  */
+
+enum HiveBoxes {
+  users('rota_users_box'),
+  courses('rota_courses_box'),
+  notes('rota_notes_box'),
+  savedNotes('rota_saved_notes_box'),
+  discussions('rota_discussions_box'),
+  notifications('rota_notifications'),
+  draft('rota_upload_drafts_box');
+
+  const HiveBoxes(this.boxName);
+
+  final String boxName;
+
+  static List<String> get allBoxNames =>
+      values.map((HiveBoxes box) => box.boxName).toList(growable: false);
+}
+
+abstract final class AppPrefKeys {
+  AppPrefKeys._();
+  static const String isOnBoarded = 'pref_is_onboarded';
+  static const String currentUserId = 'pref_current_user_id';
+  static const String isDbSeeded = 'pref_is_db_seeded';
+  static const String activeMockOtp = 'pref_active_mock_otp';
+  static const String notoficationsEnabled = 'pred_notifications_enabled';
+}
