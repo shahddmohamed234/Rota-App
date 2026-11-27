@@ -1,54 +1,127 @@
-/*
- * ============================================================================
- * FILE: lib/core/error/failures.dart
- * OWNER: Developer 1 (Team Lead & Core Architecture)
- * PHASE: Phase 0 — Foundation
- * ============================================================================
- *
- * PURPOSE:
- * Defines immutable, value-comparable Domain-layer `Failure` classes (plus a
- * lightweight `Either<L, R>` / `Result` functional union if `dartz`/`fpdart` is
- * not installed in `pubspec.yaml`) returned by all `Repository` interfaces and
- * `UseCase` classes to the `Cubit` state management layer.
- *
- * DEPENDS ON (Must be ready before implementing):
- * - `package:equatable/equatable.dart` (or pure Dart value equality)
- *
- * BUSINESS RULES ENFORCED:
- * - Rule 5 (Clean Layer Isolation): Domain and Presentation layers communicate
- *   errors exclusively through `Failure` subclasses without leaking Hive or
- *   platform exceptions.
- * - Rules 1–4: Dedicated failure subclasses for `.edu` domain rejection, 20 MB
- *   file size violations, non-English note blocking, and unauthorized objection
- *   review attempts.
- *
- * DETAILED IMPLEMENTATION SPECIFICATION:
- * 1. Provide a clean functional result wrapper `sealed class Either<L, R>` (with
- *    `final class Left<L, R> extends Either<L, R>` and `final class Right<L, R> extends Either<L, R>`,
- *    plus `T fold<T>(T Function(L left) onLeft, T Function(R right) onRight)`,
- *    `bool get isLeft`, `bool get isRight`) OR re-export `Either` so all Domain
- *    repositories and usecases have a rock-solid `Either<Failure, T>` contract.
- * 2. Define `abstract class Failure extends Equatable`:
- *    - `final String message;`
- *    - `final String? code;`
- *    - `const Failure(this.message, {this.code});`
- *    - `@override List<Object?> get props => [message, code];`
- * 3. Define concrete `Failure` subclasses:
- *    - `class LocalStorageFailure extends Failure` (Hive / SharedPreferences failure)
- *    - `class AuthFailure extends Failure` (Wrong password, account not found, duplicate email)
- *    - `class EduDomainGateFailure extends Failure` (Rule 1: non-`.edu`/`.edu.tr` email rejected)
- *    - `class FileSizeExceededFailure extends Failure` (Rule 2: file > 20 MB)
- *    - `class UnsupportedFileFormatFailure extends Failure` (Rule 2: not JPG/PNG/PDF)
- *    - `class PdfConversionFailure extends Failure` (Rule 2: `pdfx` page rendering failed)
- *    - `class OcrExtractionFailure extends Failure` (ML Kit text recognition failed)
- *    - `class NonEnglishLanguageFailure extends Failure` (Rule 3: holds `final String detectedLanguage;`)
- *    - `class ObjectionPermissionFailure extends Failure` (Rule 4: only Note Owner can approve/reject)
- *    - `class NotePatchFailure extends Failure` (Rule 4: failed to patch note OCR text)
- *    - `class ValidationFailure extends Failure` (General form/input validation failure)
- *
- * IMPLEMENTATION CHECKLIST (TODO):
- * - [ ] Define `Either<L, R>`, `Left<L, R>`, and `Right<L, R>` with `.fold(...)` method.
- * - [ ] Define `Failure` base class extending `Equatable`.
- * - [ ] Implement all 11 domain-specific `Failure` subclasses for Rules 1–5.
- * ============================================================================
- */
+import 'package:equatable/equatable.dart';
+
+sealed class Either<L, R> extends Equatable {
+  const Either();
+
+  bool get isLeft => this is Left<L, R>;
+  bool get isRight => this is Right<L, R>;
+
+  L? get leftOrNull => switch (this) {
+    Left<L, R>(value: final L left) => left,
+    Right<L, R>() => null,
+  };
+
+  R? get rightOrNull => switch (this) {
+    Left<L, R>() => null,
+    Right<L, R>(value: final R right) => right,
+  };
+
+  T fold<T>(T Function(L left) onLeft, T Function(R right) onRight) {
+    return switch (this) {
+      Left<L, R>(value: final L left) => onLeft(left),
+      Right<L, R>(value: final R right) => onRight(right),
+    };
+  }
+}
+
+final class Left<L, R> extends Either<L, R> {
+  final L value;
+
+  const Left(this.value);
+
+  @override
+  List<Object?> get props => <Object?>[value];
+}
+
+final class Right<L, R> extends Either<L, R> {
+  final R value;
+
+  const Right(this.value);
+
+  @override
+  List<Object?> get props => <Object?>[value];
+}
+
+abstract class Failure extends Equatable {
+  final String message;
+  final String? code;
+
+  const Failure(this.message, {this.code});
+
+  @override
+  List<Object?> get props => <Object?>[message, code];
+}
+
+class LocalStorageFailure extends Failure {
+  const LocalStorageFailure(
+    super.message, {
+    super.code = 'LOCAL_STORAGE_FAİLURE',
+  });
+}
+
+class AuthFailure extends Failure {
+  const AuthFailure(super.message, {super.code = 'AUTH_FAILURE'});
+}
+
+class EduDomainGateFailure extends Failure {
+  const EduDomainGateFailure(
+    super.message, {
+    super.code = 'EDU_DOMAIN_GATE_FAILURE',
+  });
+}
+
+class FileSizeExceededFailure extends Failure {
+  const FileSizeExceededFailure(
+    super.message, {
+    super.code = 'FILE_SIZE_EXCEEDED',
+  });
+}
+
+class UnsupportedFileFormatFailure extends Failure {
+  const UnsupportedFileFormatFailure(
+    super.message, {
+    super.code = 'UNSUPPORTED_FILE_FORMAT',
+  });
+}
+
+class PdfConversionFailure extends Failure {
+  const PdfConversionFailure(
+    super.message, {
+    super.code = 'PDF_CONVERSION_FAILURE',
+  });
+}
+
+class OcrExtractionFailure extends Failure {
+  const OcrExtractionFailure(
+    super.message, {
+    super.code = 'OCR_EXTRACTION_FAILURE',
+  });
+}
+
+class NonEnglishLanguageFailure extends Failure {
+  final String detectedLanguage;
+
+  const NonEnglishLanguageFailure(
+    super.message, {
+    required this.detectedLanguage,
+    super.code = 'NON_ENGLISH_LANGUAGE',
+  });
+
+  @override
+  List<Object?> get props => <Object?>[...super.props, detectedLanguage];
+}
+
+class ObjectionPermissionFailure extends Failure {
+  const ObjectionPermissionFailure(
+    super.message, {
+    super.code = 'OBJECTION_PERMISSION_FAILURE',
+  });
+}
+
+class NotePatchFailure extends Failure {
+  const NotePatchFailure(super.message, {super.code = 'NOTE_PATCH_FAILURE'});
+}
+
+class ValidationFailure extends Failure {
+  const ValidationFailure(super.message, {super.code = 'VALIDATION_FAILURE'});
+}
