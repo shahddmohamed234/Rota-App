@@ -1,45 +1,104 @@
-/*
- * ============================================================================
- * FILE: lib/core/services/pdf_to_image_service.dart
- * OWNER: Developer 3 (Local Persistence & On-Device ML/OCR Lead)
- * PHASE: Phase 1 — Core Services, DTOs, Utils, Shared Widgets
- * ============================================================================
- *
- * PURPOSE:
- * Uses `pdfx` (`PdfDocument.openFile`) to rasterize `.pdf` lecture note pages
- * into temporary high-resolution PNG files on disk so they can be fed into
- * Google ML Kit Text Recognition (`OcrEngineService`) and displayed in the
- * Split-View Comparator.
- *
- * DEPENDS ON (Must be ready before implementing):
- * - `lib/core/config/app_config.dart`
- * - `lib/core/error/exceptions.dart`
- *
- * BUSINESS RULES ENFORCED:
- * - Rule 2 (Dual File Format & 20 MB Cap): Google ML Kit Text Recognition only
- *   accepts raster image inputs (`InputImage`). Therefore, all uploaded `.pdf`
- *   files (<= 20 MB) MUST be rendered page-by-page to images via `pdfx` before
- *   entering the ML Kit OCR and Language ID pipeline.
- *
- * DETAILED IMPLEMENTATION SPECIFICATION:
- * 1. Create `class PdfToImageService`:
- *    - Method `Future<List<String>> renderPdfToImagePaths(String pdfFilePath, {void Function(int currentPage, int totalPages)? onPageRendered}) async`:
- *      - Step 1: Open the PDF document via `final PdfDocument doc = await PdfDocument.openFile(pdfFilePath);`.
- *      - Step 2: Determine `final int pagesCount = doc.pagesCount.clamp(1, AppConfig.maxPdfPagesToProcess);`.
- *      - Step 3: Loop `pageIndex` from `1` to `pagesCount` (1-based indexing in `pdfx`):
- *        - `final PdfPage page = await doc.getPage(pageIndex);`
- *        - Render with high-DPI scale (`page.width * AppConfig.pdfRenderScale`, `page.height * AppConfig.pdfRenderScale`, format: `PdfPageImageFormat.png`).
- *        - Write `pageImage.bytes` to a temporary file in system temp directory (`rota_pdf_page_${timestamp}_$pageIndex.png`).
- *        - Always call `await page.close();` inside a `finally` block.
- *        - Trigger `onPageRendered?.call(pageIndex, pagesCount);`.
- *      - Step 4: Call `await doc.close();` in an outer `finally` block.
- *      - Step 5: Return the ordered `List<String>` of rendered image file paths.
- *      - Catch any errors and throw `PdfRenderException('Failed to convert PDF pages to images: $e')`.
- *    - Method `Future<void> cleanupRenderedImages(List<String> tempImagePaths) async` to delete temporary files when a draft is discarded.
- *
- * IMPLEMENTATION CHECKLIST (TODO):
- * - [ ] Implement `renderPdfToImagePaths` using `pdfx` (`PdfDocument.openFile`, `getPage`, `page.render`).
- * - [ ] Ensure every `PdfPage` and `PdfDocument` is closed in `finally` blocks.
- * - [ ] Implement `cleanupRenderedImages` for temporary file cleanup.
- * ============================================================================
- */
+import 'dart:io';
+
+import 'package:path_provider/path_provider.dart';
+import 'package:pdfx/pdfx.dart';
+
+import '../config/app_config.dart';
+import '../error/exceptions.dart';
+
+/// Rasterizes uploaded PDF documents page-by-page into high-contrast temporary
+/// PNG files via `pdfx` for Google ML Kit OCR, and cleans up temporary buffers
+/// after extraction.
+class PdfToImageService {
+  final Future<Directory> Function() _tempDirectoryProvider;
+
+  /// Creates a [PdfToImageService] with an optional temporary directory provider.
+  PdfToImageService({
+    Future<Directory> Function()? tempDirectoryProvider,
+  }) : _tempDirectoryProvider = tempDirectoryProvider ?? getTemporaryDirectory;
+
+  /// Renders pages `1..N` (capped by [AppConfig.maxPdfPagesToProcess]) of
+  /// [pdfFilePath] into high-resolution PNG files and returns their paths.
+  Future<List<String>> renderPdfToImagePaths(
+    String pdfFilePath, {
+    void Function(int currentPage, int totalPages)? onPageRendered,
+  }) async {
+    PdfDocument? document;
+    final List<String> renderedPaths = <String>[];
+
+    try {
+      final File pdfFile = File(pdfFilePath);
+      if (!await pdfFile.exists()) {
+        throw PdfenderException('PDF file not found at path: $pdfFilePath');
+      }
+
+      document = await PdfDocument.openFile(pdfFilePath);
+      if (document.pagesCount <= 0) {
+        throw const PdfenderException('PDF document contains zero pages.');
+      }
+
+      final int pagesCount = document.pagesCount.clamp(
+        1,
+        AppConfig.maxPdfPagesToProcess,
+      );
+      final Directory tempDir = await _tempDirectoryProvider();
+      final int batchTimestamp = DateTime.now().microsecondsSinceEpoch;
+
+      for (int pageIndex = 1; pageIndex <= pagesCount; pageIndex++) {
+        PdfPage? page;
+        try {
+          page = await document.getPage(pageIndex);
+          final PdfPageImage? pageImage = await page.render(
+            width: page.width * AppConfig.pdfRenderScale,
+            height: page.height * AppConfig.pdfRenderScale,
+            format: PdfPageImageFormat.png,
+            backgroundColor: '#FFFFFF',
+          );
+
+          if (pageImage == null || pageImage.bytes.isEmpty) {
+            throw PdfenderException(
+              'Rendered image was empty for PDF page $pageIndex.',
+            );
+          }
+
+          final String outputPath =
+              '${tempDir.path}${Platform.pathSeparator}'
+              'rota_pdf_page_${batchTimestamp}_$pageIndex.png';
+          final File outputFile = File(outputPath);
+          await outputFile.writeAsBytes(pageImage.bytes, flush: true);
+
+          renderedPaths.add(outputFile.path);
+          onPageRendered?.call(pageIndex, pagesCount);
+        } finally {
+          await page?.close();
+        }
+      }
+
+      return renderedPaths;
+    } on PdfenderException {
+      await cleanupRenderedImages(renderedPaths);
+      rethrow;
+    } catch (error) {
+      await cleanupRenderedImages(renderedPaths);
+      throw PdfenderException(
+        'Failed to convert PDF pages to images: $error',
+      );
+    } finally {
+      await document?.close();
+    }
+  }
+
+  /// Deletes temporary rendered PNG files after OCR extraction or cancellation.
+  Future<void> cleanupRenderedImages(List<String> tempImagePaths) async {
+    for (final String path in tempImagePaths) {
+      try {
+        final File file = File(path);
+        if (await file.exists()) {
+          await file.delete();
+        }
+      } catch (_) {
+        // Best-effort cleanup of temporary page buffers.
+      }
+    }
+  }
+}

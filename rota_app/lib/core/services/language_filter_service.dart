@@ -1,54 +1,187 @@
-/*
- * ============================================================================
- * FILE: lib/core/services/language_filter_service.dart
- * OWNER: Developer 3 (Local Persistence & On-Device ML/OCR Lead)
- * PHASE: Phase 1 — Core Services, DTOs, Utils, Shared Widgets
- * ============================================================================
- *
- * PURPOSE:
- * Wraps on-device Google ML Kit Language Identification
- * (`google_mlkit_language_id`) to inspect extracted OCR text and enforce the
- * English-only gate before a lecture note can be reviewed or published.
- *
- * DEPENDS ON (Must be ready before implementing):
- * - `lib/core/config/app_config.dart`
- * - `lib/core/enums/language_filter_status.dart`
- * - `lib/core/error/exceptions.dart`
- *
- * BUSINESS RULES ENFORCED:
- * - Rule 3 (On-Device English Language Filter Gate): Before OCR text is saved
- *   or published, Google ML Kit Language ID verifies that the extracted text is
- *   written in English (`en`) with confidence >= `AppConfig.minEnglishConfidence`
- *   (0.65) and minimum text length >= 20 characters. Non-English notes are
- *   flagged with `LanguageFilterStatus.invalidNonEnglish` so the UI blocks
- *   publication and shows the "Not Valid" screen.
- *
- * DETAILED IMPLEMENTATION SPECIFICATION:
- * 1. Define value class `class LanguageIdentificationVerdict`:
- *    - `final LanguageFilterStatus status;`
- *    - `final String detectedLanguageCode;` (e.g., `'en'`, `'tr'`, `'und'`)
- *    - `final double confidence;` (0.0 to 1.0)
- *    - `final String reasonMessage;`
- *    - `bool get isEnglishValid => status == LanguageFilterStatus.validEnglish;`
- * 2. Create `class LanguageFilterService`:
- *    - Holds lazily initialized `LanguageIdentifier` from `google_mlkit_language_id`
- *      configured with `confidenceThreshold: AppConfig.minEnglishConfidence`.
- *    - Also supports an injectable optional override/fallback analyzer function
- *      for deterministic desktop/unit testing where native ML Kit channels are unavailable.
- *    - Method `Future<LanguageIdentificationVerdict> verifyEnglishText(String extractedOcrText) async`:
- *      - Step 1: Normalize whitespace and trim `extractedOcrText`.
- *      - Step 2: Check `if (cleaned.length < AppConfig.minOcrTextCharacters)` ->
- *        return `LanguageIdentificationVerdict(status: LanguageFilterStatus.insufficientText, detectedLanguageCode: 'und', confidence: 0.0, reasonMessage: 'Extracted text is too short to verify language.')`.
- *      - Step 3: Call `identifyPossibleLanguages(cleaned)` on `LanguageIdentifier`.
- *      - Step 4: Find the highest-confidence language candidate. If `languageCode == 'en'`
- *        and `confidence >= AppConfig.minEnglishConfidence`, return
- *        `LanguageIdentificationVerdict(status: LanguageFilterStatus.validEnglish, detectedLanguageCode: 'en', confidence: confidence, reasonMessage: 'Verified English lecture note.')`.
- *      - Step 5: Otherwise return `LanguageIdentificationVerdict(status: LanguageFilterStatus.invalidNonEnglish, detectedLanguageCode: topCode, confidence: topConfidence, reasonMessage: 'Detected non-English language ($topCode). Only English notes are accepted.')`.
- *    - Method `Future<void> dispose() async` — calls `_languageIdentifier.close()`.
- *
- * IMPLEMENTATION CHECKLIST (TODO):
- * - [ ] Define `LanguageIdentificationVerdict` result model.
- * - [ ] Implement `verifyEnglishText(String extractedOcrText)` using `google_mlkit_language_id`.
- * - [ ] Add `dispose()` to close native `LanguageIdentifier` resources.
- * ============================================================================
- */
+import 'package:google_mlkit_language_id/google_mlkit_language_id.dart';
+
+import '../config/app_config.dart';
+import '../enums/language_filter_status.dart';
+import '../error/exceptions.dart';
+
+/// Structured Rule 3 verification report produced by [LanguageFilterService].
+class LanguageIdentificationVerdict {
+  final LanguageFilterStatus status;
+  final String detectedLanguageCode;
+  final double confidence;
+  final String reasonMessage;
+  final List<String> flaggedExcerpts;
+
+  /// Creates an immutable [LanguageIdentificationVerdict].
+  const LanguageIdentificationVerdict({
+    required this.status,
+    required this.detectedLanguageCode,
+    required this.confidence,
+    required this.reasonMessage,
+    this.flaggedExcerpts = const <String>[],
+  });
+
+  /// Whether the OCR text passed the English-only gate and may be published.
+  bool get isEnglishValid => status == LanguageFilterStatus.validEnglish;
+}
+
+/// Rule 3 Engine: Wraps on-device Google ML Kit Language Identification to
+/// inspect OCR text document-wide and block-by-block before persistence.
+class LanguageFilterService {
+  static const int _minBlockCharsForCheck = 15;
+
+  final double _confidenceThreshold;
+  final Future<List<IdentifiedLanguage>> Function(String text)?
+  _customIdentifier;
+  LanguageIdentifier? _languageIdentifier;
+
+  /// Creates a [LanguageFilterService] using [AppConfig.minEnglishConfidence]
+  /// by default, with an optional test identifier override.
+  LanguageFilterService({
+    double? confidenceThreshold,
+    Future<List<IdentifiedLanguage>> Function(String text)? customIdentifier,
+  }) : _confidenceThreshold =
+           confidenceThreshold ?? AppConfig.minEnglishConfidence,
+       _customIdentifier = customIdentifier;
+
+  LanguageIdentifier get _identifier =>
+      _languageIdentifier ??= LanguageIdentifier(
+        confidenceThreshold: _confidenceThreshold,
+      );
+
+  /// Verifies that [extractedOcrText] is English (`en`) document-wide and
+  /// contains no high-confidence non-English blocks.
+  Future<LanguageIdentificationVerdict> verifyEnglishText(
+    String extractedOcrText,
+  ) async {
+    final String cleaned = extractedOcrText
+        .replaceAll(RegExp(r'\s+'), ' ')
+        .trim();
+
+    if (cleaned.isEmpty || cleaned.length < AppConfig.minOcrTextCharacters) {
+      return const LanguageIdentificationVerdict(
+        status: LanguageFilterStatus.insufficientText,
+        detectedLanguageCode: 'und',
+        confidence: 0.0,
+        reasonMessage: 'Extracted text is too short to verify language.',
+      );
+    }
+
+    try {
+      final List<IdentifiedLanguage> docCandidates = await _identify(cleaned);
+      final IdentifiedLanguage? topDocCandidate = _pickTopCandidate(
+        docCandidates,
+      );
+      final String docCode = topDocCandidate?.languageTag ?? 'und';
+      final double docConfidence = topDocCandidate?.confidence ?? 0.0;
+
+      final List<String> flaggedExcerpts = await _findNonEnglishBlocks(
+        extractedOcrText,
+      );
+
+      final bool docIsEnglish =
+          docCode == AppConfig.requiredLanguageCode &&
+          docConfidence >= _confidenceThreshold;
+
+      if (!docIsEnglish) {
+        return LanguageIdentificationVerdict(
+          status: LanguageFilterStatus.invalidNonEnglish,
+          detectedLanguageCode: docCode,
+          confidence: docConfidence,
+          reasonMessage:
+              'Detected non-English or undetermined language ($docCode). Only English notes are accepted.',
+          flaggedExcerpts: flaggedExcerpts.isNotEmpty
+              ? List<String>.unmodifiable(flaggedExcerpts)
+              : List<String>.unmodifiable(<String>[_truncateExcerpt(cleaned)]),
+        );
+      }
+
+      if (flaggedExcerpts.isNotEmpty) {
+        return LanguageIdentificationVerdict(
+          status: LanguageFilterStatus.invalidNonEnglish,
+          detectedLanguageCode: 'mixed',
+          confidence: docConfidence,
+          reasonMessage:
+              'Non-English passages detected in the note. Only English notes are accepted.',
+          flaggedExcerpts: List<String>.unmodifiable(flaggedExcerpts),
+        );
+      }
+
+      return LanguageIdentificationVerdict(
+        status: LanguageFilterStatus.validEnglish,
+        detectedLanguageCode: AppConfig.requiredLanguageCode,
+        confidence: docConfidence,
+        reasonMessage: 'Verified English lecture note.',
+      );
+    } catch (error) {
+      throw OcrProcessingException(
+        'Failed to identify note language: $error',
+      );
+    }
+  }
+
+  Future<List<IdentifiedLanguage>> _identify(String text) {
+    if (_customIdentifier != null) {
+      return _customIdentifier(text);
+    }
+    return _identifier.identifyPossibleLanguages(text);
+  }
+
+  Future<List<String>> _findNonEnglishBlocks(String rawText) async {
+    final List<String> blocks = rawText
+        .split(RegExp(r'\r?\n+'))
+        .map((String block) => block.trim())
+        .where(
+          (String block) =>
+              block.length >= _minBlockCharsForCheck &&
+              block != '--- Page Break ---',
+        )
+        .toList(growable: false);
+
+    final List<String> flagged = <String>[];
+    for (final String block in blocks) {
+      final List<IdentifiedLanguage> candidates = await _identify(block);
+      final IdentifiedLanguage? top = _pickTopCandidate(candidates);
+      if (top == null) {
+        continue;
+      }
+      final bool isForeignBlock =
+          top.languageTag != AppConfig.requiredLanguageCode &&
+          top.languageTag != 'und' &&
+          top.confidence >= _confidenceThreshold;
+      if (isForeignBlock) {
+        flagged.add(_truncateExcerpt(block));
+      }
+    }
+    return flagged;
+  }
+
+  IdentifiedLanguage? _pickTopCandidate(List<IdentifiedLanguage> candidates) {
+    if (candidates.isEmpty) {
+      return null;
+    }
+    IdentifiedLanguage top = candidates.first;
+    for (final IdentifiedLanguage candidate in candidates.skip(1)) {
+      if (candidate.confidence > top.confidence) {
+        top = candidate;
+      }
+    }
+    return top;
+  }
+
+  String _truncateExcerpt(String text) {
+    const int maxExcerptLength = 120;
+    if (text.length <= maxExcerptLength) {
+      return text;
+    }
+    return '${text.substring(0, maxExcerptLength)}...';
+  }
+
+  /// Releases native ML Kit [LanguageIdentifier] resources.
+  Future<void> dispose() async {
+    if (_languageIdentifier != null) {
+      await _languageIdentifier!.close();
+      _languageIdentifier = null;
+    }
+  }
+}
