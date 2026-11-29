@@ -31,3 +31,45 @@
  * - [ ] Implement `LoadingStateView` with optional descriptive message.
  * ============================================================================
  */
+
+import 'package:flutter/material.dart';
+
+import '../../constants/app_colors.dart';
+import '../../constants/app_dimensions.dart';
+
+class LoadingStateView extends StatelessWidget {
+  const LoadingStateView({super.key, this.message});
+
+  final String? message;
+
+  @override
+  Widget build(BuildContext context) {
+    final description = message;
+    final announcement = description?.trim() ?? '';
+
+    return Center(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(AppDimensions.spaceMD),
+        child: Semantics(
+          liveRegion: true,
+          label: announcement.isEmpty ? 'Loading' : announcement,
+          excludeSemantics: true,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const CircularProgressIndicator(color: AppColors.accentTurquoise),
+              if (description != null) ...[
+                const SizedBox(height: AppDimensions.spaceSM),
+                Text(
+                  description,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(color: AppColors.textSecondary),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
