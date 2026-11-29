@@ -55,3 +55,36 @@
  * - [ ] Ensure every shared and feature widget references `AppDimensions` instead of magic numbers.
  * ============================================================================
  */
+
+abstract final class AppDimensions {
+  AppDimensions._();
+
+  static const double spaceXXS = 4.0;
+  static const double spaceXS = 8.0;
+  static const double spaceSM = 12.0;
+  static const double spaceMD = 16.0;
+  static const double spaceLG = 24.0;
+  static const double spaceXL = 32.0;
+  static const double spaceXXL = 48.0;
+  static const double pageHorizontalPadding = 20.0;
+  static const double pageVerticalPadding = 16.0;
+
+  static const double radiusXS = 6.0;
+  static const double radiusSM = 10.0;
+  static const double radiusMD = 16.0;
+  static const double radiusLG = 24.0;
+  static const double radiusPill = 999.0;
+
+  static const double primaryButtonHeight = 52.0;
+  static const double inputFieldHeight = 54.0;
+  static const double bottomNavBarHeight = 68.0;
+  static const double waveHeaderHeight = 160.0;
+  static const double dropzoneHeight = 200.0;
+  static const double splitViewPaneMinHeight = 260.0;
+  static const double cardElevation = 2.0;
+
+  static const double iconSM = 18.0;
+  static const double iconMD = 24.0;
+  static const double iconLG = 32.0;
+  static const double iconHero = 64.0;
+}
