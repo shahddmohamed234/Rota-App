@@ -39,3 +39,112 @@
  * - [ ] Configure `cardTheme`, `inputDecorationTheme`, `elevatedButtonTheme`, and `bottomNavigationBarTheme`.
  * ============================================================================
  */
+
+import 'package:flutter/material.dart';
+
+import '../constants/app_colors.dart';
+import '../constants/app_dimensions.dart';
+
+abstract final class AppTheme {
+  AppTheme._();
+
+  static ThemeData get lightTheme {
+    const controlRadius = BorderRadius.all(
+      Radius.circular(AppDimensions.radiusSM),
+    );
+    const inputBorder = OutlineInputBorder(borderRadius: controlRadius);
+
+    // Darker accents keep focus outlines and error text legible on white.
+    const focusTurquoise = Color(0xFF007A91);
+    const errorText = Color(0xFFB91C1C);
+
+    return ThemeData(
+      useMaterial3: true,
+      brightness: Brightness.light,
+      scaffoldBackgroundColor: AppColors.scaffoldBackground,
+      colorScheme: const ColorScheme.light(
+        primary: AppColors.primaryNavy,
+        onPrimary: AppColors.textOnNavy,
+        secondary: AppColors.accentTurquoise,
+        onSecondary: AppColors.primaryNavy,
+        secondaryContainer: AppColors.accentTurquoiseSurface,
+        onSecondaryContainer: AppColors.primaryNavy,
+        surface: AppColors.cardSurface,
+        onSurface: AppColors.textPrimary,
+        onSurfaceVariant: AppColors.textSecondary,
+        error: AppColors.errorRed,
+        onError: AppColors.primaryNavy,
+        errorContainer: AppColors.errorSurface,
+        onErrorContainer: errorText,
+      ),
+      appBarTheme: const AppBarThemeData(
+        backgroundColor: AppColors.primaryNavy,
+        foregroundColor: AppColors.textOnNavy,
+        centerTitle: false,
+        elevation: 0,
+      ),
+      cardTheme: const CardThemeData(
+        color: AppColors.cardSurface,
+        elevation: AppDimensions.cardElevation,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.all(
+            Radius.circular(AppDimensions.radiusMD),
+          ),
+        ),
+      ),
+      inputDecorationTheme: InputDecorationThemeData(
+        filled: true,
+        fillColor: AppColors.cardSurface,
+        border: inputBorder.copyWith(
+          borderSide: const BorderSide(color: AppColors.dividerBorder),
+        ),
+        enabledBorder: inputBorder.copyWith(
+          borderSide: const BorderSide(color: AppColors.textSecondary),
+        ),
+        disabledBorder: inputBorder.copyWith(
+          borderSide: const BorderSide(color: AppColors.dividerBorder),
+        ),
+        focusedBorder: inputBorder.copyWith(
+          borderSide: const BorderSide(color: focusTurquoise, width: 2),
+        ),
+        errorBorder: inputBorder.copyWith(
+          borderSide: const BorderSide(color: AppColors.errorRed),
+        ),
+        focusedErrorBorder: inputBorder.copyWith(
+          borderSide: const BorderSide(color: AppColors.errorRed, width: 2),
+        ),
+        errorStyle: const TextStyle(color: errorText),
+        floatingLabelStyle: const WidgetStateTextStyle.fromMap({
+          WidgetState.error: TextStyle(color: errorText),
+          WidgetState.focused: TextStyle(color: AppColors.primaryNavy),
+          WidgetState.any: TextStyle(color: AppColors.textSecondary),
+        }),
+      ),
+      elevatedButtonTheme: ElevatedButtonThemeData(
+        style: ElevatedButton.styleFrom(
+          minimumSize: const Size(
+            double.infinity,
+            AppDimensions.primaryButtonHeight,
+          ),
+          backgroundColor: AppColors.primaryNavy,
+          foregroundColor: AppColors.textOnNavy,
+          shape: const RoundedRectangleBorder(borderRadius: controlRadius),
+        ),
+      ),
+      bottomNavigationBarTheme: const BottomNavigationBarThemeData(
+        backgroundColor: AppColors.cardSurface,
+        selectedItemColor: AppColors.primaryNavy,
+        unselectedItemColor: AppColors.textSecondary,
+        selectedLabelStyle: TextStyle(fontWeight: FontWeight.w600),
+        type: BottomNavigationBarType.fixed,
+      ),
+      chipTheme: const ChipThemeData(
+        backgroundColor: AppColors.elevatedSurface,
+        selectedColor: AppColors.accentTurquoiseSurface,
+        labelStyle: TextStyle(color: AppColors.primaryNavy),
+        checkmarkColor: AppColors.primaryNavy,
+        shape: StadiumBorder(),
+      ),
+    );
+  }
+}

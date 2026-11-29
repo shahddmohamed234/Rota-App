@@ -66,3 +66,47 @@
  * - [ ] Ensure zero references to Karma points, cloud sync, or Google/Apple login.
  * ============================================================================
  */
+
+abstract final class AppStrings {
+  AppStrings._();
+
+  static const String navHome = 'Home';
+  static const String navCourses = 'Courses';
+  static const String navUpload = 'Upload';
+  static const String navObjections = 'Objections';
+  static const String navProfile = 'Profile';
+
+  static const String loginTitle = 'Welcome Back to ROTA';
+  static const String signupTitle = 'Create Student Account';
+  static const String eduEmailHint = 'student@university.edu.tr';
+  static const String errInvalidEduEmail =
+      'Access restricted to valid .edu or .edu.tr university emails.';
+  static const String errPasswordTooShort =
+      'Password must be at least 8 characters long.';
+  static const String mockOtpBanner =
+      'Local Offline Demo: Enter 6-digit code 123456 to reset password.';
+
+  static const String uploadHeader = 'Upload Lecture Note';
+  static const String dropzoneSubtitle =
+      'Handwritten Images (.jpg, .png) or .pdf up to 20 MB';
+  static const String errFileSizeExceeded =
+      'File exceeds the 20 MB maximum limit. Please select a smaller file.';
+  static const String errUnsupportedFormat =
+      'Unsupported file format. Only JPG, JPEG, PNG, and PDF are allowed.';
+  static const String languageValidTitle = 'English Language Verified';
+  static const String languageInvalidTitle = 'Not Valid — English Notes Only';
+  static const String languageInvalidMessage =
+      'On-device ML Kit detected non-English text. ROTA strictly requires English lecture notes. Please upload another note.';
+  static const String btnUploadAnotherNote = 'Upload Another Note';
+  static const String btnProceedToSplitReview = 'Review OCR in Split-View';
+
+  static const String objectionStatusInReview = 'In Review';
+  static const String objectionStatusResolved = 'Resolved';
+  static const String objectionStatusRejected = 'Rejected';
+  static const String ownerOnlyApprovalNotice =
+      'Only the Note Owner can approve or reject this OCR objection.';
+  static const String demoSwitcherTitle =
+      'Demo Account Switcher (Live Evaluation)';
+  static const String demoSwitcherSubtitle =
+      'Switch between Student A (Note Owner) and Student B (Reviewer) to test objection approval and automatic OCR patching.';
+}
