@@ -1,47 +1,118 @@
-/*
- * ============================================================================
- * FILE: lib/core/services/ocr_engine_service.dart
- * OWNER: Developer 3 (Local Persistence & On-Device ML/OCR Lead)
- * PHASE: Phase 1 — Core Services, DTOs, Utils, Shared Widgets
- * ============================================================================
- *
- * PURPOSE:
- * Executes on-device Optical Character Recognition (OCR) using Google ML Kit
- * Text Recognition (`google_mlkit_text_recognition`) on one or more local image
- * files (either a directly uploaded handwritten image or sequential page images
- * rendered from a PDF via `PdfToImageService`).
- *
- * DEPENDS ON (Must be ready before implementing):
- * - `lib/core/error/exceptions.dart`
- *
- * BUSINESS RULES ENFORCED:
- * - Constraint 3 & Rule 2 (On-Device AI & Dual File Format Pipeline): Processes
- *   handwritten images (`.jpg`, `.jpeg`, `.png`) and rasterized PDF pages
- *   100% offline on the device using `TextRecognizer(script: TextRecognitionScript.latin)`.
- *
- * DETAILED IMPLEMENTATION SPECIFICATION:
- * 1. Define value class `class OcrExtractionOutput`:
- *    - `final String fullExtractedText;`
- *    - `final List<String> pageTexts;`
- *    - `final int totalPagesProcessed;`
- *    - `final int totalCharacterCount;`
- * 2. Create `class OcrEngineService`:
- *    - Holds lazily initialized `TextRecognizer` instance (`TextRecognitionScript.latin`).
- *    - Supports an optional progress callback `void Function(int currentPage, int totalPages)? onPageProgress`.
- *    - Method `Future<OcrExtractionOutput> extractTextFromImages(List<String> imagePaths, {void Function(int current, int total)? onProgress}) async`:
- *      - Validates `imagePaths.isNotEmpty`; otherwise throws `OcrProcessingException('No image pages provided for OCR.')`.
- *      - Iterates through `imagePaths` sequentially:
- *        - Creates `InputImage.fromFilePath(path)`.
- *        - Calls `final RecognizedText recognized = await _textRecognizer.processImage(inputImage);`.
- *        - Appends `recognized.text.trim()` to `pageTexts` and invokes `onProgress?.call(index + 1, imagePaths.length)`.
- *      - Joins non-empty `pageTexts` with `'\n\n--- Page Break ---\n\n'` (or single page text if 1 page).
- *      - Returns `OcrExtractionOutput`.
- *    - Method `Future<void> dispose() async`:
- *      - Calls `await _textRecognizer.close()` to prevent native memory leaks.
- *
- * IMPLEMENTATION CHECKLIST (TODO):
- * - [ ] Define `OcrExtractionOutput` class.
- * - [ ] Implement `extractTextFromImages` with multi-page aggregation and progress reporting.
- * - [ ] Implement `dispose()` to close `TextRecognizer`.
- * ============================================================================
- */
+import 'dart:io';
+
+import 'package:google_mlkit_text_recognition/google_mlkit_text_recognition.dart';
+
+import '../error/exceptions.dart';
+
+/// Aggregated output produced by [OcrEngineService].
+class OcrExtractionOutput {
+  final String fullExtractedText;
+  final List<String> pageTexts;
+  final int totalPagesProcessed;
+  final int totalCharacterCount;
+
+  /// Creates an immutable [OcrExtractionOutput].
+  const OcrExtractionOutput({
+    required this.fullExtractedText,
+    required this.pageTexts,
+    required this.totalPagesProcessed,
+    required this.totalCharacterCount,
+  });
+}
+
+/// Wraps on-device Google ML Kit Text Recognition (`TextRecognitionScript.latin`)
+/// to extract handwritten or printed text from single images or rasterized PDF pages.
+class OcrEngineService {
+  TextRecognizer? _textRecognizer;
+  final Future<String> Function(String imagePath)? _customPageExtractor;
+
+  /// Creates an [OcrEngineService] with an optional test extractor override.
+  OcrEngineService({
+    Future<String> Function(String imagePath)? customPageExtractor,
+  }) : _customPageExtractor = customPageExtractor;
+
+  TextRecognizer get _recognizer => _textRecognizer ??= TextRecognizer(
+    script: TextRecognitionScript.latin,
+  );
+
+  /// Convenience helper for extracting text from a single image file.
+  Future<OcrExtractionOutput> extractTextFromImage(
+    String imagePath, {
+    void Function(int current, int total)? onProgress,
+  }) {
+    return extractTextFromImages(
+      <String>[imagePath],
+      onProgress: onProgress,
+    );
+  }
+
+  /// Sequentially extracts text from [imagePaths], reporting 1-based page progress.
+  Future<OcrExtractionOutput> extractTextFromImages(
+    List<String> imagePaths, {
+    void Function(int current, int total)? onProgress,
+  }) async {
+    if (imagePaths.isEmpty) {
+      throw const OcrProcessingException(
+        'No image pages provided for OCR.',
+      );
+    }
+
+    try {
+      final List<String> pageTexts = <String>[];
+      final int totalPages = imagePaths.length;
+
+      for (int index = 0; index < totalPages; index++) {
+        final String path = imagePaths[index];
+        final String extractedPageText;
+
+        if (_customPageExtractor != null) {
+          extractedPageText = (await _customPageExtractor(path)).trim();
+        } else {
+          final File imageFile = File(path);
+          if (!await imageFile.exists()) {
+            throw OcrProcessingException(
+              'Image file not found for OCR at path: $path',
+            );
+          }
+          final InputImage inputImage = InputImage.fromFilePath(path);
+          final RecognizedText recognized = await _recognizer.processImage(
+            inputImage,
+          );
+          extractedPageText = recognized.text.trim();
+        }
+
+        pageTexts.add(extractedPageText);
+        onProgress?.call(index + 1, totalPages);
+      }
+
+      final List<String> nonEmptyPages = pageTexts
+          .where((String text) => text.isNotEmpty)
+          .toList(growable: false);
+
+      final String fullText = nonEmptyPages.length <= 1
+          ? (nonEmptyPages.isEmpty ? '' : nonEmptyPages.first)
+          : nonEmptyPages.join('\n\n--- Page Break ---\n\n');
+
+      return OcrExtractionOutput(
+        fullExtractedText: fullText,
+        pageTexts: List<String>.unmodifiable(pageTexts),
+        totalPagesProcessed: totalPages,
+        totalCharacterCount: fullText.length,
+      );
+    } on OcrProcessingException {
+      rethrow;
+    } catch (error) {
+      throw OcrProcessingException(
+        'On-device OCR recognition failed: $error',
+      );
+    }
+  }
+
+  /// Releases native ML Kit [TextRecognizer] resources.
+  Future<void> dispose() async {
+    if (_textRecognizer != null) {
+      await _textRecognizer!.close();
+      _textRecognizer = null;
+    }
+  }
+}

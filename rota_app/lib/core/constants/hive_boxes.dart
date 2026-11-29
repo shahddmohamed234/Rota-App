@@ -52,6 +52,7 @@ enum HiveBoxes {
   notes('rota_notes_box'),
   savedNotes('rota_saved_notes_box'),
   discussions('rota_discussions_box'),
+  objections('rota_objections_box'),
   notifications('rota_notifications'),
   draft('rota_upload_drafts_box');
 
@@ -70,4 +71,6 @@ abstract final class AppPrefKeys {
   static const String isDbSeeded = 'pref_is_db_seeded';
   static const String activeMockOtp = 'pref_active_mock_otp';
   static const String notoficationsEnabled = 'pred_notifications_enabled';
+  static const String rememberMe = 'pref_remember_me';
+  static const String themeMode = 'pref_theme_mode';
 }
