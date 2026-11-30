@@ -27,3 +27,64 @@
  * - [ ] Implement `DiscussionPostModel` with `fromMap`, `toMap`, `fromEntity`, and `toEntity`.
  * ============================================================================
  */
+import '../../domain/entities/discussion_post_entity.dart';
+
+class DiscussionPostModel extends DiscussionPostEntity {
+  const DiscussionPostModel({
+    required super.id,
+    required super.courseId,
+    required super.authorId,
+    required super.authorName,
+    required super.authorEmail,
+    required super.content,
+    required super.createdAt,
+  });
+
+  factory DiscussionPostModel.fromMap(Map<dynamic, dynamic> map) {
+    return DiscussionPostModel(
+      id: map['id'] as String,
+      courseId: map['courseId'] as String,
+      authorId: map['authorId'] as String,
+      authorName: map['authorName'] as String,
+      authorEmail: map['authorEmail'] as String,
+      content: map['content'] as String,
+      createdAt: DateTime.parse(map['createdAt'] as String),
+    );
+  }
+
+  Map<String, dynamic> toMap() {
+    return {
+      'id': id,
+      'courseId': courseId,
+      'authorId': authorId,
+      'authorName': authorName,
+      'authorEmail': authorEmail,
+      'content': content,
+      'createdAt': createdAt.toIso8601String(),
+    };
+  }
+
+  factory DiscussionPostModel.fromEntity(DiscussionPostEntity entity) {
+    return DiscussionPostModel(
+      id: entity.id,
+      courseId: entity.courseId,
+      authorId: entity.authorId,
+      authorName: entity.authorName,
+      authorEmail: entity.authorEmail,
+      content: entity.content,
+      createdAt: entity.createdAt,
+    );
+  }
+
+  DiscussionPostEntity toEntity() {
+    return DiscussionPostEntity(
+      id: id,
+      courseId: courseId,
+      authorId: authorId,
+      authorName: authorName,
+      authorEmail: authorEmail,
+      content: content,
+      createdAt: createdAt,
+    );
+  }
+}

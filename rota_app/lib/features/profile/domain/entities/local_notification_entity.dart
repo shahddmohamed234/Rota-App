@@ -35,3 +35,66 @@
  * - [ ] Define `LocalNotificationEntity` extending `Equatable` with all 8 fields.
  * ============================================================================
  */
+import 'package:equatable/equatable.dart';
+
+class LocalNotificationEntity extends Equatable {
+  final String id;
+  final String recipientUserId;
+  final String title;
+  final String body;
+  final String? relatedNoteId;
+  final String? relatedObjectionId;
+  final bool isRead;
+  final DateTime createdAt;
+
+  const LocalNotificationEntity({
+    required this.id,
+    required this.recipientUserId,
+    required this.title,
+    required this.body,
+    this.relatedNoteId,
+    this.relatedObjectionId,
+    this.isRead = false,
+    required this.createdAt,
+  });
+
+  LocalNotificationEntity copyWith({
+    String? id,
+    String? recipientUserId,
+    String? title,
+    String? body,
+    String? relatedNoteId,
+    String? relatedObjectionId,
+    bool clearRelatedNoteId = false,
+    bool clearRelatedObjectionId = false,
+    bool? isRead,
+    DateTime? createdAt,
+  }) {
+    return LocalNotificationEntity(
+      id: id ?? this.id,
+      recipientUserId: recipientUserId ?? this.recipientUserId,
+      title: title ?? this.title,
+      body: body ?? this.body,
+      relatedNoteId: clearRelatedNoteId
+          ? null
+          : relatedNoteId ?? this.relatedNoteId,
+      relatedObjectionId: clearRelatedObjectionId
+          ? null
+          : relatedObjectionId ?? this.relatedObjectionId,
+      isRead: isRead ?? this.isRead,
+      createdAt: createdAt ?? this.createdAt,
+    );
+  }
+
+  @override
+  List<Object?> get props => [
+    id,
+    recipientUserId,
+    title,
+    body,
+    relatedNoteId,
+    relatedObjectionId,
+    isRead,
+    createdAt,
+  ];
+}
