@@ -1,41 +1,65 @@
-/*
- * ============================================================================
- * FILE: lib/core/utils/date_time_helper.dart
- * OWNER: Developer 1 (Team Lead & Core Architecture)
- * PHASE: Phase 1 — Core Services, DTOs, Utils, Shared Widgets
- * ============================================================================
- *
- * PURPOSE:
- * Provides pure Dart date/time formatting and relative timestamp utilities for
- * displaying lecture note upload dates, discussion timestamps, objection review
- * timestamps, and time-of-day greetings on the Home Dashboard.
- *
- * DEPENDS ON (Must be ready before implementing):
- * - None (Pure Dart utility)
- *
- * BUSINESS RULES ENFORCED:
- * - Supports human-readable offline timestamp rendering across `Home`, `Courses`,
- *   `Objections`, and `Profile` notifications.
- *
- * DETAILED IMPLEMENTATION SPECIFICATION:
- * 1. Create `abstract final class DateTimeHelper` with private constructor `DateTimeHelper._()`.
- * 2. Implement formatting methods:
- *    - `static String formatShortDate(DateTime date)` -> returns `"Nov 26, 2026"` or `"DD/MM/YYYY"`.
- *    - `static String formatDateWithTime(DateTime date)` -> returns `"Nov 26, 2026 • 14:30"`.
- *    - `static String formatRelativeTime(DateTime date, {DateTime? now})`:
- *      - `< 1 minute`: `"Just now"`
- *      - `< 60 minutes`: `"${diff.inMinutes}m ago"`
- *      - `< 24 hours`: `"${diff.inHours}h ago"`
- *      - `< 7 days`: `"${diff.inDays}d ago"`
- *      - Otherwise falls back to `formatShortDate(date)`.
- *    - `static String getTimeOfDayGreeting({DateTime? now})`:
- *      - Hours 5..11 -> `"Good Morning"`
- *      - Hours 12..17 -> `"Good Afternoon"`
- *      - Hours 18..21 -> `"Good Evening"`
- *      - Otherwise -> `"Happy Studying"`
- *
- * IMPLEMENTATION CHECKLIST (TODO):
- * - [ ] Implement `formatShortDate`, `formatDateWithTime`, `formatRelativeTime`, and `getTimeOfDayGreeting`.
- * - [ ] Support optional `now` parameter for deterministic unit testing.
- * ============================================================================
- */
+abstract final class DateTimeHelper {
+  DateTimeHelper._();
+
+  static const List<String> _shortMonths = <String>[
+    'Jan',
+    'Feb',
+    'Mar',
+    'Apr',
+    'May',
+    'Jun',
+    'Jul',
+    'Aug',
+    'Sep',
+    'Oct',
+    'Nov',
+    'Dec',
+  ];
+
+  static String formatShortDate(DateTime date) {
+    final String month = _shortMonths[date.month - 1];
+    return '$month ${date.day}, ${date.year}';
+  }
+
+  static String formatDateWithTime(DateTime date) {
+    final String hour = _twoDigits(date.hour);
+    final String minute = _twoDigits(date.minute);
+    return '${formatDateWithTime(date)} • $hour:$minute';
+  }
+
+  static String formatRelativeTime(DateTime date, {DateTime? now}) {
+    final DateTime reference = now ?? DateTime.now();
+    final Duration diff = reference.difference(date);
+
+    if (diff.isNegative || diff.inMinutes < 1) {
+      return 'Just now';
+    }
+    if (diff.inMinutes < 60) {
+      return '${diff.inMinutes}m ago';
+    }
+    if (diff.inHours < 24) {
+      return '${diff.inHours}h ago';
+    }
+    if (diff.inDays < 7) {
+      return '${diff.inDays}d ago';
+    }
+    return formatShortDate(date);
+  }
+
+  static String getTimeOfDayGreeting({DateTime? now}) {
+    final int hour = (now ?? DateTime.now()).hour;
+
+    if (hour >= 5 && hour <= 11) {
+      return 'Good Morning';
+    }
+    if (hour >= 12 && hour <= 17) {
+      return 'Good Afternoon';
+    }
+    if (hour >= 18 && hour <= 21) {
+      return 'Good Evening';
+    }
+    return 'Happ Studying';
+  }
+
+  static String _twoDigits(int value) => value.toString().padLeft(2, '0');
+}
