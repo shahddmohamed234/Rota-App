@@ -38,3 +38,77 @@
  * - [ ] Implement `copyWith` and `props`.
  * ============================================================================
  */
+import 'package:equatable/equatable.dart';
+
+class CourseEntity extends Equatable {
+  final String id;
+  final String code;
+  final String title;
+  final String department;
+  final String instructorName;
+  final int semester;
+  final String summaryDescription;
+  final List<String> keyTopics;
+  final int notesCount;
+  final int discussionsCount;
+  final DateTime updatedAt;
+
+  const CourseEntity({
+    required this.id,
+    required this.code,
+    required this.title,
+    required this.department,
+    required this.instructorName,
+    required this.semester,
+    required this.summaryDescription,
+    required this.keyTopics,
+    required this.notesCount,
+    required this.discussionsCount,
+    required this.updatedAt,
+  });
+
+  CourseEntity copyWith({
+    String? id,
+    String? code,
+    String? title,
+    String? department,
+    String? instructorName,
+    int? semester,
+    String? summaryDescription,
+    List<String>? keyTopics,
+    int? notesCount,
+    int? discussionsCount,
+    DateTime? updatedAt,
+  }) {
+    return CourseEntity(
+      id: id ?? this.id,
+      code: code ?? this.code,
+      title: title ?? this.title,
+      department: department ?? this.department,
+      instructorName: instructorName ?? this.instructorName,
+      semester: semester ?? this.semester,
+      summaryDescription:
+          summaryDescription ?? this.summaryDescription,
+      keyTopics: keyTopics ?? this.keyTopics,
+      notesCount: notesCount ?? this.notesCount,
+      discussionsCount:
+          discussionsCount ?? this.discussionsCount,
+      updatedAt: updatedAt ?? this.updatedAt,
+    );
+  }
+
+  @override
+  List<Object?> get props => [
+        id,
+        code,
+        title,
+        department,
+        instructorName,
+        semester,
+        summaryDescription,
+        keyTopics,
+        notesCount,
+        discussionsCount,
+        updatedAt,
+      ];
+}

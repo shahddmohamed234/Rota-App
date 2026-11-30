@@ -54,3 +54,115 @@
  * - [ ] Implement `canBeReviewedBy(String currentUserId)` enforcing Rule 4 (`noteOwnerId == currentUserId && submitterId != currentUserId && status == ObjectionStatus.inReview`).
  * ============================================================================
  */
+import 'package:equatable/equatable.dart';
+
+import '../../../../core/enums/objection_status.dart';
+
+class ObjectionEntity extends Equatable {
+  final String id;
+  final String noteId;
+  final String noteTitle;
+  final String courseId;
+  final String courseCode;
+  final String noteOwnerId;
+  final String noteOwnerName;
+  final String submitterId;
+  final String submitterName;
+  final String submitterEmail;
+  final String erroneousSnippet;
+  final String proposedCorrection;
+  final ObjectionStatus status;
+  final String? ownerReviewComment;
+  final DateTime createdAt;
+  final DateTime? reviewedAt;
+
+  const ObjectionEntity({
+    required this.id,
+    required this.noteId,
+    required this.noteTitle,
+    required this.courseId,
+    required this.courseCode,
+    required this.noteOwnerId,
+    required this.noteOwnerName,
+    required this.submitterId,
+    required this.submitterName,
+    required this.submitterEmail,
+    required this.erroneousSnippet,
+    required this.proposedCorrection,
+    this.status = ObjectionStatus.inReview,
+    this.ownerReviewComment,
+    required this.createdAt,
+    this.reviewedAt,
+  });
+
+  bool canBeReviewedBy(String currentUserId) =>
+      status == ObjectionStatus.inReview &&
+      noteOwnerId == currentUserId &&
+      submitterId != currentUserId;
+
+  bool isNoteOwner(String currentUserId) => noteOwnerId == currentUserId;
+
+  bool isSubmittedBy(String currentUserId) => submitterId == currentUserId;
+
+  ObjectionEntity copyWith({
+    String? id,
+    String? noteId,
+    String? noteTitle,
+    String? courseId,
+    String? courseCode,
+    String? noteOwnerId,
+    String? noteOwnerName,
+    String? submitterId,
+    String? submitterName,
+    String? submitterEmail,
+    String? erroneousSnippet,
+    String? proposedCorrection,
+    ObjectionStatus? status,
+    String? ownerReviewComment,
+    bool clearOwnerReviewComment = false,
+    DateTime? createdAt,
+    DateTime? reviewedAt,
+    bool clearReviewedAt = false,
+  }) {
+    return ObjectionEntity(
+      id: id ?? this.id,
+      noteId: noteId ?? this.noteId,
+      noteTitle: noteTitle ?? this.noteTitle,
+      courseId: courseId ?? this.courseId,
+      courseCode: courseCode ?? this.courseCode,
+      noteOwnerId: noteOwnerId ?? this.noteOwnerId,
+      noteOwnerName: noteOwnerName ?? this.noteOwnerName,
+      submitterId: submitterId ?? this.submitterId,
+      submitterName: submitterName ?? this.submitterName,
+      submitterEmail: submitterEmail ?? this.submitterEmail,
+      erroneousSnippet: erroneousSnippet ?? this.erroneousSnippet,
+      proposedCorrection: proposedCorrection ?? this.proposedCorrection,
+      status: status ?? this.status,
+      ownerReviewComment: clearOwnerReviewComment
+          ? null
+          : ownerReviewComment ?? this.ownerReviewComment,
+      createdAt: createdAt ?? this.createdAt,
+      reviewedAt: clearReviewedAt ? null : reviewedAt ?? this.reviewedAt,
+    );
+  }
+
+  @override
+  List<Object?> get props => [
+    id,
+    noteId,
+    noteTitle,
+    courseId,
+    courseCode,
+    noteOwnerId,
+    noteOwnerName,
+    submitterId,
+    submitterName,
+    submitterEmail,
+    erroneousSnippet,
+    proposedCorrection,
+    status,
+    ownerReviewComment,
+    createdAt,
+    reviewedAt,
+  ];
+}
