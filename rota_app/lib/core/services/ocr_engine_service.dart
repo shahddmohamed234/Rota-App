@@ -28,8 +28,8 @@ class OcrEngineService {
 
   /// Creates an [OcrEngineService] with an optional test extractor override.
   OcrEngineService({
-    Future<String> Function(String imagePath)? customPageExtractor,
-  }) : _customPageExtractor = customPageExtractor;
+    this._customPageExtractor,
+  });
 
   TextRecognizer get _recognizer => _textRecognizer ??= TextRecognizer(
     script: TextRecognitionScript.latin,

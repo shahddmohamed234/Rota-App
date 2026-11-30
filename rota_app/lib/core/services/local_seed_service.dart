@@ -27,12 +27,10 @@ class LocalSeedService {
 
   /// Creates a [LocalSeedService] backed by local Hive, preferences, and hashing services.
   const LocalSeedService({
-    required HiveInitService hiveInitService,
-    required LocalPreferencesService preferencesService,
-    required SecurityHashService securityHashService,
-  }) : _hiveInitService = hiveInitService,
-       _preferencesService = preferencesService,
-       _securityHashService = securityHashService;
+    required this._hiveInitService,
+    required this._preferencesService,
+    required this._securityHashService,
+  });
 
   /// Idempotently populates initial offline demo records into Hive.
   ///
