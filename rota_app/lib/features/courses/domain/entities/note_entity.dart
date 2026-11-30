@@ -62,3 +62,128 @@
  * - [ ] Implement `copyWith` (crucial for updating `ocrText` and `appliedObjectionPatchesCount` when an objection is approved).
  * ============================================================================
  */
+import 'package:equatable/equatable.dart';
+
+import '../../../../core/enums/language_filter_status.dart';
+import '../../../../core/enums/note_file_type.dart';
+
+class NoteEntity extends Equatable {
+  final String id;
+  final String courseId;
+  final String courseCode;
+  final String title;
+  final String weekLabel;
+  final String ownerId;
+  final String ownerName;
+  final String ownerEmail;
+  final NoteFileType fileType;
+  final String originalFileName;
+  final String originalFilePath;
+  final List<String> renderedImagePaths;
+  final int fileSizeBytes;
+  final String ocrText;
+  final String detectedLanguageCode;
+  final double languageConfidence;
+  final LanguageFilterStatus languageStatus;
+  final int appliedObjectionPatchesCount;
+  final DateTime createdAt;
+  final DateTime updatedAt;
+
+  const NoteEntity({
+    required this.id,
+    required this.courseId,
+    required this.courseCode,
+    required this.title,
+    required this.weekLabel,
+    required this.ownerId,
+    required this.ownerName,
+    required this.ownerEmail,
+    required this.fileType,
+    required this.originalFileName,
+    required this.originalFilePath,
+    required this.renderedImagePaths,
+    required this.fileSizeBytes,
+    required this.ocrText,
+    required this.detectedLanguageCode,
+    required this.languageConfidence,
+    required this.languageStatus,
+    required this.appliedObjectionPatchesCount,
+    required this.createdAt,
+    required this.updatedAt,
+  });
+
+  bool isOwnedBy(String userId) => ownerId == userId;
+
+  double get fileSizeMB => fileSizeBytes / (1024 * 1024);
+
+  NoteEntity copyWith({
+    String? id,
+    String? courseId,
+    String? courseCode,
+    String? title,
+    String? weekLabel,
+    String? ownerId,
+    String? ownerName,
+    String? ownerEmail,
+    NoteFileType? fileType,
+    String? originalFileName,
+    String? originalFilePath,
+    List<String>? renderedImagePaths,
+    int? fileSizeBytes,
+    String? ocrText,
+    String? detectedLanguageCode,
+    double? languageConfidence,
+    LanguageFilterStatus? languageStatus,
+    int? appliedObjectionPatchesCount,
+    DateTime? createdAt,
+    DateTime? updatedAt,
+  }) {
+    return NoteEntity(
+      id: id ?? this.id,
+      courseId: courseId ?? this.courseId,
+      courseCode: courseCode ?? this.courseCode,
+      title: title ?? this.title,
+      weekLabel: weekLabel ?? this.weekLabel,
+      ownerId: ownerId ?? this.ownerId,
+      ownerName: ownerName ?? this.ownerName,
+      ownerEmail: ownerEmail ?? this.ownerEmail,
+      fileType: fileType ?? this.fileType,
+      originalFileName: originalFileName ?? this.originalFileName,
+      originalFilePath: originalFilePath ?? this.originalFilePath,
+      renderedImagePaths: renderedImagePaths ?? this.renderedImagePaths,
+      fileSizeBytes: fileSizeBytes ?? this.fileSizeBytes,
+      ocrText: ocrText ?? this.ocrText,
+      detectedLanguageCode: detectedLanguageCode ?? this.detectedLanguageCode,
+      languageConfidence: languageConfidence ?? this.languageConfidence,
+      languageStatus: languageStatus ?? this.languageStatus,
+      appliedObjectionPatchesCount:
+          appliedObjectionPatchesCount ?? this.appliedObjectionPatchesCount,
+      createdAt: createdAt ?? this.createdAt,
+      updatedAt: updatedAt ?? this.updatedAt,
+    );
+  }
+
+  @override
+  List<Object?> get props => [
+    id,
+    courseId,
+    courseCode,
+    title,
+    weekLabel,
+    ownerId,
+    ownerName,
+    ownerEmail,
+    fileType,
+    originalFileName,
+    originalFilePath,
+    renderedImagePaths,
+    fileSizeBytes,
+    ocrText,
+    detectedLanguageCode,
+    languageConfidence,
+    languageStatus,
+    appliedObjectionPatchesCount,
+    createdAt,
+    updatedAt,
+  ];
+}
