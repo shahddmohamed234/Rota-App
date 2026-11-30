@@ -47,3 +47,47 @@
  * - [ ] Embed `RotaBottomNavBar` and trigger `context.go` on tab selection.
  * ============================================================================
  */
+
+import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
+
+import '../constants/app_colors.dart';
+import '../router/route_names.dart';
+import 'rota_bottom_nav_bar.dart';
+
+class MainScaffoldShell extends StatelessWidget {
+  const MainScaffoldShell({
+    super.key,
+    required this.child,
+    required this.currentLocation,
+  });
+
+  final Widget child;
+  final String currentLocation;
+
+  int _calculateSelectedIndex(String location) {
+    final path = Uri.tryParse(location)?.path;
+    if (path == null) return 0;
+
+    final index = RouteNames.shellRootRoutes.indexWhere(
+      (root) => path == root || path.startsWith('$root/'),
+    );
+    return index < 0 ? 0 : index;
+  }
+
+  void _onTabSelected(BuildContext context, int index) {
+    context.go(RouteNames.shellRootRoutes[index]);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: AppColors.scaffoldBackground,
+      body: SafeArea(bottom: false, child: child),
+      bottomNavigationBar: RotaBottomNavBar(
+        currentIndex: _calculateSelectedIndex(currentLocation),
+        onTap: (index) => _onTabSelected(context, index),
+      ),
+    );
+  }
+}

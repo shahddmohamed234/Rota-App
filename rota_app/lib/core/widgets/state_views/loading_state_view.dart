@@ -40,6 +40,9 @@ import '../../constants/app_dimensions.dart';
 class LoadingStateView extends StatelessWidget {
   const LoadingStateView({super.key, this.message});
 
+  // Matches AppTheme’s focused input border and meets 3:1 on light surfaces.
+  static const _spinnerColor = Color(0xFF007A91);
+
   final String? message;
 
   @override
@@ -57,7 +60,7 @@ class LoadingStateView extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const CircularProgressIndicator(color: AppColors.accentTurquoise),
+              const CircularProgressIndicator(color: _spinnerColor),
               if (description != null) ...[
                 const SizedBox(height: AppDimensions.spaceSM),
                 Text(

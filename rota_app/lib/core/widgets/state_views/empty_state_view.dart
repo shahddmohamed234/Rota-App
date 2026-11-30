@@ -37,3 +37,95 @@
  * - [ ] Implement `EmptyStateView` widget with optional CTA button.
  * ============================================================================
  */
+
+import 'package:flutter/material.dart';
+
+import '../../constants/app_colors.dart';
+import '../../constants/app_dimensions.dart';
+import '../rota_primary_button.dart';
+
+class EmptyStateView extends StatelessWidget {
+  const EmptyStateView({
+    super.key,
+    this.icon = Icons.inbox_outlined,
+    required this.title,
+    required this.message,
+    this.actionLabel,
+    this.onActionPressed,
+  });
+
+  final IconData icon;
+  final String title;
+  final String message;
+  final String? actionLabel;
+  final VoidCallback? onActionPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+    final label = actionLabel;
+    final action = onActionPressed;
+
+    return Center(
+      child: SingleChildScrollView(
+        primary: false,
+        padding: const EdgeInsets.all(AppDimensions.spaceMD),
+        child: Card(
+          margin: EdgeInsets.zero,
+          child: Padding(
+            padding: const EdgeInsets.all(AppDimensions.spaceXL),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                ExcludeSemantics(
+                  child: DecoratedBox(
+                    decoration: const BoxDecoration(
+                      color: AppColors.accentTurquoiseSurface,
+                      shape: BoxShape.circle,
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.all(AppDimensions.spaceSM),
+                      child: Icon(
+                        icon,
+                        size: 40,
+                        color: AppColors.accentTurquoise,
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: AppDimensions.spaceMD),
+                Semantics(
+                  header: true,
+                  child: Text(
+                    title,
+                    textAlign: TextAlign.center,
+                    style: textTheme.titleLarge?.copyWith(
+                      color: AppColors.primaryNavy,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: AppDimensions.spaceXS),
+                Semantics(
+                  container: true,
+                  liveRegion: true,
+                  child: Text(
+                    message,
+                    textAlign: TextAlign.center,
+                    style: textTheme.bodyMedium?.copyWith(
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
+                ),
+                if (label != null && action != null) ...[
+                  const SizedBox(height: AppDimensions.spaceLG),
+                  RotaPrimaryButton(label: label, onPressed: action),
+                ],
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
