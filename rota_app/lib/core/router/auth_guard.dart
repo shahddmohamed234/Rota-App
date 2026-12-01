@@ -50,7 +50,7 @@ class AuthGuard {
 
     final String domain = parts[1];
     return (domain.endsWith('.edu') && domain.length > '.edu'.length) ||
-        (domain.endsWith('edu.tr') && domain.length > '.edu.tr'.length);
+        (domain.endsWith('.edu.tr') && domain.length > '.edu.tr'.length);
   }
 
   bool _hasAuthenticatedEduSession() {

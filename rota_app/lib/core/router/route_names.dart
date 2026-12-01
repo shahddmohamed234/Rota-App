@@ -16,7 +16,7 @@ abstract final class RouteNames {
   static const String globalSearchPath = '/home/search';
 
   static const String coursesDetailPath = '/courses/detail/:courseId';
-  static const String noteDetailReaderPath = '/course/note/:noteId';
+  static const String noteDetailReaderPath = '/courses/note/:noteId';
   static const String savedNotesPath = '/courses/saved';
 
   static const String ocrProcessingPath = '/upload/processing';

@@ -27,7 +27,7 @@ abstract final class AppConfig {
 
   static const String requiredLanguageCode = 'en';
   static const double minEnglishConfidence = 0.65;
-  static const int minOcrTextCharacters = 0;
+  static const int minOcrTextCharacters = 20;
 
   static const String demoStudentAId = 'user_student_a';
   static const String demoStudentBId = 'user_student_b';
