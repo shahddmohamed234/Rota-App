@@ -39,10 +39,9 @@ class LanguageFilterService {
   /// by default, with an optional test identifier override.
   LanguageFilterService({
     double? confidenceThreshold,
-    Future<List<IdentifiedLanguage>> Function(String text)? customIdentifier,
+    this._customIdentifier,
   }) : _confidenceThreshold =
-           confidenceThreshold ?? AppConfig.minEnglishConfidence,
-       _customIdentifier = customIdentifier;
+           confidenceThreshold ?? AppConfig.minEnglishConfidence;
 
   LanguageIdentifier get _identifier =>
       _languageIdentifier ??= LanguageIdentifier(

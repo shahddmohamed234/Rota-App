@@ -54,7 +54,7 @@ class FilePickerService {
       if (picked == null) {
         return null;
       }
-      return _validateAndPersistFile(
+      return await _validateAndPersistFile(
         sourcePath: picked.path,
         fileName: picked.name,
       );
@@ -74,7 +74,7 @@ class FilePickerService {
       if (picked == null) {
         return null;
       }
-      return _validateAndPersistFile(
+      return await _validateAndPersistFile(
         sourcePath: picked.path,
         fileName: picked.name,
       );
@@ -102,7 +102,7 @@ class FilePickerService {
           'Selected file does not have a readable local path.',
         );
       }
-      return _validateAndPersistFile(
+      return await _validateAndPersistFile(
         sourcePath: sourcePath,
         fileName: selected.name,
       );
