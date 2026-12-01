@@ -1,58 +1,326 @@
-/*
- * ============================================================================
- * FILE: lib/features/auth/data/datasources/auth_local_datasource.dart
- * OWNER: Developer 3 (Local Persistence & On-Device ML/OCR Lead)
- * PHASE: Phase 2 — Local Data Layer, Cubits, Feature Widgets
- * ============================================================================
- *
- * PURPOSE:
- * Executes low-level local reads and writes against `HiveBoxes.usersBox` and
- * `LocalPreferencesService` for student login, registration, SHA-256 password
- * verification, Mock 6-digit OTP reset, and Demo Account switching.
- *
- * DEPENDS ON (Must be ready before implementing):
- * - `lib/core/config/app_config.dart`
- * - `lib/core/error/exceptions.dart`
- * - `lib/core/services/hive_init_service.dart`
- * - `lib/core/services/local_perferences_service.dart`
- * - `lib/core/services/security_hash_service.dart`
- * - `lib/core/utils/validators.dart`
- * - `lib/features/auth/data/models/user_model.dart`
- *
- * BUSINESS RULES ENFORCED:
- * - Rule 1 (.edu Domain Gate, SHA-256 & Mock OTP):
- *   - Throws `UnauthorizedEduDomainException` if email fails `Validators.isValidEduEmail`.
- *   - Hashes password via `SecurityHashService.hashPassword` before saving to `usersBox`.
- *   - Verifies login password via `SecurityHashService.verifyPassword`.
- *   - Verifies 6-digit OTP against `LocalPreferencesService.activeMockOtp` before updating `passwordHash`.
- * - Rule 4 (Demo Account Switcher): Switches `currentUserId` in `LocalPreferencesService`
- *   between `user_student_a` and `user_student_b`.
- *
- * DETAILED IMPLEMENTATION SPECIFICATION:
- * 1. Declare `abstract class AuthLocalDataSource` and `class AuthLocalDataSourceImpl implements AuthLocalDataSource`:
- *    - Injected dependencies: `HiveInitService hiveService`, `LocalPreferencesService preferencesService`, `SecurityHashService hashService`.
- * 2. Methods to implement:
- *    - `Future<UserModel> loginWithEduEmail({required String email, required String password})`:
- *      - Validate `.edu`/`.edu.tr` domain; if invalid, throw `UnauthorizedEduDomainException`.
- *      - Search `hiveService.usersBox.values` for matching lowercase `email`.
- *      - If not found, throw `AuthenticationException('No student account found for $email.')`.
- *      - Verify SHA-256 hash via `hashService.verifyPassword(...)`; if false, throw `AuthenticationException('Incorrect password.')`.
- *      - Persist active user ID via `await preferencesService.setCurrentUserId(user.id)` and `await preferencesService.setOnboarded(true)`.
- *      - Return `UserModel`.
- *    - `Future<UserModel> registerStudent({required String fullName, required String email, required String password, required String university, required String department, int semester = 3})`:
- *      - Validate `.edu` domain; check for existing email in `usersBox` (throw `AuthenticationException` if already registered).
- *      - Compute `passwordHash = hashService.hashPassword(email: email, plainPassword: password)`.
- *      - Create `UserModel`, write `await hiveService.usersBox.put(user.id, user.toMap())`, set `currentUserId`, and return `UserModel`.
- *    - `Future<void> logout()` -> calls `await preferencesService.clearCurrentUserId()`.
- *    - `Future<UserModel?> getCurrentUser()` -> reads `currentUserId` from `preferencesService`, looks up `usersBox.get(id)`, and parses `UserModel.fromMap`.
- *    - `Future<String> requestPasswordResetOtp({required String email})` -> validates `.edu` email exists in `usersBox`, generates 6-digit mock OTP via `hashService.generateMockSixDigitOtp()`, saves to `preferencesService.setActiveMockOtp(otp)`, and returns `otp`.
- *    - `Future<void> verifyOtpAndResetPassword({required String email, required String otpCode, required String newPassword})` -> verifies `otpCode == preferencesService.activeMockOtp`, hashes `newPassword`, updates `UserModel` in `usersBox`.
- *    - `Future<UserModel> switchDemoAccount({required String targetUserId})` -> fetches `usersBox.get(targetUserId)`, updates `preferencesService.setCurrentUserId(targetUserId)`, and returns `UserModel`.
- *    - `Future<List<UserModel>> getAvailableDemoAccounts()` -> returns all seeded users from `usersBox`.
- *
- * IMPLEMENTATION CHECKLIST (TODO):
- * - [ ] Define `AuthLocalDataSource` interface and `AuthLocalDataSourceImpl`.
- * - [ ] Enforce `.edu`/`.edu.tr` check, SHA-256 hashing, and Mock 6-digit OTP verification.
- * - [ ] Implement `switchDemoAccount` and `getAvailableDemoAccounts` for Rule 4 testing.
- * ============================================================================
- */
+// ============================================================================
+// FILE: lib/features/auth/data/datasources/auth_local_datasource.dart
+// OWNER: Developer 3 (Local Persistence & On-Device ML/OCR Lead)
+// PHASE: Phase 2 – Local Data Layer, Cubits, Feature Widgets
+// ============================================================================
+
+import '../../../../core/config/app_config.dart';
+import '../../../../core/error/exceptions.dart';
+import '../../../../core/services/hive_init_service.dart';
+import '../../../../core/services/local_perferences_service.dart';
+import '../../../../core/services/security_hash_service.dart';
+import '../../../../core/utils/validators.dart';
+import '../models/user_model.dart';
+
+/// Contract for local Hive reads and writes for student authentication.
+abstract class AuthLocalDataSource {
+  /// Logs in a student by verifying their `.edu` email and SHA-256 password.
+  Future<UserModel> loginWithEduEmail({
+    required String email,
+    required String password,
+  });
+
+  /// Registers a new student account after domain validation and duplicate check.
+  Future<UserModel> registerStudent({
+    required String fullName,
+    required String email,
+    required String password,
+    required String university,
+    required String department,
+    int semester = 3,
+  });
+
+  /// Clears the active user session from [LocalPreferencesService].
+  Future<void> logout();
+
+  /// Returns the currently signed-in [UserModel], or `null` if none.
+  Future<UserModel?> getCurrentUser();
+
+  /// Generates a 6-digit mock OTP for offline password recovery.
+  Future<String> requestPasswordResetOtp({required String email});
+
+  /// Verifies the OTP code and replaces the user's password hash in Hive.
+  Future<void> verifyOtpAndResetPassword({
+    required String email,
+    required String otpCode,
+    required String newPassword,
+  });
+
+  /// Switches the demo account to [targetUserId] and returns the [UserModel].
+  Future<UserModel> switchDemoAccount({required String targetUserId});
+
+  /// Returns all seeded demo student accounts from Hive.
+  Future<List<UserModel>> getAvailableDemoAccounts();
+}
+
+/// [AuthLocalDataSource] implementation backed by [HiveInitService] and
+/// [LocalPreferencesService].
+class AuthLocalDataSourceImpl implements AuthLocalDataSource {
+  /// Creates an [AuthLocalDataSourceImpl] with the required service dependencies.
+  const AuthLocalDataSourceImpl({
+    required this._hiveService,
+    required this._preferencesService,
+    required this._hashService,
+  });
+
+  final HiveInitService _hiveService;
+  final LocalPreferencesService _preferencesService;
+  final SecurityHashService _hashService;
+
+  @override
+  Future<UserModel> loginWithEduEmail({
+    required String email,
+    required String password,
+  }) async {
+    try {
+      final String normalizedEmail = email.trim().toLowerCase();
+      if (!Validators.isValidEduEmail(normalizedEmail)) {
+        throw const UnauthorizedEduDomaninException(
+          'Only university .edu or .edu.tr email addresses are allowed.',
+        );
+      }
+
+      final UserModel? user = _hiveService.usersBox.values
+          .whereType<Map>()
+          .map((dynamic raw) => UserModel.fromMap(raw as Map<dynamic, dynamic>))
+          .cast<UserModel?>()
+          .firstWhere(
+            (UserModel? u) =>
+                u?.email.toLowerCase() == normalizedEmail,
+            orElse: () => null,
+          );
+
+      if (user == null) {
+        throw AuthenticationException(
+          'No student account found for $normalizedEmail.',
+        );
+      }
+
+      final bool verified = _hashService.verifyPassword(
+        email: user.email,
+        plainPassword: password,
+        storedHash: user.passwordHash,
+      );
+      if (!verified) {
+        throw const AuthenticationException('Incorrect password.');
+      }
+
+      await _preferencesService.setCurrentUserId(user.id);
+      await _preferencesService.setOnboarded(true);
+      return user;
+    } on RotaAppException {
+      rethrow;
+    } catch (e) {
+      throw LocalCacheException('Login failed: $e');
+    }
+  }
+
+  @override
+  Future<UserModel> registerStudent({
+    required String fullName,
+    required String email,
+    required String password,
+    required String university,
+    required String department,
+    int semester = 3,
+  }) async {
+    try {
+      final String normalizedEmail = email.trim().toLowerCase();
+      if (!Validators.isValidEduEmail(normalizedEmail)) {
+        throw const UnauthorizedEduDomaninException(
+          'Only university .edu or .edu.tr email addresses are allowed.',
+        );
+      }
+
+      final bool alreadyExists = _hiveService.usersBox.values
+          .whereType<Map>()
+          .any(
+            (dynamic raw) =>
+                (raw as Map<dynamic, dynamic>)['email']
+                    ?.toString()
+                    .toLowerCase() ==
+                normalizedEmail,
+          );
+
+      if (alreadyExists) {
+        throw AuthenticationException(
+          'An account with email $normalizedEmail already exists.',
+        );
+      }
+
+      final String passwordHash = _hashService.hashPassword(
+        email: normalizedEmail,
+        plainPassword: password,
+      );
+
+      final String newId =
+          'user_${DateTime.now().millisecondsSinceEpoch}';
+      final UserModel newUser = UserModel(
+        id: newId,
+        fullName: fullName.trim(),
+        email: normalizedEmail,
+        university: university.trim(),
+        department: department.trim(),
+        semester: semester,
+        createdAt: DateTime.now(),
+        passwordHash: passwordHash,
+      );
+
+      await _hiveService.usersBox.put(newUser.id, newUser.toMap());
+      await _preferencesService.setCurrentUserId(newUser.id);
+      return newUser;
+    } on RotaAppException {
+      rethrow;
+    } catch (e) {
+      throw LocalCacheException('Registration failed: $e');
+    }
+  }
+
+  @override
+  Future<void> logout() async {
+    try {
+      await _preferencesService.clearCurrentUserId();
+    } catch (e) {
+      throw LocalCacheException('Logout failed: $e');
+    }
+  }
+
+  @override
+  Future<UserModel?> getCurrentUser() async {
+    try {
+      final String? userId = _preferencesService.currentUserId;
+      if (userId == null || userId.isEmpty) {
+        return null;
+      }
+
+      final dynamic raw = _hiveService.usersBox.get(userId);
+      if (raw == null) {
+        return null;
+      }
+      return UserModel.fromMap(raw as Map<dynamic, dynamic>);
+    } catch (e) {
+      throw LocalCacheException('Failed to retrieve current user: $e');
+    }
+  }
+
+  @override
+  Future<String> requestPasswordResetOtp({required String email}) async {
+    try {
+      final String normalizedEmail = email.trim().toLowerCase();
+      if (!Validators.isValidEduEmail(normalizedEmail)) {
+        throw const UnauthorizedEduDomaninException(
+          'Only university .edu or .edu.tr email addresses are allowed.',
+        );
+      }
+
+      final bool exists = _hiveService.usersBox.values
+          .whereType<Map>()
+          .any(
+            (dynamic raw) =>
+                (raw as Map<dynamic, dynamic>)['email']
+                    ?.toString()
+                    .toLowerCase() ==
+                normalizedEmail,
+          );
+
+      if (!exists) {
+        throw AuthenticationException(
+          'No account found for $normalizedEmail.',
+        );
+      }
+
+      final String otp = _hashService.generateMockSixDigitOtp();
+      await _preferencesService.setActiveMockOtp(otp);
+      return otp;
+    } on RotaAppException {
+      rethrow;
+    } catch (e) {
+      throw LocalCacheException('OTP request failed: $e');
+    }
+  }
+
+  @override
+  Future<void> verifyOtpAndResetPassword({
+    required String email,
+    required String otpCode,
+    required String newPassword,
+  }) async {
+    try {
+      final String storedOtp = _preferencesService.activeMockOtp;
+      if (otpCode != storedOtp) {
+        throw const InvalidOtpException('Invalid or expired OTP code.');
+      }
+
+      final String normalizedEmail = email.trim().toLowerCase();
+      final UserModel? user = _hiveService.usersBox.values
+          .whereType<Map>()
+          .map((dynamic raw) => UserModel.fromMap(raw as Map<dynamic, dynamic>))
+          .cast<UserModel?>()
+          .firstWhere(
+            (UserModel? u) =>
+                u?.email.toLowerCase() == normalizedEmail,
+            orElse: () => null,
+          );
+
+      if (user == null) {
+        throw AuthenticationException(
+          'No account found for $normalizedEmail.',
+        );
+      }
+
+      final String newHash = _hashService.hashPassword(
+        email: user.email,
+        plainPassword: newPassword,
+      );
+
+      final UserModel updated = user.copyWithModel(passwordHash: newHash);
+      await _hiveService.usersBox.put(user.id, updated.toMap());
+    } on RotaAppException {
+      rethrow;
+    } catch (e) {
+      throw LocalCacheException('Password reset failed: $e');
+    }
+  }
+
+  @override
+  Future<UserModel> switchDemoAccount({
+    required String targetUserId,
+  }) async {
+    try {
+      final dynamic raw = _hiveService.usersBox.get(targetUserId);
+      if (raw == null) {
+        throw LocalCacheException(
+          'Demo account not found: $targetUserId',
+        );
+      }
+      final UserModel user =
+          UserModel.fromMap(raw as Map<dynamic, dynamic>);
+      await _preferencesService.setCurrentUserId(user.id);
+      return user;
+    } on RotaAppException {
+      rethrow;
+    } catch (e) {
+      throw LocalCacheException('Demo account switch failed: $e');
+    }
+  }
+
+  @override
+  Future<List<UserModel>> getAvailableDemoAccounts() async {
+    try {
+      return _hiveService.usersBox.values
+          .whereType<Map>()
+          .map(
+            (dynamic raw) =>
+                UserModel.fromMap(raw as Map<dynamic, dynamic>),
+          )
+          .where(
+            (UserModel u) =>
+                u.id == AppConfig.demoStudentAId ||
+                u.id == AppConfig.demoStudentBId,
+          )
+          .toList(growable: false);
+    } catch (e) {
+      throw LocalCacheException('Failed to load demo accounts: $e');
+    }
+  }
+}
