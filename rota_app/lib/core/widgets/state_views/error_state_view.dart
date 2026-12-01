@@ -34,3 +34,92 @@
  * - [ ] Implement `ErrorStateView` widget with retry action button.
  * ============================================================================
  */
+
+import 'package:flutter/material.dart';
+
+import '../../constants/app_colors.dart';
+import '../../constants/app_dimensions.dart';
+import '../rota_primary_button.dart';
+
+class ErrorStateView extends StatelessWidget {
+  const ErrorStateView({
+    super.key,
+    this.title = 'Something Went Wrong',
+    required this.message,
+    this.retryLabel = 'Retry',
+    this.onRetry,
+  });
+
+  final String title;
+  final String message;
+  final String retryLabel;
+  final VoidCallback? onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+    final retry = onRetry;
+
+    return Center(
+      child: SingleChildScrollView(
+        primary: false,
+        padding: const EdgeInsets.all(AppDimensions.spaceMD),
+        child: Card(
+          margin: EdgeInsets.zero,
+          child: Padding(
+            padding: const EdgeInsets.all(AppDimensions.spaceMD),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const ExcludeSemantics(
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: AppColors.errorSurface,
+                      shape: BoxShape.circle,
+                    ),
+                    child: Padding(
+                      padding: EdgeInsets.all(AppDimensions.spaceSM),
+                      child: Icon(
+                        Icons.error_outline_rounded,
+                        size: AppDimensions.iconLG,
+                        color: AppColors.errorRed,
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: AppDimensions.spaceMD),
+                Semantics(
+                  header: true,
+                  child: Text(
+                    title,
+                    textAlign: TextAlign.center,
+                    style: textTheme.titleLarge?.copyWith(
+                      color: AppColors.textPrimary,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: AppDimensions.spaceXS),
+                Semantics(
+                  container: true,
+                  liveRegion: true,
+                  child: Text(
+                    message,
+                    textAlign: TextAlign.center,
+                    style: textTheme.bodyMedium?.copyWith(
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
+                ),
+                if (retry != null) ...[
+                  const SizedBox(height: AppDimensions.spaceLG),
+                  RotaPrimaryButton(label: retryLabel, onPressed: retry),
+                ],
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

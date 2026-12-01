@@ -46,3 +46,131 @@
  * - [ ] Style selected items in `AppColors.accentTurquoise` and `AppColors.primaryNavy`.
  * ============================================================================
  */
+
+import 'package:flutter/material.dart';
+
+import '../constants/app_colors.dart';
+import '../constants/app_dimensions.dart';
+import '../constants/app_strings.dart';
+
+class RotaBottomNavBar extends StatelessWidget {
+  const RotaBottomNavBar({
+    super.key,
+    required this.currentIndex,
+    required this.onTap,
+  });
+
+  /// Selected destination index, from 0 (Home) to 4 (Profile).
+  final int currentIndex;
+  final ValueChanged<int> onTap;
+
+  static const _destinations = [
+    (AppStrings.navHome, Icons.home_rounded),
+    (AppStrings.navCourses, Icons.menu_book_rounded),
+    (AppStrings.navUpload, Icons.cloud_upload_rounded),
+    (AppStrings.navObjections, Icons.rate_review_rounded),
+    (AppStrings.navProfile, Icons.person_rounded),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = BottomNavigationBarTheme.of(context);
+    final textScaler = MediaQuery.textScalerOf(context);
+    final textTheme = Theme.of(context).textTheme;
+    // Flutter caps the built-in label scaler at 1×. Scale the styles here
+    // so labels can grow and wrap within their destination slots.
+    final selectedStyle =
+        theme.selectedLabelStyle ??
+        const TextStyle(fontWeight: FontWeight.w600);
+    final unselectedStyle = theme.unselectedLabelStyle ?? const TextStyle();
+    final bottomInset = MediaQuery.viewPaddingOf(context).bottom;
+
+    return Container(
+      decoration: const BoxDecoration(
+        color: AppColors.cardSurface,
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black12,
+            blurRadius: 10,
+            offset: Offset(0, -2),
+          ),
+        ],
+      ),
+      constraints: BoxConstraints(
+        minHeight: AppDimensions.bottomNavBarHeight + bottomInset,
+      ),
+      child: SafeArea(
+        top: false,
+        bottom: false,
+        child: BottomNavigationBar(
+          type: BottomNavigationBarType.fixed,
+          landscapeLayout: BottomNavigationBarLandscapeLayout.spread,
+          currentIndex: currentIndex,
+          onTap: onTap,
+          elevation: 0,
+          iconSize: AppDimensions.iconMD,
+          backgroundColor: theme.backgroundColor ?? AppColors.cardSurface,
+          selectedItemColor: theme.selectedItemColor ?? AppColors.primaryNavy,
+          unselectedItemColor:
+              theme.unselectedItemColor ?? AppColors.textSecondary,
+          selectedLabelStyle: selectedStyle.copyWith(
+            fontSize: textScaler.scale(
+              selectedStyle.fontSize ?? textTheme.labelLarge!.fontSize!,
+            ),
+            overflow: TextOverflow.clip,
+          ),
+          unselectedLabelStyle: unselectedStyle.copyWith(
+            fontSize: textScaler.scale(
+              unselectedStyle.fontSize ?? textTheme.bodySmall!.fontSize!,
+            ),
+            overflow: TextOverflow.clip,
+          ),
+          items: [
+            for (final (label, icon) in _destinations)
+              BottomNavigationBarItem(
+                label: label,
+                icon: icon == Icons.cloud_upload_rounded
+                    ? const _NavPill(
+                        icon: Icons.cloud_upload_rounded,
+                        isUpload: true,
+                      )
+                    : Icon(icon),
+                activeIcon: _NavPill(
+                  icon: icon,
+                  isUpload: icon == Icons.cloud_upload_rounded,
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _NavPill extends StatelessWidget {
+  const _NavPill({required this.icon, required this.isUpload});
+
+  final IconData icon;
+  final bool isUpload;
+
+  @override
+  Widget build(BuildContext context) {
+    return DecoratedBox(
+      decoration: ShapeDecoration(
+        color: isUpload
+            ? AppColors.accentTurquoise
+            : AppColors.accentTurquoiseSurface,
+        shape: const StadiumBorder(
+          side: BorderSide(color: AppColors.primaryNavy),
+        ),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppDimensions.spaceXS,
+          vertical: AppDimensions.spaceXXS,
+        ),
+        child: Icon(icon, color: AppColors.primaryNavy),
+      ),
+    );
+  }
+}
