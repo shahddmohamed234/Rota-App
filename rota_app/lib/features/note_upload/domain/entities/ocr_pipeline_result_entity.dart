@@ -44,3 +44,69 @@
  * - [ ] Add `isEnglishValid` and `isBlockedByLanguageGate` getters for Rule 3 enforcement.
  * ============================================================================
  */
+import 'package:equatable/equatable.dart';
+
+import '../../../../core/enums/language_filter_status.dart';
+import 'upload_draft_entity.dart';
+
+class OcrPipelineResultEntity extends Equatable {
+  final UploadDraftEntity draft;
+  final List<String> renderedImagePaths;
+  final int totalPagesProcessed;
+  final String extractedOcrText;
+  final String detectedLanguageCode;
+  final double languageConfidence;
+  final LanguageFilterStatus languageStatus;
+  final String verdictReasonMessage;
+
+  const OcrPipelineResultEntity({
+    required this.draft,
+    required this.renderedImagePaths,
+    required this.totalPagesProcessed,
+    required this.extractedOcrText,
+    required this.detectedLanguageCode,
+    required this.languageConfidence,
+    required this.languageStatus,
+    required this.verdictReasonMessage,
+  });
+
+  bool get isEnglishValid =>
+      languageStatus == LanguageFilterStatus.validEnglish &&
+      detectedLanguageCode == 'en';
+
+  bool get isBlockedByLanguageGate => !isEnglishValid;
+
+  OcrPipelineResultEntity copyWith({
+    UploadDraftEntity? draft,
+    List<String>? renderedImagePaths,
+    int? totalPagesProcessed,
+    String? extractedOcrText,
+    String? detectedLanguageCode,
+    double? languageConfidence,
+    LanguageFilterStatus? languageStatus,
+    String? verdictReasonMessage,
+  }) {
+    return OcrPipelineResultEntity(
+      draft: draft ?? this.draft,
+      renderedImagePaths: renderedImagePaths ?? this.renderedImagePaths,
+      totalPagesProcessed: totalPagesProcessed ?? this.totalPagesProcessed,
+      extractedOcrText: extractedOcrText ?? this.extractedOcrText,
+      detectedLanguageCode: detectedLanguageCode ?? this.detectedLanguageCode,
+      languageConfidence: languageConfidence ?? this.languageConfidence,
+      languageStatus: languageStatus ?? this.languageStatus,
+      verdictReasonMessage: verdictReasonMessage ?? this.verdictReasonMessage,
+    );
+  }
+
+  @override
+  List<Object?> get props => [
+    draft,
+    renderedImagePaths,
+    totalPagesProcessed,
+    extractedOcrText,
+    detectedLanguageCode,
+    languageConfidence,
+    languageStatus,
+    verdictReasonMessage,
+  ];
+}

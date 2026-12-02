@@ -68,3 +68,88 @@
  * - [ ] Implement all 5 test cases verifying Note Owner authorization, submitter self-approval block, automatic OCR text patching on approval, and unchanged OCR text on rejection.
  * ============================================================================
  */
+import 'package:flutter_test/flutter_test.dart';
+
+import 'package:rota_app/core/enums/objection_status.dart';
+import 'package:rota_app/core/utils/text_patch_helper.dart';
+import 'package:rota_app/features/objections/domain/entities/objection_entity.dart';
+
+void main() {
+  const ownerId = 'user_student_a';
+  const submitterId = 'user_student_b';
+  const thirdPartyId = 'user_student_c';
+
+  const originalText =
+      'The backpropogation gradients are calculated during training.';
+
+  late ObjectionEntity objection;
+
+  setUp(() {
+    objection = ObjectionEntity(
+      id: 'objection_1',
+      noteId: 'note_1',
+      noteTitle: 'Week 4 Lecture Notes',
+      courseId: 'course_comp301',
+      courseCode: 'COMP301',
+      noteOwnerId: ownerId,
+      noteOwnerName: 'Student A',
+      submitterId: submitterId,
+      submitterName: 'Student B',
+      submitterEmail: 'student.b@rota.edu.tr',
+      erroneousSnippet: 'backpropogation gradients',
+      proposedCorrection: 'backpropagation gradients',
+      createdAt: DateTime(2026, 11, 28),
+    );
+  });
+
+  group('Rule 4 - Owner Authorization and OCR Patch Tests', () {
+    test('Submitter cannot review their own objection', () {
+      expect(objection.canBeReviewedBy(submitterId), isFalse);
+    });
+
+    test('Third-party non-owner cannot review objection', () {
+      expect(objection.canBeReviewedBy(thirdPartyId), isFalse);
+    });
+
+    test('Note owner cannot review a self-submitted objection', () {
+      final selfSubmitted = objection.copyWith(
+        submitterId: ownerId,
+        submitterName: 'Student A',
+        submitterEmail: 'student.a@rota.edu.tr',
+      );
+
+      expect(selfSubmitted.canBeReviewedBy(ownerId), isFalse);
+    });
+
+    test('Note owner can review a pending objection', () {
+      expect(objection.status, ObjectionStatus.inReview);
+      expect(objection.canBeReviewedBy(ownerId), isTrue);
+    });
+
+    test('OCR patch helper replaces erroneous text correctly', () {
+      final patchedText = TextPatchHelper.applyApprovedPatch(
+        originalOcrText: originalText,
+        erroneousSnippet: objection.erroneousSnippet,
+        proposedCorrection: objection.proposedCorrection,
+      );
+
+      expect(
+        patchedText,
+        'The backpropagation gradients are calculated during training.',
+      );
+
+      expect(patchedText, isNot(contains('backpropogation gradients')));
+    });
+
+    test('Finalized objections cannot be reviewed again', () {
+      for (final status in [
+        ObjectionStatus.resolved,
+        ObjectionStatus.rejected,
+      ]) {
+        final finalized = objection.copyWith(status: status);
+
+        expect(finalized.canBeReviewedBy(ownerId), isFalse);
+      }
+    });
+  });
+}

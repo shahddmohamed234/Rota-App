@@ -45,3 +45,91 @@
  * - [ ] Add `fileSizeMB` and `isPdf` convenience getters.
  * ============================================================================
  */
+import 'package:equatable/equatable.dart';
+
+import '../../../../core/enums/note_file_type.dart';
+
+class UploadDraftEntity extends Equatable {
+  final String draftId;
+  final String courseId;
+  final String courseCode;
+  final String title;
+  final String weekLabel;
+  final String ownerId;
+  final String ownerName;
+  final String ownerEmail;
+  final String filePath;
+  final String fileName;
+  final String extension;
+  final int fileSizeBytes;
+  final NoteFileType fileType;
+
+  const UploadDraftEntity({
+    required this.draftId,
+    required this.courseId,
+    required this.courseCode,
+    required this.title,
+    required this.weekLabel,
+    required this.ownerId,
+    required this.ownerName,
+    required this.ownerEmail,
+    required this.filePath,
+    required this.fileName,
+    required this.extension,
+    required this.fileSizeBytes,
+    required this.fileType,
+  });
+
+  double get fileSizeMB => fileSizeBytes / (1024 * 1024);
+
+  bool get isPdf => fileType == NoteFileType.pdfDocument;
+
+  UploadDraftEntity copyWith({
+    String? draftId,
+    String? courseId,
+    String? courseCode,
+    String? title,
+    String? weekLabel,
+    String? ownerId,
+    String? ownerName,
+    String? ownerEmail,
+    String? filePath,
+    String? fileName,
+    String? extension,
+    int? fileSizeBytes,
+    NoteFileType? fileType,
+  }) {
+    return UploadDraftEntity(
+      draftId: draftId ?? this.draftId,
+      courseId: courseId ?? this.courseId,
+      courseCode: courseCode ?? this.courseCode,
+      title: title ?? this.title,
+      weekLabel: weekLabel ?? this.weekLabel,
+      ownerId: ownerId ?? this.ownerId,
+      ownerName: ownerName ?? this.ownerName,
+      ownerEmail: ownerEmail ?? this.ownerEmail,
+      filePath: filePath ?? this.filePath,
+      fileName: fileName ?? this.fileName,
+      extension: extension ?? this.extension,
+      fileSizeBytes: fileSizeBytes ?? this.fileSizeBytes,
+      fileType: fileType ?? this.fileType,
+    );
+  }
+
+  @override
+  List<Object?> get props => [
+    draftId,
+    courseId,
+    courseCode,
+    title,
+    weekLabel,
+    ownerId,
+    ownerName,
+    ownerEmail,
+    filePath,
+    fileName,
+    extension,
+    fileSizeBytes,
+    fileType,
+  ];
+}

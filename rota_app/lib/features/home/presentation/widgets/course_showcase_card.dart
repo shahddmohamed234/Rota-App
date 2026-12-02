@@ -34,3 +34,146 @@
  * - [ ] Implement `CourseShowcaseCard` widget for the horizontal course list on Home.
  * ============================================================================
  */
+
+import 'package:flutter/material.dart';
+
+import '../../../../core/constants/app_colors.dart';
+import '../../../../core/constants/app_dimensions.dart';
+import '../../../courses/domain/entities/course_entity.dart';
+
+class CourseShowcaseCard extends StatelessWidget {
+  const CourseShowcaseCard({
+    super.key,
+    required this.course,
+    required this.onTap,
+  });
+
+  final CourseEntity course;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+    final headerStyle = textTheme.labelMedium?.copyWith(
+      color: AppColors.textOnNavy,
+    );
+    final notesLabel = '${course.notesCount} English Notes';
+
+    final content = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Ink(
+          color: AppColors.primaryNavy,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppDimensions.spaceMD,
+              vertical: AppDimensions.spaceXS,
+            ),
+            child: Wrap(
+              spacing: AppDimensions.spaceXS,
+              runSpacing: AppDimensions.spaceXXS,
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                DecoratedBox(
+                  decoration: const BoxDecoration(
+                    color: AppColors.accentTurquoiseSurface,
+                    borderRadius: BorderRadius.all(
+                      Radius.circular(AppDimensions.radiusPill),
+                    ),
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppDimensions.spaceXS,
+                      vertical: AppDimensions.spaceXXS,
+                    ),
+                    child: Text(
+                      course.code,
+                      style: textTheme.labelMedium?.copyWith(
+                        color: AppColors.primaryNavy,
+                      ),
+                    ),
+                  ),
+                ),
+                Text('Sem ${course.semester}', style: headerStyle),
+              ],
+            ),
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.all(AppDimensions.spaceMD),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                course.title,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: textTheme.titleMedium?.copyWith(
+                  color: AppColors.primaryNavy,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              const SizedBox(height: AppDimensions.spaceXXS),
+              Text(
+                course.instructorName,
+                style: textTheme.bodyMedium?.copyWith(
+                  color: AppColors.textSecondary,
+                ),
+              ),
+              const SizedBox(height: AppDimensions.spaceSM),
+              DecoratedBox(
+                decoration: const BoxDecoration(
+                  color: AppColors.accentTurquoiseSurface,
+                  borderRadius: BorderRadius.all(
+                    Radius.circular(AppDimensions.radiusPill),
+                  ),
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppDimensions.spaceXS,
+                    vertical: AppDimensions.spaceXXS,
+                  ),
+                  child: Text(
+                    notesLabel,
+                    style: textTheme.labelMedium?.copyWith(
+                      color: AppColors.primaryNavy,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+
+    return SizedBox(
+      width: 220,
+      child: Card(
+        margin: EdgeInsets.zero,
+        color: AppColors.cardSurface,
+        surfaceTintColor: Colors.transparent,
+        clipBehavior: Clip.antiAlias,
+        semanticContainer: false,
+        child: LayoutBuilder(
+          builder: (context, constraints) => SingleChildScrollView(
+            primary: false,
+            child: ConstrainedBox(
+              constraints: BoxConstraints(minHeight: constraints.minHeight),
+              child: Material(
+                type: MaterialType.transparency,
+                child: MergeSemantics(
+                  child: Semantics(
+                    button: true,
+                    child: InkWell(onTap: onTap, child: content),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

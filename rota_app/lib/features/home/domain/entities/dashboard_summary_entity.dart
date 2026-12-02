@@ -35,3 +35,56 @@
  * - [ ] Define `DashboardSummaryEntity` extending `Equatable` reusing `CourseEntity` and `NoteEntity`.
  * ============================================================================
  */
+import 'package:equatable/equatable.dart';
+
+import '../../../courses/domain/entities/course_entity.dart';
+import '../../../courses/domain/entities/note_entity.dart';
+
+class DashboardSummaryEntity extends Equatable {
+  final List<CourseEntity> featuredCourses;
+  final List<NoteEntity> recentNotes;
+  final int totalVerifiedNotesCount;
+  final int myUploadedNotesCount;
+  final int mySavedNotesCount;
+  final int pendingObjectionsOnMyNotesCount;
+
+  const DashboardSummaryEntity({
+    required this.featuredCourses,
+    required this.recentNotes,
+    required this.totalVerifiedNotesCount,
+    required this.myUploadedNotesCount,
+    required this.mySavedNotesCount,
+    required this.pendingObjectionsOnMyNotesCount,
+  });
+
+  DashboardSummaryEntity copyWith({
+    List<CourseEntity>? featuredCourses,
+    List<NoteEntity>? recentNotes,
+    int? totalVerifiedNotesCount,
+    int? myUploadedNotesCount,
+    int? mySavedNotesCount,
+    int? pendingObjectionsOnMyNotesCount,
+  }) {
+    return DashboardSummaryEntity(
+      featuredCourses: featuredCourses ?? this.featuredCourses,
+      recentNotes: recentNotes ?? this.recentNotes,
+      totalVerifiedNotesCount:
+          totalVerifiedNotesCount ?? this.totalVerifiedNotesCount,
+      myUploadedNotesCount: myUploadedNotesCount ?? this.myUploadedNotesCount,
+      mySavedNotesCount: mySavedNotesCount ?? this.mySavedNotesCount,
+      pendingObjectionsOnMyNotesCount:
+          pendingObjectionsOnMyNotesCount ??
+          this.pendingObjectionsOnMyNotesCount,
+    );
+  }
+
+  @override
+  List<Object?> get props => [
+    featuredCourses,
+    recentNotes,
+    totalVerifiedNotesCount,
+    myUploadedNotesCount,
+    mySavedNotesCount,
+    pendingObjectionsOnMyNotesCount,
+  ];
+}

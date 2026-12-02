@@ -38,3 +38,46 @@
  * - [ ] Define `FilePickSource` enum and `NoteUploadRepository` interface with all 4 methods.
  * ============================================================================
  */
+import '../../../../core/error/failures.dart';
+import '../../../courses/domain/entities/note_entity.dart';
+import '../entities/ocr_pipeline_result_entity.dart';
+import '../entities/upload_draft_entity.dart';
+
+enum FilePickSource { cameraImage, galleryImage, documentOrImageFile }
+
+abstract class NoteUploadRepository {
+  Future<Either<Failure, UploadDraftEntity?>> pickAndValidateNoteFile({
+    required FilePickSource source,
+    required String courseId,
+    required String courseCode,
+    required String title,
+    required String weekLabel,
+    required String ownerId,
+    required String ownerName,
+    required String ownerEmail,
+  });
+
+  Either<Failure, UploadDraftEntity> validateRawFileCandidate({
+    required String filePath,
+    required String fileName,
+    required int fileSizeBytes,
+    required String courseId,
+    required String courseCode,
+    required String title,
+    required String weekLabel,
+    required String ownerId,
+    required String ownerName,
+    required String ownerEmail,
+  });
+
+  Future<Either<Failure, OcrPipelineResultEntity>>
+  executeOcrAndLanguagePipeline({
+    required UploadDraftEntity draft,
+    String? simulatedOcrTextOverride,
+  });
+
+  Future<Either<Failure, NoteEntity>> publishVerifiedNote({
+    required OcrPipelineResultEntity pipelineResult,
+    required String finalReviewedOcrText,
+  });
+}
