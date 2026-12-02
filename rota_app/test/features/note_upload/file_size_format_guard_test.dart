@@ -51,3 +51,108 @@
  * - [ ] Implement all 5 boundary and format tests for Rule 2 (`<= 20 MB` and `jpg/jpeg/png/pdf`).
  * ============================================================================
  */
+
+import 'package:flutter_test/flutter_test.dart';
+
+import 'package:rota_app/core/config/app_config.dart';
+import 'package:rota_app/core/enums/note_file_type.dart';
+import 'package:rota_app/core/error/exceptions.dart';
+import 'package:rota_app/core/services/file_picker_service.dart';
+import 'package:rota_app/core/utils/validators.dart';
+
+void main() {
+  late FilePickerService service;
+
+  const int mb = 1024 * 1024;
+  const int maxBytes = 20 * mb;
+
+  setUp(() {
+    service = FilePickerService();
+  });
+
+  PickedNoteFile validateFile(String fileName, int size) {
+    return service.validateAndBuildPickedFile(
+      filePath: '/test/$fileName',
+      fileName: fileName,
+      fileSizeBytes: size,
+    );
+  }
+
+  group('Rule 2 - Dual File Format & 20 MB Cap Guard Tests', () {
+    test('Test 1: Accepts valid handwritten images within 20 MB', () {
+      final files = <String, int>{
+        'lecture_page1.jpg': (2.5 * mb).toInt(),
+        'board_notes.jpeg': 4 * mb,
+        'diagram.png': 8 * mb,
+      };
+
+      for (final file in files.entries) {
+        expect(Validators.isFileSizeValid(file.value), isTrue);
+        expect(Validators.isFileExtensionValid(file.key), isTrue);
+
+        final result = validateFile(file.key, file.value);
+
+        expect(result.fileType, NoteFileType.handwrittenImage);
+        expect(result.fileType.requiresPdfRendering, isFalse);
+        expect(result.fileSizeBytes, file.value);
+        expect(result.fileName, file.key);
+      }
+    });
+
+    test('Test 2: Accepts PDF at the exact 20 MB boundary', () {
+      const fileName = 'comp301_week4.pdf';
+
+      expect(AppConfig.maxUploadFileSizeBytes, maxBytes);
+      expect(Validators.isFileSizeValid(maxBytes), isTrue);
+      expect(Validators.isFileExtensionValid(fileName), isTrue);
+
+      final result = validateFile(fileName, maxBytes);
+
+      expect(result.fileType, NoteFileType.pdfDocument);
+      expect(result.fileType.requiresPdfRendering, isTrue);
+      expect(result.fileSizeBytes, 20971520);
+      expect(result.fileSizeMB, 20.0);
+    });
+
+    test('Test 3: Rejects files exceeding the 20 MB cap', () {
+      for (final size in <int>[maxBytes + 1, 25 * mb]) {
+        expect(Validators.isFileSizeValid(size), isFalse);
+
+        expect(
+          () => validateFile('oversized_scan.pdf', size),
+          throwsA(isA<FileSizeLimitExceededException>()),
+        );
+      }
+    });
+
+    test('Test 4: Rejects zero-byte and negative-byte files', () {
+      for (final size in <int>[0, -1]) {
+        expect(Validators.isFileSizeValid(size), isFalse);
+
+        expect(
+          () => validateFile('empty.pdf', size),
+          throwsA(isA<FileSizeLimitExceededException>()),
+        );
+      }
+    });
+
+    test('Test 5: Rejects unsupported file extensions', () {
+      final unsupportedFiles = <String>[
+        'notes.docx',
+        'lecture.pptx',
+        'script.txt',
+        'archive.zip',
+        'video.mp4',
+      ];
+
+      for (final fileName in unsupportedFiles) {
+        expect(Validators.isFileExtensionValid(fileName), isFalse);
+
+        expect(
+          () => validateFile(fileName, mb),
+          throwsA(isA<UnsupportedFileFormatException>()),
+        );
+      }
+    });
+  });
+}
