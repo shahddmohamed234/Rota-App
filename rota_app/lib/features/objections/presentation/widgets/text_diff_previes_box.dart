@@ -46,6 +46,15 @@ import 'package:flutter/material.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/constants/app_dimensions.dart';
 import '../../../../core/utils/text_patch_helper.dart';
+import '../../../../core/utils/validators.dart';
+
+enum TextDiffMatchingMode {
+  /// Uses the trimmed snippets and exact matching required by submission.
+  exact,
+
+  /// Uses the patch helper's exact-first matching for existing objections.
+  normalized,
+}
 
 class TextDiffPreviewBox extends StatelessWidget {
   const TextDiffPreviewBox({
@@ -54,22 +63,30 @@ class TextDiffPreviewBox extends StatelessWidget {
     required this.erroneousSnippet,
     required this.proposedCorrection,
     required this.isAlreadyPatched,
+    this.matchingMode = TextDiffMatchingMode.normalized,
   });
 
   final String fullNoteOcrText;
   final String erroneousSnippet;
   final String proposedCorrection;
   final bool isAlreadyPatched;
+  final TextDiffMatchingMode matchingMode;
 
   @override
   Widget build(BuildContext context) {
+    final trimInputs =
+        !isAlreadyPatched && matchingMode == TextDiffMatchingMode.exact;
+    final beforeText = trimInputs ? erroneousSnippet.trim() : erroneousSnippet;
+    final afterText = trimInputs
+        ? proposedCorrection.trim()
+        : proposedCorrection;
     final textTheme = Theme.of(context).textTheme;
     final heading = textTheme.titleMedium?.copyWith(
       color: AppColors.textPrimary,
     );
     final before = _SnippetPanel(
       label: 'Erroneous OCR Snippet — Before',
-      snippet: erroneousSnippet,
+      snippet: beforeText,
       icon: Icons.remove_circle_outline,
       background: AppColors.diffRemovedBg,
       snippetStyle: const TextStyle(
@@ -81,7 +98,7 @@ class TextDiffPreviewBox extends StatelessWidget {
       label: isAlreadyPatched
           ? 'Submitted Correction — After'
           : 'Proposed Correction — After Patch',
-      snippet: proposedCorrection,
+      snippet: afterText,
       icon: Icons.add_circle_outline,
       background: AppColors.diffAddedBg,
       snippetStyle: const TextStyle(fontWeight: FontWeight.bold),
@@ -125,7 +142,7 @@ class TextDiffPreviewBox extends StatelessWidget {
                   },
                 ),
                 Text('In-Context Note OCR Preview', style: heading),
-                _buildContextPreview(),
+                _buildContextPreview(beforeText, afterText),
               ],
             ),
           ),
@@ -134,20 +151,35 @@ class TextDiffPreviewBox extends StatelessWidget {
     );
   }
 
-  Widget _buildContextPreview() {
+  Widget _buildContextPreview(String beforeText, String afterText) {
     if (isAlreadyPatched) {
       return const Text(
         'This objection has been patched. Historical OCR context is unavailable.',
       );
     }
-    if (erroneousSnippet.trim().isEmpty || proposedCorrection.trim().isEmpty) {
+    if (beforeText.trim().isEmpty || afterText.trim().isEmpty) {
       return const Text('Enter both snippets to preview the correction.');
     }
 
+    final exact = matchingMode == TextDiffMatchingMode.exact;
+    if (exact) {
+      final error =
+          Validators.validateErroneousSnippet(
+            beforeText,
+            fullNoteOcrText: fullNoteOcrText,
+          ) ??
+          Validators.validateProposedCorrection(
+            afterText,
+            erroneousSnippet: beforeText,
+          );
+      if (error != null) return Text(error);
+    }
+
+    // Exact mode reaches the helper only after an exact match is confirmed.
     final preview = TextPatchHelper.buildDiffPreview(
       fullOcrText: fullNoteOcrText,
-      erroneousSnippet: erroneousSnippet,
-      proposedCorrection: proposedCorrection,
+      erroneousSnippet: beforeText,
+      proposedCorrection: afterText,
     );
 
     // The helper's unmatched result has no context on either side. A real
@@ -168,8 +200,8 @@ class TextDiffPreviewBox extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       spacing: AppDimensions.spaceXS,
       children: [
-        const Text(
-          'One replacement is previewed. The first exact match takes priority.',
+        Text(
+          exact ? 'Preview shows the first exact match.' : 'One replacement is previewed. The first exact match takes priority.',
         ),
         Text.rich(
           TextSpan(
