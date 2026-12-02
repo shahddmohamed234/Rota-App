@@ -93,6 +93,12 @@ class ObjectionsState extends Equatable {
   /// Creates the initial [ObjectionsState].
   factory ObjectionsState.initial() => const ObjectionsState();
 
+  /// Whether an objections load, submission, or owner review is in progress.
+  bool get isBusy =>
+      status == ObjectionsCubitStatus.loading ||
+      status == ObjectionsCubitStatus.submitting ||
+      status == ObjectionsCubitStatus.reviewing;
+
   /// Returns a copy of this state with the provided fields updated.
   ObjectionsState copyWith({
     ObjectionsCubitStatus? status,

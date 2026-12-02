@@ -72,6 +72,8 @@ class ObjectionsCubit extends Cubit<ObjectionsState> {
   final ReviewObjectionByOwnerUseCase reviewObjectionByOwnerUseCase;
   final GetCourseNotesUseCase getCourseNotesUseCase;
 
+  bool _isOperationInFlight = false;
+
   /// Creates an [ObjectionsCubit] with its required Domain use cases.
   ObjectionsCubit({
     required this.getObjectionsUseCase,
@@ -82,47 +84,57 @@ class ObjectionsCubit extends Cubit<ObjectionsState> {
 
   /// Loads all objections and applies active status and scope filters.
   Future<void> loadObjections({String? currentUserId}) async {
-    emit(
-      state.copyWith(
-        status: ObjectionsCubitStatus.loading,
-        clearErrorMessage: true,
-        clearActionSuccessMessage: true,
-      ),
-    );
+    if (_isOperationInFlight || state.isBusy) {
+      return;
+    }
+    _isOperationInFlight = true;
 
-    final Either<Failure, List<ObjectionEntity>> result =
-        await getObjectionsUseCase();
-
-    result.fold(
-      (Failure failure) => emit(
+    try {
+      emit(
         state.copyWith(
-          status: ObjectionsCubitStatus.error,
-          errorMessage: failure.message,
+          status: ObjectionsCubitStatus.loading,
+          clearErrorMessage: true,
+          clearActionSuccessMessage: true,
         ),
-      ),
-      (List<ObjectionEntity> objections) {
-        final List<ObjectionEntity> sorted = List<ObjectionEntity>.from(
-          objections,
-        )..sort(
-            (ObjectionEntity a, ObjectionEntity b) =>
-                b.createdAt.compareTo(a.createdAt),
-          );
-        final List<ObjectionEntity> filtered = _applyFilters(
-          objections: sorted,
-          statusFilter: state.statusFilter,
-          scopeFilter: state.scopeFilter,
-          currentUserId: currentUserId,
-        );
-        emit(
+      );
+
+      final Either<Failure, List<ObjectionEntity>> result =
+          await getObjectionsUseCase();
+
+      _isOperationInFlight = false;
+      result.fold(
+        (Failure failure) => emit(
           state.copyWith(
-            status: ObjectionsCubitStatus.loaded,
-            allObjections: sorted,
-            filteredObjections: filtered,
-            clearErrorMessage: true,
+            status: ObjectionsCubitStatus.error,
+            errorMessage: failure.message,
           ),
-        );
-      },
-    );
+        ),
+        (List<ObjectionEntity> objections) {
+          final List<ObjectionEntity> sorted = List<ObjectionEntity>.from(
+            objections,
+          )..sort(
+              (ObjectionEntity a, ObjectionEntity b) =>
+                  b.createdAt.compareTo(a.createdAt),
+            );
+          final List<ObjectionEntity> filtered = _applyFilters(
+            objections: sorted,
+            statusFilter: state.statusFilter,
+            scopeFilter: state.scopeFilter,
+            currentUserId: currentUserId,
+          );
+          emit(
+            state.copyWith(
+              status: ObjectionsCubitStatus.loaded,
+              allObjections: sorted,
+              filteredObjections: filtered,
+              clearErrorMessage: true,
+            ),
+          );
+        },
+      );
+    } finally {
+      _isOperationInFlight = false;
+    }
   }
 
   /// Updates the status tab filter (`All`, `In Review`, `Resolved`, `Rejected`).
@@ -165,79 +177,100 @@ class ObjectionsCubit extends Cubit<ObjectionsState> {
 
   /// Loads [noteId] as [targetNote] so the user can submit an OCR objection.
   Future<void> loadNoteForNewObjection(String noteId) async {
-    emit(
-      state.copyWith(
-        status: ObjectionsCubitStatus.loading,
-        clearErrorMessage: true,
-        clearActionSuccessMessage: true,
-      ),
-    );
+    if (_isOperationInFlight || state.isBusy) {
+      return;
+    }
+    _isOperationInFlight = true;
 
-    final Either<Failure, NoteEntity> result =
-        await getCourseNotesUseCase.getNoteById(noteId);
-
-    result.fold(
-      (Failure failure) => emit(
+    try {
+      emit(
         state.copyWith(
-          status: ObjectionsCubitStatus.error,
-          errorMessage: failure.message,
-        ),
-      ),
-      (NoteEntity note) => emit(
-        state.copyWith(
-          status: ObjectionsCubitStatus.loaded,
-          targetNote: note,
+          status: ObjectionsCubitStatus.loading,
           clearErrorMessage: true,
+          clearActionSuccessMessage: true,
         ),
-      ),
-    );
-  }
+      );
 
-  /// Loads [objectionId] and its target [NoteEntity] for side-by-side review.
-  Future<void> loadObjectionDetail(String objectionId) async {
-    emit(
-      state.copyWith(
-        status: ObjectionsCubitStatus.loading,
-        clearErrorMessage: true,
-        clearActionSuccessMessage: true,
-      ),
-    );
+      final Either<Failure, NoteEntity> result =
+          await getCourseNotesUseCase.getNoteById(noteId);
 
-    final Either<Failure, ObjectionEntity> objectionResult =
-        await getObjectionsUseCase.getById(objectionId);
-
-    await objectionResult.fold(
-      (Failure failure) async {
-        emit(
+      _isOperationInFlight = false;
+      result.fold(
+        (Failure failure) => emit(
           state.copyWith(
             status: ObjectionsCubitStatus.error,
             errorMessage: failure.message,
           ),
-        );
-      },
-      (ObjectionEntity objection) async {
-        final Either<Failure, NoteEntity> noteResult =
-            await getCourseNotesUseCase.getNoteById(objection.noteId);
-        noteResult.fold(
-          (Failure failure) => emit(
+        ),
+        (NoteEntity note) => emit(
+          state.copyWith(
+            status: ObjectionsCubitStatus.loaded,
+            targetNote: note,
+            clearErrorMessage: true,
+          ),
+        ),
+      );
+    } finally {
+      _isOperationInFlight = false;
+    }
+  }
+
+  /// Loads [objectionId] and its target [NoteEntity] for side-by-side review.
+  Future<void> loadObjectionDetail(String objectionId) async {
+    if (_isOperationInFlight || state.isBusy) {
+      return;
+    }
+    _isOperationInFlight = true;
+
+    try {
+      emit(
+        state.copyWith(
+          status: ObjectionsCubitStatus.loading,
+          clearErrorMessage: true,
+          clearActionSuccessMessage: true,
+        ),
+      );
+
+      final Either<Failure, ObjectionEntity> objectionResult =
+          await getObjectionsUseCase.getById(objectionId);
+
+      await objectionResult.fold(
+        (Failure failure) async {
+          _isOperationInFlight = false;
+          emit(
             state.copyWith(
-              status: ObjectionsCubitStatus.loaded,
-              selectedObjection: objection,
-              clearTargetNote: true,
+              status: ObjectionsCubitStatus.error,
               errorMessage: failure.message,
             ),
-          ),
-          (NoteEntity note) => emit(
-            state.copyWith(
-              status: ObjectionsCubitStatus.loaded,
-              selectedObjection: objection,
-              targetNote: note,
-              clearErrorMessage: true,
+          );
+        },
+        (ObjectionEntity objection) async {
+          final Either<Failure, NoteEntity> noteResult =
+              await getCourseNotesUseCase.getNoteById(objection.noteId);
+          _isOperationInFlight = false;
+          noteResult.fold(
+            (Failure failure) => emit(
+              state.copyWith(
+                status: ObjectionsCubitStatus.loaded,
+                selectedObjection: objection,
+                clearTargetNote: true,
+                errorMessage: failure.message,
+              ),
             ),
-          ),
-        );
-      },
-    );
+            (NoteEntity note) => emit(
+              state.copyWith(
+                status: ObjectionsCubitStatus.loaded,
+                selectedObjection: objection,
+                targetNote: note,
+                clearErrorMessage: true,
+              ),
+            ),
+          );
+        },
+      );
+    } finally {
+      _isOperationInFlight = false;
+    }
   }
 
   /// Submits a peer OCR correction objection in `In Review` status.
@@ -250,58 +283,68 @@ class ObjectionsCubit extends Cubit<ObjectionsState> {
     required String proposedCorrection,
     String? explanation,
   }) async {
-    emit(
-      state.copyWith(
-        status: ObjectionsCubitStatus.submitting,
-        clearErrorMessage: true,
-        clearActionSuccessMessage: true,
-      ),
-    );
+    if (_isOperationInFlight || state.isBusy) {
+      return;
+    }
+    _isOperationInFlight = true;
 
-    final Either<Failure, ObjectionEntity> result =
-        await submitOcrObjectionUseCase(
-          SubmitObjectionParams(
-            noteId: noteId,
-            submitterId: submitterId,
-            submitterName: submitterName,
-            submitterEmail: submitterEmail,
-            erroneousSnippet: erroneousSnippet,
-            proposedCorrection: proposedCorrection,
-            explanation: explanation,
-          ),
-        );
-
-    result.fold(
-      (Failure failure) => emit(
+    try {
+      emit(
         state.copyWith(
-          status: ObjectionsCubitStatus.error,
-          errorMessage: failure.message,
+          status: ObjectionsCubitStatus.submitting,
+          clearErrorMessage: true,
+          clearActionSuccessMessage: true,
         ),
-      ),
-      (ObjectionEntity createdObjection) {
-        final List<ObjectionEntity> updatedAll = <ObjectionEntity>[
-          createdObjection,
-          ...state.allObjections,
-        ];
-        final List<ObjectionEntity> updatedFiltered = _applyFilters(
-          objections: updatedAll,
-          statusFilter: state.statusFilter,
-          scopeFilter: state.scopeFilter,
-          currentUserId: submitterId,
-        );
-        emit(
+      );
+
+      final Either<Failure, ObjectionEntity> result =
+          await submitOcrObjectionUseCase(
+            SubmitObjectionParams(
+              noteId: noteId,
+              submitterId: submitterId,
+              submitterName: submitterName,
+              submitterEmail: submitterEmail,
+              erroneousSnippet: erroneousSnippet,
+              proposedCorrection: proposedCorrection,
+              explanation: explanation,
+            ),
+          );
+
+      _isOperationInFlight = false;
+      result.fold(
+        (Failure failure) => emit(
           state.copyWith(
-            status: ObjectionsCubitStatus.submitSuccess,
-            allObjections: updatedAll,
-            filteredObjections: updatedFiltered,
-            selectedObjection: createdObjection,
-            actionSuccessMessage:
-                'Objection submitted and routed to the Note Owner for review.',
-            clearErrorMessage: true,
+            status: ObjectionsCubitStatus.error,
+            errorMessage: failure.message,
           ),
-        );
-      },
-    );
+        ),
+        (ObjectionEntity createdObjection) {
+          final List<ObjectionEntity> updatedAll = <ObjectionEntity>[
+            createdObjection,
+            ...state.allObjections,
+          ];
+          final List<ObjectionEntity> updatedFiltered = _applyFilters(
+            objections: updatedAll,
+            statusFilter: state.statusFilter,
+            scopeFilter: state.scopeFilter,
+            currentUserId: submitterId,
+          );
+          emit(
+            state.copyWith(
+              status: ObjectionsCubitStatus.submitSuccess,
+              allObjections: updatedAll,
+              filteredObjections: updatedFiltered,
+              selectedObjection: createdObjection,
+              actionSuccessMessage:
+                  'Objection submitted and routed to the Note Owner for review.',
+              clearErrorMessage: true,
+            ),
+          );
+        },
+      );
+    } finally {
+      _isOperationInFlight = false;
+    }
   }
 
   /// Approves (`Resolved` + automatic OCR patch) or rejects (`Rejected`) an
@@ -312,61 +355,71 @@ class ObjectionsCubit extends Cubit<ObjectionsState> {
     required bool approve,
     String? ownerReviewComment,
   }) async {
-    emit(
-      state.copyWith(
-        status: ObjectionsCubitStatus.reviewing,
-        clearErrorMessage: true,
-        clearActionSuccessMessage: true,
-      ),
-    );
+    if (_isOperationInFlight || state.isBusy) {
+      return;
+    }
+    _isOperationInFlight = true;
 
-    final Either<Failure, ObjectionReviewOutcome> result =
-        await reviewObjectionByOwnerUseCase(
-          ReviewObjectionParams(
-            objectionId: objectionId,
-            actingUserId: actingUserId,
-            approve: approve,
-            ownerReviewComment: ownerReviewComment,
-          ),
-        );
-
-    result.fold(
-      (Failure failure) => emit(
+    try {
+      emit(
         state.copyWith(
-          status: ObjectionsCubitStatus.error,
-          errorMessage: failure.message,
+          status: ObjectionsCubitStatus.reviewing,
+          clearErrorMessage: true,
+          clearActionSuccessMessage: true,
         ),
-      ),
-      (ObjectionReviewOutcome outcome) {
-        final List<ObjectionEntity> updatedAll = state.allObjections
-            .map(
-              (ObjectionEntity item) =>
-                  item.id == outcome.updatedObjection.id
-                      ? outcome.updatedObjection
-                      : item,
-            )
-            .toList();
-        final List<ObjectionEntity> updatedFiltered = _applyFilters(
-          objections: updatedAll,
-          statusFilter: state.statusFilter,
-          scopeFilter: state.scopeFilter,
-          currentUserId: actingUserId,
-        );
-        emit(
+      );
+
+      final Either<Failure, ObjectionReviewOutcome> result =
+          await reviewObjectionByOwnerUseCase(
+            ReviewObjectionParams(
+              objectionId: objectionId,
+              actingUserId: actingUserId,
+              approve: approve,
+              ownerReviewComment: ownerReviewComment,
+            ),
+          );
+
+      _isOperationInFlight = false;
+      result.fold(
+        (Failure failure) => emit(
           state.copyWith(
-            status: ObjectionsCubitStatus.reviewSuccess,
-            allObjections: updatedAll,
-            filteredObjections: updatedFiltered,
-            selectedObjection: outcome.updatedObjection,
-            targetNote: outcome.updatedNote,
-            actionSuccessMessage: approve
-                ? 'Objection approved and note OCR text patched.'
-                : 'Objection rejected.',
-            clearErrorMessage: true,
+            status: ObjectionsCubitStatus.error,
+            errorMessage: failure.message,
           ),
-        );
-      },
-    );
+        ),
+        (ObjectionReviewOutcome outcome) {
+          final List<ObjectionEntity> updatedAll = state.allObjections
+              .map(
+                (ObjectionEntity item) =>
+                    item.id == outcome.updatedObjection.id
+                        ? outcome.updatedObjection
+                        : item,
+              )
+              .toList();
+          final List<ObjectionEntity> updatedFiltered = _applyFilters(
+            objections: updatedAll,
+            statusFilter: state.statusFilter,
+            scopeFilter: state.scopeFilter,
+            currentUserId: actingUserId,
+          );
+          emit(
+            state.copyWith(
+              status: ObjectionsCubitStatus.reviewSuccess,
+              allObjections: updatedAll,
+              filteredObjections: updatedFiltered,
+              selectedObjection: outcome.updatedObjection,
+              targetNote: outcome.updatedNote,
+              actionSuccessMessage: approve
+                  ? 'Objection approved and note OCR text patched.'
+                  : 'Objection rejected.',
+              clearErrorMessage: true,
+            ),
+          );
+        },
+      );
+    } finally {
+      _isOperationInFlight = false;
+    }
   }
 
   List<ObjectionEntity> _applyFilters({

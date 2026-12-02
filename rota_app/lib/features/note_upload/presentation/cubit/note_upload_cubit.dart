@@ -361,6 +361,24 @@ class NoteUploadCubit extends Cubit<NoteUploadState> {
     );
   }
 
+  /// Clears the selected draft file and OCR pipeline state while preserving
+  /// existing form metadata (`availableCourses`, `selectedCourse`, `noteTitle`,
+  /// and `weekLabel`).
+  void changeFile() {
+    emit(
+      state.copyWith(
+        status: NoteUploadStepStatus.initial,
+        clearCurrentDraft: true,
+        processingStageLabel: '',
+        processingProgress: 0.0,
+        clearPipelineResult: true,
+        editableOcrText: '',
+        clearPublishedNote: true,
+        clearErrorMessage: true,
+      ),
+    );
+  }
+
   /// Resets the upload flow back to initial state while preserving loaded courses.
   void resetForAnotherNote() {
     emit(
