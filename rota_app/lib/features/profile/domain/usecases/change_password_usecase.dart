@@ -34,6 +34,82 @@
  *      - Delegate to `repository.changePassword(userId: params.userId, currentPassword: params.currentPassword, newPassword: params.newPassword)`.
  *
  * IMPLEMENTATION CHECKLIST (TODO):
- * - [ ] Define `ChangePasswordParams` and `ChangePasswordUseCase`.
+ * - [x] Define `ChangePasswordParams` and `ChangePasswordUseCase`.
  * ============================================================================
  */
+
+import 'package:equatable/equatable.dart';
+
+import '../../../../core/config/app_config.dart';
+import '../../../../core/error/failures.dart';
+import '../repositories/profile_repository.dart';
+
+/// Parameters required to change a student's local SHA-256 password.
+class ChangePasswordParams extends Equatable {
+  final String userId;
+  final String currentPassword;
+  final String newPassword;
+  final String confirmNewPassword;
+
+  /// Creates [ChangePasswordParams] for [ChangePasswordUseCase].
+  const ChangePasswordParams({
+    required this.userId,
+    required this.currentPassword,
+    required this.newPassword,
+    required this.confirmNewPassword,
+  });
+
+  @override
+  List<Object?> get props => <Object?>[
+    userId,
+    currentPassword,
+    newPassword,
+    confirmNewPassword,
+  ];
+}
+
+/// Validates password policy rules and updates the stored SHA-256 hash.
+class ChangePasswordUseCase {
+  final ProfileRepository repository;
+
+  /// Creates a [ChangePasswordUseCase] backed by [repository].
+  const ChangePasswordUseCase(this.repository);
+
+  /// Enforces password length, confirmation match, and non-reuse before
+  /// delegating verification and update to [repository].
+  Future<Either<Failure, void>> call(ChangePasswordParams params) async {
+    if (params.currentPassword.isEmpty) {
+      return const Left<Failure, void>(
+        ValidationFailure('Please enter your current password.'),
+      );
+    }
+
+    if (params.newPassword.length < AppConfig.minPasswordLength) {
+      return const Left<Failure, void>(
+        ValidationFailure(
+          'New password must be at least ${AppConfig.minPasswordLength} characters.',
+        ),
+      );
+    }
+
+    if (params.newPassword != params.confirmNewPassword) {
+      return const Left<Failure, void>(
+        ValidationFailure('New password and confirmation do not match.'),
+      );
+    }
+
+    if (params.newPassword == params.currentPassword) {
+      return const Left<Failure, void>(
+        ValidationFailure(
+          'New password must differ from your current password.',
+        ),
+      );
+    }
+
+    return repository.changePassword(
+      userId: params.userId,
+      currentPassword: params.currentPassword,
+      newPassword: params.newPassword,
+    );
+  }
+}

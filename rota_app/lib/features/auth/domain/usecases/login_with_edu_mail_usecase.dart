@@ -37,7 +37,60 @@
  *      - Delegate to `repository.loginWithEduEmail(email: normalizedEmail, password: params.password)`.
  *
  * IMPLEMENTATION CHECKLIST (TODO):
- * - [ ] Define `LoginParams` and `LoginWithEduMailUseCase`.
- * - [ ] Enforce `.edu` / `.edu.tr` domain gate before repository invocation.
+ * - [x] Define `LoginParams` and `LoginWithEduMailUseCase`.
+ * - [x] Enforce `.edu` / `.edu.tr` domain gate before repository invocation.
  * ============================================================================
  */
+
+import 'package:equatable/equatable.dart';
+
+import '../../../../core/error/failures.dart';
+import '../../../../core/utils/validators.dart';
+import '../entities/user_entity.dart';
+import '../repositories/auth_repository.dart';
+
+/// Parameters required to authenticate a student with a university `.edu` email.
+class LoginParams extends Equatable {
+  final String email;
+  final String password;
+
+  /// Creates [LoginParams] for [LoginWithEduMailUseCase].
+  const LoginParams({
+    required this.email,
+    required this.password,
+  });
+
+  @override
+  List<Object?> get props => <Object?>[email, password];
+}
+
+/// Authenticates a student using a validated `.edu` or `.edu.tr` email.
+class LoginWithEduMailUseCase {
+  final AuthRepository repository;
+
+  /// Creates a [LoginWithEduMailUseCase] backed by [repository].
+  const LoginWithEduMailUseCase(this.repository);
+
+  /// Validates the `.edu` domain gate and non-empty password, then logs in.
+  Future<Either<Failure, UserEntity>> call(LoginParams params) async {
+    final String normalizedEmail = params.email.trim().toLowerCase();
+    if (!Validators.isValidEduEmail(normalizedEmail)) {
+      return const Left<Failure, UserEntity>(
+        EduDomainGateFailure(
+          'Only valid .edu or .edu.tr university email addresses are permitted.',
+        ),
+      );
+    }
+
+    if (params.password.isEmpty) {
+      return const Left<Failure, UserEntity>(
+        ValidationFailure('Password cannot be empty.'),
+      );
+    }
+
+    return repository.loginWithEduEmail(
+      email: normalizedEmail,
+      password: params.password,
+    );
+  }
+}

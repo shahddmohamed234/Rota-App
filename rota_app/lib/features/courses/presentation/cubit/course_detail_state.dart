@@ -38,6 +38,95 @@
  * 5. Implement `const CourseDetailState({...})`, `factory CourseDetailState.initial()`, `copyWith`, and `props`.
  *
  * IMPLEMENTATION CHECKLIST (TODO):
- * - [ ] Define `CourseDetailStatus`, `CourseDetailTab`, and `CourseDetailState` extending `Equatable`.
+ * - [x] Define `CourseDetailStatus`, `CourseDetailTab`, and `CourseDetailState` extending `Equatable`.
  * ============================================================================
  */
+
+import 'package:equatable/equatable.dart';
+
+import '../../domain/entities/course_entity.dart';
+import '../../domain/entities/discussion_post_entity.dart';
+import '../../domain/entities/note_entity.dart';
+
+/// Lifecycle states for the Course Details screen and Note Detail Reader.
+enum CourseDetailStatus { initial, loading, loaded, postingDiscussion, error }
+
+/// Three segmented tabs inside the Course Details view.
+enum CourseDetailTab { lectureNotes, summary, discussions }
+
+/// Immutable state managed by [CourseDetailCubit].
+class CourseDetailState extends Equatable {
+  final CourseDetailStatus status;
+  final CourseDetailTab activeTab;
+  final CourseEntity? course;
+  final List<NoteEntity> notes;
+  final List<DiscussionPostEntity> discussions;
+  final Set<String> savedNoteIds;
+  final NoteEntity? selectedNote;
+  final String noteSearchQuery;
+  final String? errorMessage;
+
+  /// Creates a [CourseDetailState].
+  const CourseDetailState({
+    this.status = CourseDetailStatus.initial,
+    this.activeTab = CourseDetailTab.lectureNotes,
+    this.course,
+    this.notes = const <NoteEntity>[],
+    this.discussions = const <DiscussionPostEntity>[],
+    this.savedNoteIds = const <String>{},
+    this.selectedNote,
+    this.noteSearchQuery = '',
+    this.errorMessage,
+  });
+
+  /// Creates the initial [CourseDetailState].
+  factory CourseDetailState.initial() => const CourseDetailState();
+
+  /// Returns `true` if [noteId] is currently bookmarked by the active student.
+  bool isNoteSaved(String noteId) => savedNoteIds.contains(noteId);
+
+  /// Returns a copy of this state with the provided fields updated.
+  CourseDetailState copyWith({
+    CourseDetailStatus? status,
+    CourseDetailTab? activeTab,
+    CourseEntity? course,
+    bool clearCourse = false,
+    List<NoteEntity>? notes,
+    List<DiscussionPostEntity>? discussions,
+    Set<String>? savedNoteIds,
+    NoteEntity? selectedNote,
+    bool clearSelectedNote = false,
+    String? noteSearchQuery,
+    String? errorMessage,
+    bool clearErrorMessage = false,
+  }) {
+    return CourseDetailState(
+      status: status ?? this.status,
+      activeTab: activeTab ?? this.activeTab,
+      course: clearCourse ? null : (course ?? this.course),
+      notes: notes ?? this.notes,
+      discussions: discussions ?? this.discussions,
+      savedNoteIds: savedNoteIds ?? this.savedNoteIds,
+      selectedNote: clearSelectedNote
+          ? null
+          : (selectedNote ?? this.selectedNote),
+      noteSearchQuery: noteSearchQuery ?? this.noteSearchQuery,
+      errorMessage: clearErrorMessage
+          ? null
+          : (errorMessage ?? this.errorMessage),
+    );
+  }
+
+  @override
+  List<Object?> get props => <Object?>[
+    status,
+    activeTab,
+    course,
+    notes,
+    discussions,
+    savedNoteIds,
+    selectedNote,
+    noteSearchQuery,
+    errorMessage,
+  ];
+}

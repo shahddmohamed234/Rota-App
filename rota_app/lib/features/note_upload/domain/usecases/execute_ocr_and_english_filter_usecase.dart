@@ -38,6 +38,41 @@
  *    - Delegates to `repository.executeOcrAndLanguagePipeline(draft: draft, simulatedOcrTextOverride: simulatedOcrTextOverride)`.
  *
  * IMPLEMENTATION CHECKLIST (TODO):
- * - [ ] Implement `ExecuteOcrAndEnglishFilterUseCase` calling `repository.executeOcrAndLanguagePipeline`.
+ * - [x] Implement `ExecuteOcrAndEnglishFilterUseCase` calling `repository.executeOcrAndLanguagePipeline`.
  * ============================================================================
  */
+
+import '../../../../core/config/app_config.dart';
+import '../../../../core/error/failures.dart';
+import '../entities/ocr_pipeline_result_entity.dart';
+import '../entities/upload_draft_entity.dart';
+import '../repositories/note_upload_repository.dart';
+
+/// Executes on-device PDF rendering, OCR text extraction, and English-language
+/// gate verification on an [UploadDraftEntity].
+class ExecuteOcrAndEnglishFilterUseCase {
+  final NoteUploadRepository repository;
+
+  /// Creates an [ExecuteOcrAndEnglishFilterUseCase] backed by [repository].
+  const ExecuteOcrAndEnglishFilterUseCase(this.repository);
+
+  /// Re-validates the 20 MB Rule 2 size cap and runs the OCR + Language ID
+  /// pipeline via [repository].
+  Future<Either<Failure, OcrPipelineResultEntity>> call({
+    required UploadDraftEntity draft,
+    String? simulatedOcrTextOverride,
+  }) async {
+    if (!AppConfig.isBytesWithinLimit(draft.fileSizeBytes)) {
+      return const Left<Failure, OcrPipelineResultEntity>(
+        FileSizeExceededFailure(
+          'File size exceeds the maximum allowed 20 MB limit.',
+        ),
+      );
+    }
+
+    return repository.executeOcrAndLanguagePipeline(
+      draft: draft,
+      simulatedOcrTextOverride: simulatedOcrTextOverride,
+    );
+  }
+}

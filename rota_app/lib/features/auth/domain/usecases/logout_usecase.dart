@@ -24,6 +24,22 @@
  *    - `Future<Either<Failure, void>> call() => repository.logout();`
  *
  * IMPLEMENTATION CHECKLIST (TODO):
- * - [ ] Implement `LogoutUseCase` calling `repository.logout()`.
+ * - [x] Implement `LogoutUseCase` calling `repository.logout()`.
  * ============================================================================
  */
+
+import '../../../../core/error/failures.dart';
+import '../repositories/auth_repository.dart';
+
+/// Signs out the current student and clears local session persistence.
+class LogoutUseCase {
+  final AuthRepository repository;
+
+  /// Creates a [LogoutUseCase] backed by [repository].
+  const LogoutUseCase(this.repository);
+
+  /// Clears the active student session via [AuthRepository.logout].
+  Future<Either<Failure, void>> call() {
+    return repository.logout();
+  }
+}

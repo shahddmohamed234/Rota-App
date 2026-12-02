@@ -38,6 +38,93 @@
  *      - Delegate to `repository.submitOcrObjection(...)`.
  *
  * IMPLEMENTATION CHECKLIST (TODO):
- * - [ ] Define `SubmitObjectionParams` and `SubmitOcrObjectionUseCase`.
+ * - [x] Define `SubmitObjectionParams` and `SubmitOcrObjectionUseCase`.
  * ============================================================================
  */
+
+import 'package:equatable/equatable.dart';
+
+import '../../../../core/error/failures.dart';
+import '../entities/objection_entity.dart';
+import '../repositories/objections_repository.dart';
+
+/// Parameters required to submit a new Human-in-the-Loop OCR objection.
+class SubmitObjectionParams extends Equatable {
+  final String noteId;
+  final String submitterId;
+  final String submitterName;
+  final String submitterEmail;
+  final String erroneousSnippet;
+  final String proposedCorrection;
+  final String? explanation;
+
+  /// Creates [SubmitObjectionParams] for [SubmitOcrObjectionUseCase].
+  const SubmitObjectionParams({
+    required this.noteId,
+    required this.submitterId,
+    required this.submitterName,
+    required this.submitterEmail,
+    required this.erroneousSnippet,
+    required this.proposedCorrection,
+    this.explanation,
+  });
+
+  @override
+  List<Object?> get props => <Object?>[
+    noteId,
+    submitterId,
+    submitterName,
+    submitterEmail,
+    erroneousSnippet,
+    proposedCorrection,
+    explanation,
+  ];
+}
+
+/// Validates and submits a peer OCR correction objection in `In Review` status.
+class SubmitOcrObjectionUseCase {
+  final ObjectionsRepository repository;
+
+  /// Creates a [SubmitOcrObjectionUseCase] backed by [repository].
+  const SubmitOcrObjectionUseCase(this.repository);
+
+  /// Enforces Rule 4 input validation before persisting the objection.
+  Future<Either<Failure, ObjectionEntity>> call(
+    SubmitObjectionParams params,
+  ) async {
+    final String trimmedSnippet = params.erroneousSnippet.trim();
+    final String trimmedCorrection = params.proposedCorrection.trim();
+
+    if (trimmedSnippet.isEmpty) {
+      return const Left<Failure, ObjectionEntity>(
+        ValidationFailure('Please provide the erroneous OCR snippet from the note.'),
+      );
+    }
+
+    if (trimmedCorrection.isEmpty) {
+      return const Left<Failure, ObjectionEntity>(
+        ValidationFailure('Please provide the proposed text correction.'),
+      );
+    }
+
+    if (trimmedSnippet == trimmedCorrection) {
+      return const Left<Failure, ObjectionEntity>(
+        ValidationFailure(
+          'Proposed correction must differ from the erroneous snippet.',
+        ),
+      );
+    }
+
+    return repository.submitOcrObjection(
+      noteId: params.noteId,
+      submitterId: params.submitterId,
+      submitterName: params.submitterName,
+      submitterEmail: params.submitterEmail,
+      erroneousSnippet: trimmedSnippet,
+      proposedCorrection: trimmedCorrection,
+      explanation: params.explanation?.trim().isEmpty == true
+          ? null
+          : params.explanation?.trim(),
+    );
+  }
+}

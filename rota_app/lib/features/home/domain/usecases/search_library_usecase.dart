@@ -25,6 +25,29 @@
  *    - `Future<Either<Failure, SearchResultEntity>> call({required String query, String? courseIdFilter}) => repository.searchLibraryFullText(query: query, courseIdFilter: courseIdFilter);`
  *
  * IMPLEMENTATION CHECKLIST (TODO):
- * - [ ] Implement `SearchLibraryUseCase` delegating to `HomeRepository.searchLibraryFullText`.
+ * - [x] Implement `SearchLibraryUseCase` delegating to `HomeRepository.searchLibraryFullText`.
  * ============================================================================
  */
+
+import '../../../../core/error/failures.dart';
+import '../entities/search_result_entity.dart';
+import '../repositories/home_repository.dart';
+
+/// Executes offline full-text search across courses, titles, and OCR text.
+class SearchLibraryUseCase {
+  final HomeRepository repository;
+
+  /// Creates a [SearchLibraryUseCase] backed by [repository].
+  const SearchLibraryUseCase(this.repository);
+
+  /// Searches the library for [query] with an optional [courseIdFilter].
+  Future<Either<Failure, SearchResultEntity>> call({
+    required String query,
+    String? courseIdFilter,
+  }) {
+    return repository.searchLibraryFullText(
+      query: query.trim(),
+      courseIdFilter: courseIdFilter,
+    );
+  }
+}

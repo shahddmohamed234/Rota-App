@@ -1,69 +1,333 @@
-/*
- * ============================================================================
- * FILE: lib/features/note_upload/data/datasources/note_upload_local_datasource.dart
- * OWNER: Developer 3 (Local Persistence & On-Device ML/OCR Lead)
- * PHASE: Phase 2 — Local Data Layer, Cubits, Feature Widgets
- * ============================================================================
- *
- * PURPOSE:
- * Coordinates `FilePickerService`, `PdfToImageService` (`pdfx`),
- * `OcrEngineService` (`google_mlkit_text_recognition`), `LanguageFilterService`
- * (`google_mlkit_language_id`), and `HiveInitService` (`notesBox` & `coursesBox`)
- * to execute the end-to-end offline note upload pipeline.
- *
- * DEPENDS ON (Must be ready before implementing):
- * - `lib/core/config/app_config.dart`
- * - `lib/core/enums/language_filter_status.dart`
- * - `lib/core/enums/note_file_type.dart`
- * - `lib/core/error/exceptions.dart`
- * - `lib/core/services/file_picker_service.dart`
- * - `lib/core/services/hive_init_service.dart`
- * - `lib/core/services/language_filter_service.dart`
- * - `lib/core/services/ocr_engine_service.dart`
- * - `lib/core/services/pdf_to_image_service.dart`
- * - `lib/features/courses/data/models/course_model.dart`
- * - `lib/features/courses/data/models/note_model.dart`
- * - `lib/features/note_upload/domain/entities/ocr_pipeline_result_entity.dart`
- * - `lib/features/note_upload/domain/entities/upload_draft_entity.dart`
- * - `lib/features/note_upload/domain/repositories/note_upload_repository.dart`
- *
- * BUSINESS RULES ENFORCED:
- * - Rule 2 (Dual File Format & 20 MB Cap):
- *   - Rejects files > 20 MB (`FileSizeLimitExceededException`) or outside
- *     `['jpg', 'jpeg', 'png', 'pdf']` (`UnsupportedFileFormatException`).
- *   - If `draft.fileType == NoteFileType.pdfDocument`, converts PDF pages to
- *     images via `PdfToImageService.renderPdfToImagePaths(draft.filePath)`
- *     before calling `OcrEngineService.extractTextFromImages`.
- * - Rule 3 (On-Device English Language Filter Gate):
- *   - Passes extracted OCR text to `LanguageFilterService.verifyEnglishText`.
- *   - In `publishVerifiedNote`, double-checks `pipelineResult.isEnglishValid`
- *     AND re-verifies `finalReviewedOcrText`; if non-English, throws
- *     `NonEnglishNoteException`.
- *
- * DETAILED IMPLEMENTATION SPECIFICATION:
- * 1. Declare `abstract class NoteUploadLocalDataSource` and `class NoteUploadLocalDataSourceImpl implements NoteUploadLocalDataSource`:
- *    - Injected services: `FilePickerService`, `PdfToImageService`, `OcrEngineService`, `LanguageFilterService`, `HiveInitService`.
- * 2. Methods to implement:
- *    - `Future<UploadDraftEntity?> pickAndValidateNoteFile({...})`:
- *      - Calls `filePickerService.pickImageFromCamera()`, `pickImageFromGallery()`, or `pickDocumentOrImageFile()` based on `source`.
- *      - Builds and returns `UploadDraftEntity`.
- *    - `UploadDraftEntity validateRawFileCandidate({...})`:
- *      - Calls `filePickerService.validateAndBuildPickedFile(...)` and returns `UploadDraftEntity`.
- *    - `Future<OcrPipelineResultEntity> executeOcrAndLanguagePipeline({required UploadDraftEntity draft, String? simulatedOcrTextOverride})`:
- *      - Step 1: Determine image paths: if `simulatedOcrTextOverride != null`, use `[draft.filePath]`; else if `draft.isPdf`, call `await pdfToImageService.renderPdfToImagePaths(draft.filePath)`; else use `[draft.filePath]`.
- *      - Step 2: Run OCR: if `simulatedOcrTextOverride != null`, use it; else call `final ocrOut = await ocrEngineService.extractTextFromImages(imagePaths);`.
- *      - Step 3: Run Language Filter: call `final verdict = await languageFilterService.verifyEnglishText(extractedText);`.
- *      - Step 4: Return `OcrPipelineResultEntity(...)`.
- *    - `Future<NoteModel> publishVerifiedNote({required OcrPipelineResultEntity pipelineResult, required String finalReviewedOcrText})`:
- *      - Verify `pipelineResult.isEnglishValid`; if false, throw `NonEnglishNoteException(...)`.
- *      - Construct `NoteModel` with `ownerId: pipelineResult.draft.ownerId`, `ocrText: finalReviewedOcrText.trim()`, `languageStatus: LanguageFilterStatus.validEnglish`.
- *      - Persist to `await hiveService.notesBox.put(noteModel.id, noteModel.toMap())`.
- *      - Increment `notesCount` and update `updatedAt` on the parent `CourseModel` in `hiveService.coursesBox`.
- *      - Return `NoteModel`.
- *
- * IMPLEMENTATION CHECKLIST (TODO):
- * - [ ] Implement `NoteUploadLocalDataSource` and `NoteUploadLocalDataSourceImpl`.
- * - [ ] Wire `pdfx` -> ML Kit Text Recognition -> ML Kit Language ID in `executeOcrAndLanguagePipeline`.
- * - [ ] Enforce English gate check and Hive `notesBox` + `coursesBox` persistence in `publishVerifiedNote`.
- * ============================================================================
- */
+// ============================================================================
+// FILE: lib/features/note_upload/data/datasources/note_upload_local_datasource.dart
+// OWNER: Developer 3 (Local Persistence & On-Device ML/OCR Lead)
+// PHASE: Phase 2 – Local Data Layer, Cubits, Feature Widgets
+// ============================================================================
+
+import '../../../../core/config/app_config.dart';
+import '../../../../core/enums/language_filter_status.dart';
+import '../../../../core/error/exceptions.dart';
+import '../../../../core/services/file_picker_service.dart';
+import '../../../../core/services/hive_init_service.dart';
+import '../../../../core/services/language_filter_service.dart';
+import '../../../../core/services/ocr_engine_service.dart';
+import '../../../../core/services/pdf_to_image_service.dart';
+import '../../../courses/data/models/course_model.dart';
+import '../../../courses/data/models/note_model.dart';
+import '../../domain/entities/ocr_pipeline_result_entity.dart';
+import '../../domain/entities/upload_draft_entity.dart';
+import '../../domain/repositories/note_upload_repository.dart';
+
+/// Contract for executing the offline note upload, OCR, English filter, and
+/// Hive publication pipeline.
+abstract class NoteUploadLocalDataSource {
+  /// Picks a handwritten image or PDF from [source], validates Rule 2 limits,
+  /// and builds an [UploadDraftEntity]. Returns `null` if cancelled.
+  Future<UploadDraftEntity?> pickAndValidateNoteFile({
+    required FilePickSource source,
+    required String courseId,
+    required String courseCode,
+    required String title,
+    required String weekLabel,
+    required String ownerId,
+    required String ownerName,
+    required String ownerEmail,
+  });
+
+  /// Validates an already-known local file candidate against Rule 2 bounds.
+  UploadDraftEntity validateRawFileCandidate({
+    required String filePath,
+    required String fileName,
+    required int fileSizeBytes,
+    required String courseId,
+    required String courseCode,
+    required String title,
+    required String weekLabel,
+    required String ownerId,
+    required String ownerName,
+    required String ownerEmail,
+  });
+
+  /// Runs the `pdfx` -> ML Kit Text Recognition -> ML Kit Language ID pipeline.
+  Future<OcrPipelineResultEntity> executeOcrAndLanguagePipeline({
+    required UploadDraftEntity draft,
+    String? simulatedOcrTextOverride,
+  });
+
+  /// Enforces Rule 3 English verification and publishes the reviewed note to
+  /// `notesBox` while updating the parent course in `coursesBox`.
+  Future<NoteModel> publishVerifiedNote({
+    required OcrPipelineResultEntity pipelineResult,
+    required String finalReviewedOcrText,
+  });
+}
+
+/// [NoteUploadLocalDataSource] implementation coordinating local storage and
+/// on-device ML/OCR services.
+class NoteUploadLocalDataSourceImpl implements NoteUploadLocalDataSource {
+  /// Creates a [NoteUploadLocalDataSourceImpl] with all required services.
+  const NoteUploadLocalDataSourceImpl({
+    required this._filePickerService,
+    required this._pdfToImageService,
+    required this._ocrEngineService,
+    required this._languageFilterService,
+    required this._hiveService,
+  });
+
+  final FilePickerService _filePickerService;
+  final PdfToImageService _pdfToImageService;
+  final OcrEngineService _ocrEngineService;
+  final LanguageFilterService _languageFilterService;
+  final HiveInitService _hiveService;
+
+  @override
+  Future<UploadDraftEntity?> pickAndValidateNoteFile({
+    required FilePickSource source,
+    required String courseId,
+    required String courseCode,
+    required String title,
+    required String weekLabel,
+    required String ownerId,
+    required String ownerName,
+    required String ownerEmail,
+  }) async {
+    final PickedNoteFile? picked;
+    switch (source) {
+      case FilePickSource.cameraImage:
+        picked = await _filePickerService.pickImageFromCamera();
+      case FilePickSource.galleryImage:
+        picked = await _filePickerService.pickImageFromGallery();
+      case FilePickSource.documentOrImageFile:
+        picked = await _filePickerService.pickDocumentOrImageFile();
+    }
+
+    if (picked == null) {
+      return null;
+    }
+
+    return _buildDraft(
+      picked: picked,
+      courseId: courseId,
+      courseCode: courseCode,
+      title: title,
+      weekLabel: weekLabel,
+      ownerId: ownerId,
+      ownerName: ownerName,
+      ownerEmail: ownerEmail,
+    );
+  }
+
+  @override
+  UploadDraftEntity validateRawFileCandidate({
+    required String filePath,
+    required String fileName,
+    required int fileSizeBytes,
+    required String courseId,
+    required String courseCode,
+    required String title,
+    required String weekLabel,
+    required String ownerId,
+    required String ownerName,
+    required String ownerEmail,
+  }) {
+    final PickedNoteFile picked = _filePickerService.validateAndBuildPickedFile(
+      filePath: filePath,
+      fileName: fileName,
+      fileSizeBytes: fileSizeBytes,
+    );
+
+    return _buildDraft(
+      picked: picked,
+      courseId: courseId,
+      courseCode: courseCode,
+      title: title,
+      weekLabel: weekLabel,
+      ownerId: ownerId,
+      ownerName: ownerName,
+      ownerEmail: ownerEmail,
+    );
+  }
+
+  @override
+  Future<OcrPipelineResultEntity> executeOcrAndLanguagePipeline({
+    required UploadDraftEntity draft,
+    String? simulatedOcrTextOverride,
+  }) async {
+    List<String> renderedTempPaths = const <String>[];
+
+    try {
+      final List<String> imagePaths;
+      if (simulatedOcrTextOverride != null) {
+        imagePaths = <String>[draft.filePath];
+      } else if (draft.isPdf) {
+        renderedTempPaths =
+            await _pdfToImageService.renderPdfToImagePaths(draft.filePath);
+        imagePaths = renderedTempPaths;
+      } else {
+        imagePaths = <String>[draft.filePath];
+      }
+
+      final String extractedText;
+      final int totalPagesProcessed;
+      if (simulatedOcrTextOverride != null) {
+        extractedText = simulatedOcrTextOverride.trim();
+        totalPagesProcessed = 1;
+      } else {
+        final OcrExtractionOutput ocrOutput =
+            await _ocrEngineService.extractTextFromImages(imagePaths);
+        extractedText = ocrOutput.fullExtractedText;
+        totalPagesProcessed = ocrOutput.totalPagesProcessed;
+      }
+
+      final LanguageIdentificationVerdict verdict =
+          await _languageFilterService.verifyEnglishText(extractedText);
+
+      return OcrPipelineResultEntity(
+        draft: draft,
+        renderedImagePaths: List<String>.unmodifiable(imagePaths),
+        totalPagesProcessed: totalPagesProcessed,
+        extractedOcrText: extractedText,
+        detectedLanguageCode: verdict.detectedLanguageCode,
+        languageConfidence: verdict.confidence,
+        languageStatus: verdict.status,
+        verdictReasonMessage: verdict.reasonMessage,
+      );
+    } on RotaAppException {
+      if (renderedTempPaths.isNotEmpty) {
+        await _pdfToImageService.cleanupRenderedImages(renderedTempPaths);
+      }
+      rethrow;
+    } catch (e) {
+      if (renderedTempPaths.isNotEmpty) {
+        await _pdfToImageService.cleanupRenderedImages(renderedTempPaths);
+      }
+      throw OcrProcessingException('OCR pipeline execution failed: $e');
+    }
+  }
+
+  @override
+  Future<NoteModel> publishVerifiedNote({
+    required OcrPipelineResultEntity pipelineResult,
+    required String finalReviewedOcrText,
+  }) async {
+    try {
+      if (!pipelineResult.isEnglishValid) {
+        throw NonEnglishNoteException(
+          pipelineResult.verdictReasonMessage,
+          detectedLanguageCode: pipelineResult.detectedLanguageCode,
+          confidence: pipelineResult.languageConfidence,
+        );
+      }
+
+      final String trimmedText = finalReviewedOcrText.trim();
+      if (trimmedText.isEmpty ||
+          trimmedText.length < AppConfig.minOcrTextCharacters) {
+        throw NonEnglishNoteException(
+          'OCR text is too short (${trimmedText.length} chars). '
+          'Minimum required is ${AppConfig.minOcrTextCharacters}.',
+          detectedLanguageCode: 'und',
+          confidence: 0.0,
+        );
+      }
+
+      String verifiedLanguageCode = pipelineResult.detectedLanguageCode;
+      double verifiedConfidence = pipelineResult.languageConfidence;
+
+      // Re-verify with ML Kit if the student edited the OCR text in Split-View.
+      if (trimmedText != pipelineResult.extractedOcrText.trim()) {
+        final LanguageIdentificationVerdict recheck =
+            await _languageFilterService.verifyEnglishText(trimmedText);
+        if (!recheck.isEnglishValid ||
+            recheck.detectedLanguageCode != AppConfig.requiredLanguageCode) {
+          throw NonEnglishNoteException(
+            recheck.reasonMessage,
+            detectedLanguageCode: recheck.detectedLanguageCode,
+            confidence: recheck.confidence,
+          );
+        }
+        verifiedLanguageCode = recheck.detectedLanguageCode;
+        verifiedConfidence = recheck.confidence;
+      }
+
+      final DateTime now = DateTime.now();
+      final UploadDraftEntity draft = pipelineResult.draft;
+      final NoteModel note = NoteModel(
+        id: 'note_${now.millisecondsSinceEpoch}',
+        courseId: draft.courseId,
+        courseCode: draft.courseCode,
+        title: draft.title.trim(),
+        weekLabel: draft.weekLabel.trim(),
+        ownerId: draft.ownerId,
+        ownerName: draft.ownerName,
+        ownerEmail: draft.ownerEmail,
+        fileType: draft.fileType,
+        originalFileName: draft.fileName,
+        originalFilePath: draft.filePath,
+        renderedImagePaths: pipelineResult.renderedImagePaths,
+        fileSizeBytes: draft.fileSizeBytes,
+        ocrText: trimmedText,
+        detectedLanguageCode: verifiedLanguageCode,
+        languageConfidence: verifiedConfidence,
+        languageStatus: LanguageFilterStatus.validEnglish,
+        appliedObjectionPatchesCount: 0,
+        createdAt: now,
+        updatedAt: now,
+      );
+
+      await _hiveService.notesBox.put(note.id, note.toMap());
+
+      final dynamic rawCourse = _hiveService.coursesBox.get(draft.courseId);
+      if (rawCourse != null) {
+        final CourseModel course =
+            CourseModel.fromMap(rawCourse as Map<dynamic, dynamic>);
+        final CourseModel updatedCourse = CourseModel(
+          id: course.id,
+          code: course.code,
+          title: course.title,
+          department: course.department,
+          instructorName: course.instructorName,
+          semester: course.semester,
+          summaryDescription: course.summaryDescription,
+          keyTopics: course.keyTopics,
+          notesCount: course.notesCount + 1,
+          discussionsCount: course.discussionsCount,
+          updatedAt: now,
+        );
+        await _hiveService.coursesBox.put(course.id, updatedCourse.toMap());
+      }
+
+      return note;
+    } on RotaAppException {
+      rethrow;
+    } catch (e) {
+      throw LocalCacheException('Failed to publish verified note: $e');
+    }
+  }
+
+  UploadDraftEntity _buildDraft({
+    required PickedNoteFile picked,
+    required String courseId,
+    required String courseCode,
+    required String title,
+    required String weekLabel,
+    required String ownerId,
+    required String ownerName,
+    required String ownerEmail,
+  }) {
+    return UploadDraftEntity(
+      draftId: 'draft_${DateTime.now().millisecondsSinceEpoch}',
+      courseId: courseId,
+      courseCode: courseCode,
+      title: title.trim(),
+      weekLabel: weekLabel.trim(),
+      ownerId: ownerId,
+      ownerName: ownerName,
+      ownerEmail: ownerEmail,
+      filePath: picked.filePath,
+      fileName: picked.fileName,
+      extension: picked.extension,
+      fileSizeBytes: picked.fileSizeBytes,
+      fileType: picked.fileType,
+    );
+  }
+}

@@ -28,6 +28,35 @@
  *    - `Future<Either<Failure, CourseEntity>> getById(String courseId) => repository.getCourseById(courseId);`
  *
  * IMPLEMENTATION CHECKLIST (TODO):
- * - [ ] Implement `GetCoursesUseCase` with `call(...)` and `getById(...)`.
+ * - [x] Implement `GetCoursesUseCase` with `call(...)` and `getById(...)`.
  * ============================================================================
  */
+
+import '../../../../core/enums/course_sort_option.dart';
+import '../../../../core/error/failures.dart';
+import '../entities/course_entity.dart';
+import '../repositories/courses_repository.dart';
+
+/// Retrieves the university course catalog and individual course details.
+class GetCoursesUseCase {
+  final CoursesRepository repository;
+
+  /// Creates a [GetCoursesUseCase] backed by [repository].
+  const GetCoursesUseCase(this.repository);
+
+  /// Fetches courses filtered by optional [searchQuery] and ordered by [sortOption].
+  Future<Either<Failure, List<CourseEntity>>> call({
+    String? searchQuery,
+    CourseSortOption sortOption = CourseSortOption.codeAscending,
+  }) {
+    return repository.getCourses(
+      searchQuery: searchQuery?.trim(),
+      sortOption: sortOption,
+    );
+  }
+
+  /// Fetches a single [CourseEntity] by [courseId].
+  Future<Either<Failure, CourseEntity>> getById(String courseId) {
+    return repository.getCourseById(courseId);
+  }
+}

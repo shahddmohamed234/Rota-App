@@ -60,6 +60,333 @@
  *      - Calls `logoutUseCase()` and emits `AuthStatus.unauthenticated` with `currentUser: null`.
  *
  * IMPLEMENTATION CHECKLIST (TODO):
- * - [ ] Implement `AuthCubit` with `checkSession`, `login`, `register`, `requestPasswordResetOtp`, `confirmOtpAndResetPassword`, `switchDemoAccount`, `updateCurrentUser`, and `logout`.
+ * - [x] Implement `AuthCubit` with `checkSession`, `login`, `register`, `requestPasswordResetOtp`, `confirmOtpAndResetPassword`, `switchDemoAccount`, `updateCurrentUser`, and `logout`.
  * ============================================================================
  */
+
+import 'package:flutter_bloc/flutter_bloc.dart';
+
+import '../../../../core/error/failures.dart';
+import '../../domain/entities/user_entity.dart';
+import '../../domain/usecases/get_current_user_usecase.dart';
+import '../../domain/usecases/login_with_edu_mail_usecase.dart';
+import '../../domain/usecases/logout_usecase.dart';
+import '../../domain/usecases/register_student_usecase.dart';
+import '../../domain/usecases/reset_password_otp_usecase.dart';
+import 'auth_state.dart';
+
+/// Manages global authentication state, `.edu` login, registration,
+/// Mock 6-digit OTP password reset, logout, and Demo Account switching.
+class AuthCubit extends Cubit<AuthState> {
+  final GetCurrentUserUseCase getCurrentUserUseCase;
+  final LoginWithEduMailUseCase loginWithEduMailUseCase;
+  final RegisterStudentUseCase registerStudentUseCase;
+  final LogoutUseCase logoutUseCase;
+  final ResetPasswordOtpUseCase resetPasswordOtpUseCase;
+
+  /// Creates an [AuthCubit] with its required Domain use cases.
+  AuthCubit({
+    required this.getCurrentUserUseCase,
+    required this.loginWithEduMailUseCase,
+    required this.registerStudentUseCase,
+    required this.logoutUseCase,
+    required this.resetPasswordOtpUseCase,
+  }) : super(AuthState.initial());
+
+  /// Loads available demo accounts and checks if a local `.edu` session exists.
+  Future<void> checkSession() async {
+    emit(
+      state.copyWith(
+        status: AuthStatus.loading,
+        clearErrorMessage: true,
+        clearInfoMessage: true,
+      ),
+    );
+
+    final List<UserEntity> demoAccounts = await _loadDemoAccountsOrKeepCurrent();
+    final Either<Failure, UserEntity?> result = await getCurrentUserUseCase();
+
+    result.fold(
+      (Failure failure) => emit(
+        state.copyWith(
+          status: AuthStatus.unauthenticated,
+          clearCurrentUser: true,
+          demoAccounts: demoAccounts,
+          errorMessage: failure.message,
+        ),
+      ),
+      (UserEntity? user) {
+        if (user != null) {
+          emit(
+            state.copyWith(
+              status: AuthStatus.authenticated,
+              currentUser: user,
+              demoAccounts: demoAccounts,
+              clearErrorMessage: true,
+            ),
+          );
+        } else {
+          emit(
+            state.copyWith(
+              status: AuthStatus.unauthenticated,
+              clearCurrentUser: true,
+              demoAccounts: demoAccounts,
+              clearErrorMessage: true,
+            ),
+          );
+        }
+      },
+    );
+  }
+
+  /// Authenticates a student using a university `.edu` or `.edu.tr` email.
+  Future<void> login({
+    required String email,
+    required String password,
+  }) async {
+    emit(
+      state.copyWith(
+        status: AuthStatus.loading,
+        clearErrorMessage: true,
+        clearInfoMessage: true,
+      ),
+    );
+
+    final Either<Failure, UserEntity> result = await loginWithEduMailUseCase(
+      LoginParams(email: email, password: password),
+    );
+
+    await result.fold(
+      (Failure failure) async {
+        emit(
+          state.copyWith(
+            status: AuthStatus.error,
+            errorMessage: failure.message,
+          ),
+        );
+      },
+      (UserEntity user) async {
+        final List<UserEntity> demoAccounts =
+            await _loadDemoAccountsOrKeepCurrent();
+        emit(
+          state.copyWith(
+            status: AuthStatus.authenticated,
+            currentUser: user,
+            demoAccounts: demoAccounts,
+            clearErrorMessage: true,
+          ),
+        );
+      },
+    );
+  }
+
+  /// Registers a new student account and signs them in immediately.
+  Future<void> register({
+    required String fullName,
+    required String email,
+    required String password,
+    required String university,
+    required String department,
+    int semester = 3,
+    bool acceptedTerms = true,
+  }) async {
+    emit(
+      state.copyWith(
+        status: AuthStatus.loading,
+        clearErrorMessage: true,
+        clearInfoMessage: true,
+      ),
+    );
+
+    final Either<Failure, UserEntity> result = await registerStudentUseCase(
+      RegisterStudentParams(
+        fullName: fullName,
+        email: email,
+        password: password,
+        university: university,
+        department: department,
+        semester: semester,
+        acceptedTerms: acceptedTerms,
+      ),
+    );
+
+    await result.fold(
+      (Failure failure) async {
+        emit(
+          state.copyWith(
+            status: AuthStatus.error,
+            errorMessage: failure.message,
+          ),
+        );
+      },
+      (UserEntity user) async {
+        final List<UserEntity> demoAccounts =
+            await _loadDemoAccountsOrKeepCurrent();
+        emit(
+          state.copyWith(
+            status: AuthStatus.authenticated,
+            currentUser: user,
+            demoAccounts: demoAccounts,
+            clearErrorMessage: true,
+          ),
+        );
+      },
+    );
+  }
+
+  /// Step 1 of password recovery: generates and exposes a local 6-digit mock OTP.
+  Future<void> requestPasswordResetOtp(String email) async {
+    emit(
+      state.copyWith(
+        status: AuthStatus.loading,
+        clearErrorMessage: true,
+        clearInfoMessage: true,
+      ),
+    );
+
+    final Either<Failure, String> result =
+        await resetPasswordOtpUseCase.requestOtp(email: email);
+
+    result.fold(
+      (Failure failure) => emit(
+        state.copyWith(
+          status: AuthStatus.error,
+          errorMessage: failure.message,
+        ),
+      ),
+      (String otp) => emit(
+        state.copyWith(
+          status: AuthStatus.otpSent,
+          activeMockOtp: otp,
+          resetTargetEmail: email.trim().toLowerCase(),
+          clearErrorMessage: true,
+        ),
+      ),
+    );
+  }
+
+  /// Step 2 of password recovery: verifies the mock OTP and updates the password.
+  Future<void> confirmOtpAndResetPassword({
+    required String email,
+    required String otpCode,
+    required String newPassword,
+  }) async {
+    emit(
+      state.copyWith(
+        status: AuthStatus.loading,
+        clearErrorMessage: true,
+        clearInfoMessage: true,
+      ),
+    );
+
+    final Either<Failure, void> result = await resetPasswordOtpUseCase
+        .confirmOtpAndReset(
+          email: email,
+          otpCode: otpCode,
+          newPassword: newPassword,
+        );
+
+    result.fold(
+      (Failure failure) => emit(
+        state.copyWith(
+          status: AuthStatus.error,
+          errorMessage: failure.message,
+        ),
+      ),
+      (_) => emit(
+        state.copyWith(
+          status: AuthStatus.passwordResetSuccess,
+          clearActiveMockOtp: true,
+          clearResetTargetEmail: true,
+          clearErrorMessage: true,
+          infoMessage: 'Password updated successfully. Please sign in.',
+        ),
+      ),
+    );
+  }
+
+  /// Switches the active session to the seeded demo account [targetUserId].
+  Future<void> switchDemoAccount(String targetUserId) async {
+    emit(
+      state.copyWith(
+        status: AuthStatus.loading,
+        clearErrorMessage: true,
+        clearInfoMessage: true,
+      ),
+    );
+
+    final Either<Failure, UserEntity> result =
+        await getCurrentUserUseCase.switchDemoAccount(targetUserId);
+
+    result.fold(
+      (Failure failure) => emit(
+        state.copyWith(
+          status: AuthStatus.error,
+          errorMessage: failure.message,
+        ),
+      ),
+      (UserEntity user) => emit(
+        state.copyWith(
+          status: AuthStatus.authenticated,
+          currentUser: user,
+          clearErrorMessage: true,
+          infoMessage: 'Switched active demo account to ${user.fullName}',
+        ),
+      ),
+    );
+  }
+
+  /// Synchronizes profile edits made in `ProfileCubit` into active auth state.
+  void updateCurrentUser(UserEntity updatedUser) {
+    emit(
+      state.copyWith(
+        currentUser: updatedUser,
+        clearErrorMessage: true,
+      ),
+    );
+  }
+
+  /// Signs out the active student and clears local session persistence.
+  Future<void> logout() async {
+    emit(
+      state.copyWith(
+        status: AuthStatus.loading,
+        clearErrorMessage: true,
+        clearInfoMessage: true,
+      ),
+    );
+
+    final Either<Failure, void> result = await logoutUseCase();
+
+    result.fold(
+      (Failure failure) => emit(
+        state.copyWith(
+          status: AuthStatus.error,
+          errorMessage: failure.message,
+        ),
+      ),
+      (_) => emit(
+        state.copyWith(
+          status: AuthStatus.unauthenticated,
+          clearCurrentUser: true,
+          clearActiveMockOtp: true,
+          clearResetTargetEmail: true,
+          clearErrorMessage: true,
+        ),
+      ),
+    );
+  }
+
+  Future<List<UserEntity>> _loadDemoAccountsOrKeepCurrent() async {
+    if (state.demoAccounts.isNotEmpty) {
+      return state.demoAccounts;
+    }
+
+    final Either<Failure, List<UserEntity>> accountsResult =
+        await getCurrentUserUseCase.getDemoAccounts();
+    return accountsResult.fold(
+      (_) => state.demoAccounts,
+      (List<UserEntity> accounts) => accounts,
+    );
+  }
+}
