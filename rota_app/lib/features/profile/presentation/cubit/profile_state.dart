@@ -31,6 +31,78 @@
  * 4. Implement `const ProfileState({...})`, `factory ProfileState.initial()`, `copyWith`, and `props`.
  *
  * IMPLEMENTATION CHECKLIST (TODO):
- * - [ ] Define `ProfileStatus` and `ProfileState` extending `Equatable`.
+ * - [x] Define `ProfileStatus` and `ProfileState` extending `Equatable`.
  * ============================================================================
  */
+
+import 'package:equatable/equatable.dart';
+
+import '../../domain/entities/local_notification_entity.dart';
+
+/// Lifecycle states for Profile, Edit Profile, Password Change, and Notifications.
+enum ProfileStatus {
+  initial,
+  loading,
+  loaded,
+  updating,
+  updateSuccess,
+  passwordChangeSuccess,
+  error,
+}
+
+/// Immutable state managed by [ProfileCubit].
+class ProfileState extends Equatable {
+  final ProfileStatus status;
+  final List<LocalNotificationEntity> notifications;
+  final bool notificationsEnabled;
+  final String? errorMessage;
+  final String? successMessage;
+
+  /// Creates a [ProfileState].
+  const ProfileState({
+    this.status = ProfileStatus.initial,
+    this.notifications = const <LocalNotificationEntity>[],
+    this.notificationsEnabled = true,
+    this.errorMessage,
+    this.successMessage,
+  });
+
+  /// Creates the initial [ProfileState].
+  factory ProfileState.initial() => const ProfileState();
+
+  /// Total number of unread local notifications.
+  int get unreadNotificationsCount =>
+      notifications.where((LocalNotificationEntity n) => !n.isRead).length;
+
+  /// Returns a copy of this state with the provided fields updated.
+  ProfileState copyWith({
+    ProfileStatus? status,
+    List<LocalNotificationEntity>? notifications,
+    bool? notificationsEnabled,
+    String? errorMessage,
+    bool clearErrorMessage = false,
+    String? successMessage,
+    bool clearSuccessMessage = false,
+  }) {
+    return ProfileState(
+      status: status ?? this.status,
+      notifications: notifications ?? this.notifications,
+      notificationsEnabled: notificationsEnabled ?? this.notificationsEnabled,
+      errorMessage: clearErrorMessage
+          ? null
+          : (errorMessage ?? this.errorMessage),
+      successMessage: clearSuccessMessage
+          ? null
+          : (successMessage ?? this.successMessage),
+    );
+  }
+
+  @override
+  List<Object?> get props => <Object?>[
+    status,
+    notifications,
+    notificationsEnabled,
+    errorMessage,
+    successMessage,
+  ];
+}

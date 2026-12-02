@@ -36,6 +36,67 @@
  *      - Delegate to `repository.verifyOtpAndResetPassword(...)`.
  *
  * IMPLEMENTATION CHECKLIST (TODO):
- * - [ ] Implement `requestOtp` and `confirmOtpAndReset` in `ResetPasswordOtpUseCase`.
+ * - [x] Implement `requestOtp` and `confirmOtpAndReset` in `ResetPasswordOtpUseCase`.
  * ============================================================================
  */
+
+import '../../../../core/config/app_config.dart';
+import '../../../../core/constants/app_strings.dart';
+import '../../../../core/error/failures.dart';
+import '../../../../core/utils/validators.dart';
+import '../repositories/auth_repository.dart';
+
+/// Orchestrates the 2-step offline Mock 6-digit OTP password reset flow.
+class ResetPasswordOtpUseCase {
+  final AuthRepository repository;
+
+  /// Creates a [ResetPasswordOtpUseCase] backed by [repository].
+  const ResetPasswordOtpUseCase(this.repository);
+
+  /// Step 1: Validates [email] as `.edu` / `.edu.tr` and generates a mock OTP.
+  Future<Either<Failure, String>> requestOtp({required String email}) async {
+    final String normalizedEmail = email.trim().toLowerCase();
+    if (!Validators.isValidEduEmail(normalizedEmail)) {
+      return const Left<Failure, String>(
+        EduDomainGateFailure(AppStrings.errInvalidEduEmail),
+      );
+    }
+
+    return repository.requestPasswordResetOtp(email: normalizedEmail);
+  }
+
+  /// Step 2: Validates the 6-digit [otpCode] and [newPassword] length, then
+  /// resets the stored password hash.
+  Future<Either<Failure, void>> confirmOtpAndReset({
+    required String email,
+    required String otpCode,
+    required String newPassword,
+  }) async {
+    final String normalizedEmail = email.trim().toLowerCase();
+    if (!Validators.isValidEduEmail(normalizedEmail)) {
+      return const Left<Failure, void>(
+        EduDomainGateFailure(AppStrings.errInvalidEduEmail),
+      );
+    }
+
+    final String trimmedOtp = otpCode.trim();
+    if (trimmedOtp.length != AppConfig.mockOtpLength ||
+        !RegExp(r'^\d{6}$').hasMatch(trimmedOtp)) {
+      return const Left<Failure, void>(
+        ValidationFailure('Enter a valid 6-digit OTP code.'),
+      );
+    }
+
+    if (newPassword.length < AppConfig.minPasswordLength) {
+      return const Left<Failure, void>(
+        ValidationFailure(AppStrings.errPasswordTooShort),
+      );
+    }
+
+    return repository.verifyOtpAndResetPassword(
+      email: normalizedEmail,
+      otpCode: trimmedOtp,
+      newPassword: newPassword,
+    );
+  }
+}

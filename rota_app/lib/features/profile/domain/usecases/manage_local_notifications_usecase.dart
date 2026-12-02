@@ -29,6 +29,45 @@
  *    - `Future<Either<Failure, bool>> setEnabled(bool enabled) => repository.setNotificationsEnabledPreference(enabled);`
  *
  * IMPLEMENTATION CHECKLIST (TODO):
- * - [ ] Implement `ManageLocalNotificationsUseCase` with all 5 notification methods.
+ * - [x] Implement `ManageLocalNotificationsUseCase` with all 5 notification methods.
  * ============================================================================
  */
+
+import '../../../../core/error/failures.dart';
+import '../entities/local_notification_entity.dart';
+import '../repositories/profile_repository.dart';
+
+/// Queries and updates local in-app notifications and preference toggles.
+class ManageLocalNotificationsUseCase {
+  final ProfileRepository repository;
+
+  /// Creates a [ManageLocalNotificationsUseCase] backed by [repository].
+  const ManageLocalNotificationsUseCase(this.repository);
+
+  /// Returns local notifications for [userId].
+  Future<Either<Failure, List<LocalNotificationEntity>>> getNotifications(
+    String userId,
+  ) {
+    return repository.getLocalNotifications(userId: userId);
+  }
+
+  /// Marks a single [notificationId] as read.
+  Future<Either<Failure, void>> markAsRead(String notificationId) {
+    return repository.markNotificationAsRead(notificationId);
+  }
+
+  /// Marks all notifications for [userId] as read.
+  Future<Either<Failure, void>> markAllAsRead(String userId) {
+    return repository.markAllNotificationsAsRead(userId: userId);
+  }
+
+  /// Reads whether local notifications are enabled.
+  Future<Either<Failure, bool>> isEnabled() {
+    return repository.getNotificationsEnabledPreference();
+  }
+
+  /// Persists the local notifications preference [enabled].
+  Future<Either<Failure, bool>> setEnabled(bool enabled) {
+    return repository.setNotificationsEnabledPreference(enabled);
+  }
+}

@@ -39,6 +39,225 @@
  *    - `Future<void> toggleNotificationsEnabled(bool enabled) async`
  *
  * IMPLEMENTATION CHECKLIST (TODO):
- * - [ ] Implement `ProfileCubit` with profile update, password change, and notification management methods.
+ * - [x] Implement `ProfileCubit` with profile update, password change, and notification management methods.
  * ============================================================================
  */
+
+import 'package:flutter_bloc/flutter_bloc.dart';
+
+import '../../../../core/error/failures.dart';
+import '../../../auth/domain/entities/user_entity.dart';
+import '../../../auth/presentation/cubit/auth_cubit.dart';
+import '../../domain/entities/local_notification_entity.dart';
+import '../../domain/usecases/change_password_usecase.dart';
+import '../../domain/usecases/manage_local_notifications_usecase.dart';
+import '../../domain/usecases/update_student_profile_usecase.dart';
+import 'profile_state.dart';
+
+/// Drives Profile, Edit Profile, Change Password, and Local Notifications,
+/// syncing updated student metadata back into [AuthCubit].
+class ProfileCubit extends Cubit<ProfileState> {
+  final UpdateStudentProfileUseCase updateStudentProfileUseCase;
+  final ChangePasswordUseCase changePasswordUseCase;
+  final ManageLocalNotificationsUseCase manageLocalNotificationsUseCase;
+  final AuthCubit authCubit;
+
+  /// Creates a [ProfileCubit] with its required Domain use cases and [authCubit].
+  ProfileCubit({
+    required this.updateStudentProfileUseCase,
+    required this.changePasswordUseCase,
+    required this.manageLocalNotificationsUseCase,
+    required this.authCubit,
+  }) : super(ProfileState.initial());
+
+  /// Loads local notifications and notification preference for [userId].
+  Future<void> loadProfileData({required String userId}) async {
+    emit(
+      state.copyWith(
+        status: ProfileStatus.loading,
+        clearErrorMessage: true,
+        clearSuccessMessage: true,
+      ),
+    );
+
+    final Either<Failure, List<LocalNotificationEntity>> notificationsResult =
+        await manageLocalNotificationsUseCase.getNotifications(userId);
+    final Either<Failure, bool> enabledResult =
+        await manageLocalNotificationsUseCase.isEnabled();
+
+    notificationsResult.fold(
+      (Failure failure) => emit(
+        state.copyWith(
+          status: ProfileStatus.error,
+          errorMessage: failure.message,
+        ),
+      ),
+      (List<LocalNotificationEntity> notifications) {
+        final List<LocalNotificationEntity> sorted =
+            List<LocalNotificationEntity>.from(notifications)..sort(
+              (LocalNotificationEntity a, LocalNotificationEntity b) =>
+                  b.createdAt.compareTo(a.createdAt),
+            );
+        emit(
+          state.copyWith(
+            status: ProfileStatus.loaded,
+            notifications: sorted,
+            notificationsEnabled:
+                enabledResult.rightOrNull ?? state.notificationsEnabled,
+            clearErrorMessage: true,
+          ),
+        );
+      },
+    );
+  }
+
+  /// Updates the student's academic profile and syncs [AuthCubit.updateCurrentUser].
+  Future<void> updateProfile({
+    required String userId,
+    required String fullName,
+    required String university,
+    required String department,
+    required int semester,
+    String? studentNumber,
+  }) async {
+    emit(
+      state.copyWith(
+        status: ProfileStatus.updating,
+        clearErrorMessage: true,
+        clearSuccessMessage: true,
+      ),
+    );
+
+    final Either<Failure, UserEntity> result =
+        await updateStudentProfileUseCase(
+          UpdateProfileParams(
+            userId: userId,
+            fullName: fullName,
+            university: university,
+            department: department,
+            semester: semester,
+            studentNumber: studentNumber,
+          ),
+        );
+
+    result.fold(
+      (Failure failure) => emit(
+        state.copyWith(
+          status: ProfileStatus.error,
+          errorMessage: failure.message,
+        ),
+      ),
+      (UserEntity updatedUser) {
+        authCubit.updateCurrentUser(updatedUser);
+        emit(
+          state.copyWith(
+            status: ProfileStatus.updateSuccess,
+            successMessage: 'Profile updated successfully.',
+            clearErrorMessage: true,
+          ),
+        );
+      },
+    );
+  }
+
+  /// Validates and updates the student's local SHA-256 password.
+  Future<void> changePassword({
+    required String userId,
+    required String currentPassword,
+    required String newPassword,
+    required String confirmNewPassword,
+  }) async {
+    emit(
+      state.copyWith(
+        status: ProfileStatus.updating,
+        clearErrorMessage: true,
+        clearSuccessMessage: true,
+      ),
+    );
+
+    final Either<Failure, void> result = await changePasswordUseCase(
+      ChangePasswordParams(
+        userId: userId,
+        currentPassword: currentPassword,
+        newPassword: newPassword,
+        confirmNewPassword: confirmNewPassword,
+      ),
+    );
+
+    result.fold(
+      (Failure failure) => emit(
+        state.copyWith(
+          status: ProfileStatus.error,
+          errorMessage: failure.message,
+        ),
+      ),
+      (_) => emit(
+        state.copyWith(
+          status: ProfileStatus.passwordChangeSuccess,
+          successMessage: 'Password changed successfully.',
+          clearErrorMessage: true,
+        ),
+      ),
+    );
+  }
+
+  /// Marks a single [notificationId] as read and reloads notifications.
+  Future<void> markNotificationRead(
+    String notificationId, {
+    required String userId,
+  }) async {
+    final Either<Failure, void> result =
+        await manageLocalNotificationsUseCase.markAsRead(notificationId);
+
+    await result.fold(
+      (Failure failure) async {
+        emit(
+          state.copyWith(
+            status: ProfileStatus.error,
+            errorMessage: failure.message,
+          ),
+        );
+      },
+      (_) => loadProfileData(userId: userId),
+    );
+  }
+
+  /// Marks all notifications belonging to [userId] as read.
+  Future<void> markAllNotificationsRead({required String userId}) async {
+    final Either<Failure, void> result =
+        await manageLocalNotificationsUseCase.markAllAsRead(userId);
+
+    await result.fold(
+      (Failure failure) async {
+        emit(
+          state.copyWith(
+            status: ProfileStatus.error,
+            errorMessage: failure.message,
+          ),
+        );
+      },
+      (_) => loadProfileData(userId: userId),
+    );
+  }
+
+  /// Toggles and persists the local notifications preference.
+  Future<void> toggleNotificationsEnabled(bool enabled) async {
+    final Either<Failure, bool> result =
+        await manageLocalNotificationsUseCase.setEnabled(enabled);
+
+    result.fold(
+      (Failure failure) => emit(
+        state.copyWith(
+          status: ProfileStatus.error,
+          errorMessage: failure.message,
+        ),
+      ),
+      (bool updatedValue) => emit(
+        state.copyWith(
+          notificationsEnabled: updatedValue,
+          clearErrorMessage: true,
+        ),
+      ),
+    );
+  }
+}

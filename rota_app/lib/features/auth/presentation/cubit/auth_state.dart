@@ -37,7 +37,97 @@
  * 4. Implement `const AuthState({...})`, `factory AuthState.initial()`, `AuthState copyWith({...})`, and `props`.
  *
  * IMPLEMENTATION CHECKLIST (TODO):
- * - [ ] Define `AuthStatus` enum and `AuthState` class extending `Equatable`.
- * - [ ] Implement `copyWith`, `isAuthenticated`, and `props`.
+ * - [x] Define `AuthStatus` enum and `AuthState` class extending `Equatable`.
+ * - [x] Implement `copyWith`, `isAuthenticated`, and `props`.
  * ============================================================================
  */
+
+import 'package:equatable/equatable.dart';
+
+import '../../domain/entities/user_entity.dart';
+
+/// Lifecycle states for authentication, password reset, and demo switching.
+enum AuthStatus {
+  initial,
+  loading,
+  authenticated,
+  unauthenticated,
+  otpSent,
+  passwordResetSuccess,
+  error,
+}
+
+/// Immutable state managed by [AuthCubit].
+class AuthState extends Equatable {
+  final AuthStatus status;
+  final UserEntity? currentUser;
+  final List<UserEntity> demoAccounts;
+  final String? activeMockOtp;
+  final String? resetTargetEmail;
+  final String? errorMessage;
+  final String? infoMessage;
+
+  /// Creates an [AuthState] instance.
+  const AuthState({
+    this.status = AuthStatus.initial,
+    this.currentUser,
+    this.demoAccounts = const <UserEntity>[],
+    this.activeMockOtp,
+    this.resetTargetEmail,
+    this.errorMessage,
+    this.infoMessage,
+  });
+
+  /// Creates the initial unauthenticated [AuthState].
+  factory AuthState.initial() => const AuthState();
+
+  /// Whether a student currently holds an authenticated session.
+  bool get isAuthenticated =>
+      status == AuthStatus.authenticated && currentUser != null;
+
+  /// Whether an authentication operation is currently in progress.
+  bool get isLoading => status == AuthStatus.loading;
+
+  /// Returns a copy of this state with the provided fields updated.
+  AuthState copyWith({
+    AuthStatus? status,
+    UserEntity? currentUser,
+    bool clearCurrentUser = false,
+    List<UserEntity>? demoAccounts,
+    String? activeMockOtp,
+    bool clearActiveMockOtp = false,
+    String? resetTargetEmail,
+    bool clearResetTargetEmail = false,
+    String? errorMessage,
+    bool clearErrorMessage = false,
+    String? infoMessage,
+    bool clearInfoMessage = false,
+  }) {
+    return AuthState(
+      status: status ?? this.status,
+      currentUser: clearCurrentUser ? null : (currentUser ?? this.currentUser),
+      demoAccounts: demoAccounts ?? this.demoAccounts,
+      activeMockOtp: clearActiveMockOtp
+          ? null
+          : (activeMockOtp ?? this.activeMockOtp),
+      resetTargetEmail: clearResetTargetEmail
+          ? null
+          : (resetTargetEmail ?? this.resetTargetEmail),
+      errorMessage: clearErrorMessage
+          ? null
+          : (errorMessage ?? this.errorMessage),
+      infoMessage: clearInfoMessage ? null : (infoMessage ?? this.infoMessage),
+    );
+  }
+
+  @override
+  List<Object?> get props => <Object?>[
+    status,
+    currentUser,
+    demoAccounts,
+    activeMockOtp,
+    resetTargetEmail,
+    errorMessage,
+    infoMessage,
+  ];
+}

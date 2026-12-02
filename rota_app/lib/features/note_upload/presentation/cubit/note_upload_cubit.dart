@@ -55,6 +55,327 @@
  *    - `void resetForAnotherNote()`: resets draft, pipeline result, and status back to `NoteUploadStepStatus.initial` (used when user taps `"Upload Another Note"` on the "Not Valid" screen or after publishing).
  *
  * IMPLEMENTATION CHECKLIST (TODO):
- * - [ ] Implement `NoteUploadCubit` with file picking, demo sample helper, OCR + Language ID execution, text review editing, publishing, and reset.
+ * - [x] Implement `NoteUploadCubit` with file picking, demo sample helper, OCR + Language ID execution, text review editing, publishing, and reset.
  * ============================================================================
  */
+
+import 'package:flutter_bloc/flutter_bloc.dart';
+
+import '../../../../core/enums/note_file_type.dart';
+import '../../../../core/error/failures.dart';
+import '../../../courses/domain/entities/course_entity.dart';
+import '../../../courses/domain/entities/note_entity.dart';
+import '../../../courses/domain/usecases/get_courses_usecase.dart';
+import '../../domain/entities/ocr_pipeline_result_entity.dart';
+import '../../domain/entities/upload_draft_entity.dart';
+import '../../domain/repositories/note_upload_repository.dart';
+import '../../domain/usecases/execute_ocr_and_english_filter_usecase.dart';
+import '../../domain/usecases/pick_note_file_usecase.dart';
+import '../../domain/usecases/publish_verified_note_usecase.dart';
+import 'note_upload_state.dart';
+
+/// Orchestrates the Tab 2 (`Upload`) pipeline: course loading, file picking,
+/// PDF rendering + ML Kit OCR + English Language ID gate, and publishing.
+class NoteUploadCubit extends Cubit<NoteUploadState> {
+  final GetCoursesUseCase getCoursesUseCase;
+  final PickNoteFileUseCase pickNoteFileUseCase;
+  final ExecuteOcrAndEnglishFilterUseCase executeOcrAndEnglishFilterUseCase;
+  final PublishVerifiedNoteUseCase publishVerifiedNoteUseCase;
+
+  /// Creates a [NoteUploadCubit] with its required Domain use cases.
+  NoteUploadCubit({
+    required this.getCoursesUseCase,
+    required this.pickNoteFileUseCase,
+    required this.executeOcrAndEnglishFilterUseCase,
+    required this.publishVerifiedNoteUseCase,
+  }) : super(NoteUploadState.initial());
+
+  /// Loads available courses and pre-selects the first course if none is set.
+  Future<void> initUploadForm() async {
+    final Either<Failure, List<CourseEntity>> result = await getCoursesUseCase();
+    result.fold(
+      (Failure failure) => emit(
+        state.copyWith(
+          status: NoteUploadStepStatus.error,
+          errorMessage: failure.message,
+        ),
+      ),
+      (List<CourseEntity> courses) {
+        final CourseEntity? defaultCourse = state.selectedCourse ??
+            (courses.isNotEmpty ? courses.first : null);
+        emit(
+          state.copyWith(
+            availableCourses: courses,
+            selectedCourse: defaultCourse,
+            clearErrorMessage: true,
+          ),
+        );
+      },
+    );
+  }
+
+  /// Updates the currently selected course for the upload draft.
+  void selectCourse(CourseEntity course) {
+    emit(state.copyWith(selectedCourse: course, clearErrorMessage: true));
+  }
+
+  /// Updates note title and lecture week metadata.
+  void updateMetadata({String? title, String? weekLabel}) {
+    emit(
+      state.copyWith(
+        noteTitle: title ?? state.noteTitle,
+        weekLabel: weekLabel ?? state.weekLabel,
+        clearErrorMessage: true,
+      ),
+    );
+  }
+
+  /// Picks and validates a handwritten image or PDF from the device.
+  Future<void> pickFile({
+    required FilePickSource source,
+    required String ownerId,
+    required String ownerName,
+    required String ownerEmail,
+  }) async {
+    final CourseEntity? course = state.selectedCourse;
+    if (course == null) {
+      emit(
+        state.copyWith(
+          status: NoteUploadStepStatus.error,
+          errorMessage: 'Please select a course first.',
+        ),
+      );
+      return;
+    }
+
+    final Either<Failure, UploadDraftEntity?> result =
+        await pickNoteFileUseCase.pickFromDevice(
+          source: source,
+          courseId: course.id,
+          courseCode: course.code,
+          title: state.noteTitle,
+          weekLabel: state.weekLabel,
+          ownerId: ownerId,
+          ownerName: ownerName,
+          ownerEmail: ownerEmail,
+        );
+
+    result.fold(
+      (Failure failure) => emit(
+        state.copyWith(
+          status: NoteUploadStepStatus.error,
+          errorMessage: failure.message,
+        ),
+      ),
+      (UploadDraftEntity? draft) {
+        if (draft == null) {
+          return;
+        }
+        emit(
+          state.copyWith(
+            status: NoteUploadStepStatus.fileSelected,
+            currentDraft: draft,
+            clearErrorMessage: true,
+          ),
+        );
+      },
+    );
+  }
+
+  /// Builds a validated offline demo draft so evaluators can test both
+  /// English-valid and non-English-blocked flows without hardware cameras.
+  void selectDemoSampleFile({
+    required bool isEnglishSample,
+    required bool isPdfSample,
+    required String ownerId,
+    required String ownerName,
+    required String ownerEmail,
+  }) {
+    final CourseEntity? course = state.selectedCourse;
+    final String courseId = course?.id ?? 'course_comp305';
+    final String courseCode = course?.code ?? 'COMP305';
+    final String extension = isPdfSample ? 'pdf' : 'jpg';
+    final String languageSuffix = isEnglishSample ? 'en' : 'tr';
+    final String fileName = 'demo_${languageSuffix}_note.$extension';
+    final String title = state.noteTitle.trim().isNotEmpty
+        ? state.noteTitle.trim()
+        : (isEnglishSample
+            ? 'Lecture 4: Process Synchronization'
+            : 'Ders 4: Isletim Sistemleri Notlari');
+
+    final UploadDraftEntity draft = UploadDraftEntity(
+      draftId: 'demo_draft_${DateTime.now().millisecondsSinceEpoch}',
+      courseId: courseId,
+      courseCode: courseCode,
+      title: title,
+      weekLabel: state.weekLabel.trim().isNotEmpty
+          ? state.weekLabel.trim()
+          : 'Week 4',
+      ownerId: ownerId,
+      ownerName: ownerName,
+      ownerEmail: ownerEmail,
+      filePath: '/demo_samples/$fileName',
+      fileName: fileName,
+      extension: extension,
+      fileSizeBytes: 1024 * 512,
+      fileType: isPdfSample
+          ? NoteFileType.pdfDocument
+          : NoteFileType.handwrittenImage,
+    );
+
+    emit(
+      state.copyWith(
+        status: NoteUploadStepStatus.fileSelected,
+        noteTitle: title,
+        currentDraft: draft,
+        clearErrorMessage: true,
+      ),
+    );
+  }
+
+  /// Executes PDF conversion, ML Kit OCR, and the Rule 3 English Language gate.
+  Future<void> runOcrAndLanguageGate({String? simulatedOcrText}) async {
+    final UploadDraftEntity? draft = state.currentDraft;
+    if (draft == null) {
+      emit(
+        state.copyWith(
+          status: NoteUploadStepStatus.error,
+          errorMessage: 'Please select an image or PDF file before processing.',
+        ),
+      );
+      return;
+    }
+
+    emit(
+      state.copyWith(
+        status: NoteUploadStepStatus.processingOcr,
+        processingStageLabel: draft.isPdf
+            ? 'Rendering PDF pages via pdfx...'
+            : 'Preparing handwritten image...',
+        processingProgress: 0.3,
+        clearErrorMessage: true,
+      ),
+    );
+    await Future<void>.delayed(const Duration(milliseconds: 10));
+
+    emit(
+      state.copyWith(
+        status: NoteUploadStepStatus.processingOcr,
+        processingStageLabel: 'Extracting text with Google ML Kit...',
+        processingProgress: 0.7,
+      ),
+    );
+    await Future<void>.delayed(const Duration(milliseconds: 10));
+
+    emit(
+      state.copyWith(
+        status: NoteUploadStepStatus.processingOcr,
+        processingStageLabel: 'Verifying English language...',
+        processingProgress: 0.95,
+      ),
+    );
+
+    final Either<Failure, OcrPipelineResultEntity> result =
+        await executeOcrAndEnglishFilterUseCase(
+          draft: draft,
+          simulatedOcrTextOverride: simulatedOcrText,
+        );
+
+    result.fold(
+      (Failure failure) => emit(
+        state.copyWith(
+          status: NoteUploadStepStatus.error,
+          processingProgress: 0.0,
+          errorMessage: failure.message,
+        ),
+      ),
+      (OcrPipelineResultEntity pipelineResult) {
+        if (pipelineResult.isEnglishValid) {
+          emit(
+            state.copyWith(
+              status: NoteUploadStepStatus.englishValid,
+              processingProgress: 1.0,
+              pipelineResult: pipelineResult,
+              editableOcrText: pipelineResult.extractedOcrText,
+              clearErrorMessage: true,
+            ),
+          );
+        } else {
+          emit(
+            state.copyWith(
+              status: NoteUploadStepStatus.englishBlocked,
+              processingProgress: 1.0,
+              pipelineResult: pipelineResult,
+              clearErrorMessage: true,
+            ),
+          );
+        }
+      },
+    );
+  }
+
+  /// Stores user edits made to the extracted OCR text in Split-View review.
+  void updateReviewedOcrText(String updatedText) {
+    emit(state.copyWith(editableOcrText: updatedText));
+  }
+
+  /// Publishes an English-verified note to Hive after Split-View review.
+  Future<void> publishVerifiedNote() async {
+    final OcrPipelineResultEntity? pipelineResult = state.pipelineResult;
+    if (pipelineResult == null) {
+      emit(
+        state.copyWith(
+          status: NoteUploadStepStatus.error,
+          errorMessage: 'OCR verification must complete before publishing.',
+        ),
+      );
+      return;
+    }
+
+    emit(
+      state.copyWith(
+        status: NoteUploadStepStatus.publishing,
+        clearErrorMessage: true,
+      ),
+    );
+
+    final Either<Failure, NoteEntity> result = await publishVerifiedNoteUseCase(
+      pipelineResult: pipelineResult,
+      finalReviewedOcrText: state.editableOcrText,
+    );
+
+    result.fold(
+      (Failure failure) => emit(
+        state.copyWith(
+          status: NoteUploadStepStatus.error,
+          errorMessage: failure.message,
+        ),
+      ),
+      (NoteEntity note) => emit(
+        state.copyWith(
+          status: NoteUploadStepStatus.publishSuccess,
+          publishedNote: note,
+          clearErrorMessage: true,
+        ),
+      ),
+    );
+  }
+
+  /// Resets the upload flow back to initial state while preserving loaded courses.
+  void resetForAnotherNote() {
+    emit(
+      state.copyWith(
+        status: NoteUploadStepStatus.initial,
+        noteTitle: '',
+        weekLabel: 'Week 1',
+        clearCurrentDraft: true,
+        processingStageLabel: '',
+        processingProgress: 0.0,
+        clearPipelineResult: true,
+        editableOcrText: '',
+        clearPublishedNote: true,
+        clearErrorMessage: true,
+      ),
+    );
+  }
+}

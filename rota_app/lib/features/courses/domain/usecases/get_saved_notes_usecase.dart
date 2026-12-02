@@ -26,6 +26,28 @@
  *    - `Future<Either<Failure, List<String>>> getSavedIds({required String userId}) => repository.getSavedNoteIds(userId: userId);`
  *
  * IMPLEMENTATION CHECKLIST (TODO):
- * - [ ] Implement `GetSavedNotesUseCase` with `call` and `getSavedIds`.
+ * - [x] Implement `GetSavedNotesUseCase` with `call` and `getSavedIds`.
  * ============================================================================
  */
+
+import '../../../../core/error/failures.dart';
+import '../entities/note_entity.dart';
+import '../repositories/courses_repository.dart';
+
+/// Retrieves bookmarked lecture notes and saved note IDs for a student.
+class GetSavedNotesUseCase {
+  final CoursesRepository repository;
+
+  /// Creates a [GetSavedNotesUseCase] backed by [repository].
+  const GetSavedNotesUseCase(this.repository);
+
+  /// Fetches the full [NoteEntity] list bookmarked by [userId].
+  Future<Either<Failure, List<NoteEntity>>> call({required String userId}) {
+    return repository.getSavedNotes(userId: userId);
+  }
+
+  /// Fetches the saved note IDs for [userId].
+  Future<Either<Failure, List<String>>> getSavedIds({required String userId}) {
+    return repository.getSavedNoteIds(userId: userId);
+  }
+}

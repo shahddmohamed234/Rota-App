@@ -25,6 +25,25 @@
  *    - `Future<Either<Failure, DashboardSummaryEntity>> call({required String currentUserId}) => repository.getDashboardSummary(currentUserId: currentUserId);`
  *
  * IMPLEMENTATION CHECKLIST (TODO):
- * - [ ] Implement `GetDashboardDataUseCase`.
+ * - [x] Implement `GetDashboardDataUseCase`.
  * ============================================================================
  */
+
+import '../../../../core/error/failures.dart';
+import '../entities/dashboard_summary_entity.dart';
+import '../repositories/home_repository.dart';
+
+/// Fetches the personalized Home Dashboard summary for the active student.
+class GetDashboardDataUseCase {
+  final HomeRepository repository;
+
+  /// Creates a [GetDashboardDataUseCase] backed by [repository].
+  const GetDashboardDataUseCase(this.repository);
+
+  /// Loads dashboard summary cards and pending owner review counts.
+  Future<Either<Failure, DashboardSummaryEntity>> call({
+    required String currentUserId,
+  }) {
+    return repository.getDashboardSummary(currentUserId: currentUserId);
+  }
+}
