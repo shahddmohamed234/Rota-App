@@ -173,6 +173,14 @@ void main() {
       }
     });
 
+    test('Invalid edu.tr domain without required dot is rejected', () {
+      currentUser = createUser('student.a@rotaedu.tr');
+
+      expect(
+        authGuard.evaluatedRedirect(targetLocation: RouteNames.homePath),
+        RouteNames.loginPath,
+      );
+    });
     test('Test 6: Tampered non-edu session is rejected', () {
       currentUser = createUser('intruder@gmail.com');
 
