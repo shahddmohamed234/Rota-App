@@ -39,3 +39,41 @@
  * - [ ] Declare `AuthRepository` abstract interface with all 8 asynchronous methods returning `Either<Failure, T>`.
  * ============================================================================
  */
+import '../../../../core/error/failures.dart';
+import '../entities/user_entity.dart';
+
+abstract class AuthRepository {
+  Future<Either<Failure, UserEntity>> loginWithEduEmail({
+    required String email,
+    required String password,
+  });
+
+  Future<Either<Failure, UserEntity>> registerStudent({
+    required String fullName,
+    required String email,
+    required String password,
+    required String university,
+    required String department,
+    int semester = 3,
+  });
+
+  Future<Either<Failure, void>> logout();
+
+  Future<Either<Failure, UserEntity?>> getCurrentUser();
+
+  Future<Either<Failure, String>> requestPasswordResetOtp({
+    required String email,
+  });
+
+  Future<Either<Failure, void>> verifyOtpAndResetPassword({
+    required String email,
+    required String otpCode,
+    required String newPassword,
+  });
+
+  Future<Either<Failure, UserEntity>> switchDemoAccount({
+    required String targetUserId,
+  });
+
+  Future<Either<Failure, List<UserEntity>>> getAvailableDemoAccounts();
+}

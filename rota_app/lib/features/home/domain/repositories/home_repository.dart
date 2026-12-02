@@ -28,3 +28,18 @@
  * - [ ] Declare `HomeRepository` with `getDashboardSummary` and `searchLibraryFullText`.
  * ============================================================================
  */
+import '../../../../core/error/failures.dart';
+
+import '../entities/dashboard_summary_entity.dart';
+import '../entities/search_result_entity.dart';
+
+abstract class HomeRepository {
+  Future<Either<Failure, DashboardSummaryEntity>> getDashboardSummary({
+    required String currentUserId,
+  });
+
+  Future<Either<Failure, SearchResultEntity>> searchLibraryFullText({
+    required String query,
+    String? courseIdFilter,
+  });
+}

@@ -37,3 +37,49 @@
  * - [ ] Declare `CoursesRepository` interface with all 9 methods returning `Either<Failure, T>`.
  * ============================================================================
  */
+import '../../../../core/enums/course_sort_option.dart';
+import '../../../../core/error/failures.dart';
+import '../entities/course_entity.dart';
+import '../entities/discussion_post_entity.dart';
+import '../entities/note_entity.dart';
+
+abstract class CoursesRepository {
+  Future<Either<Failure, List<CourseEntity>>> getCourses({
+    String? searchQuery,
+    CourseSortOption sortOption = CourseSortOption.codeAscending,
+  });
+
+  Future<Either<Failure, CourseEntity>> getCourseById(String courseId);
+
+  Future<Either<Failure, List<NoteEntity>>> getNotesByCourseId(
+    String courseId, {
+    String? searchQuery,
+  });
+
+  Future<Either<Failure, NoteEntity>> getNoteById(String noteId);
+
+  Future<Either<Failure, List<NoteEntity>>> getSavedNotes({
+    required String userId,
+  });
+
+  Future<Either<Failure, List<String>>> getSavedNoteIds({
+    required String userId,
+  });
+
+  Future<Either<Failure, bool>> toggleSaveNote({
+    required String userId,
+    required String noteId,
+  });
+
+  Future<Either<Failure, List<DiscussionPostEntity>>> getCourseDiscussions(
+    String courseId,
+  );
+
+  Future<Either<Failure, DiscussionPostEntity>> addCourseDiscussionPost({
+    required String courseId,
+    required String authorId,
+    required String authorName,
+    required String authorEmail,
+    required String content,
+  });
+}

@@ -33,3 +33,117 @@
  * - [ ] Define `OnboardingSlideData` and `OnboardingSlideCard`.
  * ============================================================================
  */
+
+import 'package:flutter/material.dart';
+
+import '../../../../core/constants/app_colors.dart';
+import '../../../../core/constants/app_dimensions.dart';
+
+@immutable
+final class OnboardingSlideData {
+  const OnboardingSlideData({
+    required this.icon,
+    required this.badgeText,
+    required this.title,
+    required this.description,
+  });
+
+  final IconData icon;
+  final String badgeText;
+  final String title;
+  final String description;
+}
+
+class OnboardingSlideCard extends StatelessWidget {
+  const OnboardingSlideCard({super.key, required this.slide});
+
+  final OnboardingSlideData slide;
+
+  @override
+  Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+
+    return Card(
+      color: AppColors.cardSurface,
+      surfaceTintColor: Colors.transparent,
+      elevation: AppDimensions.cardElevation,
+      margin: EdgeInsets.zero,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.all(Radius.circular(AppDimensions.radiusMD)),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: SingleChildScrollView(
+        primary: false,
+        padding: const EdgeInsets.all(AppDimensions.spaceLG),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Center(
+              child: ExcludeSemantics(
+                child: DecoratedBox(
+                  decoration: const BoxDecoration(
+                    color: AppColors.accentTurquoiseSurface,
+                    shape: BoxShape.circle,
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.all(AppDimensions.spaceMD),
+                    child: Icon(
+                      slide.icon,
+                      color: AppColors.primaryNavy,
+                      size: AppDimensions.iconHero,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: AppDimensions.spaceMD),
+            Center(
+              child: DecoratedBox(
+                decoration: const BoxDecoration(
+                  color: AppColors.accentTurquoiseSurface,
+                  borderRadius: BorderRadius.all(
+                    Radius.circular(AppDimensions.radiusPill),
+                  ),
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppDimensions.spaceSM,
+                    vertical: AppDimensions.spaceXS,
+                  ),
+                  child: Text(
+                    slide.badgeText,
+                    textAlign: TextAlign.center,
+                    style: textTheme.labelMedium?.copyWith(
+                      color: AppColors.primaryNavy,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: AppDimensions.spaceSM),
+            Semantics(
+              header: true,
+              child: Text(
+                slide.title,
+                textAlign: TextAlign.center,
+                style: textTheme.headlineSmall?.copyWith(
+                  color: AppColors.primaryNavy,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ),
+            const SizedBox(height: AppDimensions.spaceXS),
+            Text(
+              slide.description,
+              textAlign: TextAlign.center,
+              style: textTheme.bodyMedium?.copyWith(
+                color: AppColors.textSecondary,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
