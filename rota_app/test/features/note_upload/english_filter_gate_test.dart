@@ -150,6 +150,17 @@ void main() {
       expect(identificationCalls, 0);
     });
 
+    test('OCR text shorter than 20 characters is blocked', () async {
+      expect(AppConfig.minOcrTextCharacters, 20);
+
+      final result = await service.verifyEnglishText('Page 1');
+
+      expect(result.status, LanguageFilterStatus.insufficientText);
+      expect(result.isEnglishValid, isFalse);
+      expect(result.status.isBlocked, isTrue);
+      expect(result.status.isAllowedToPublish, isFalse);
+      expect(identificationCalls, 0);
+    });
     test('Rejects English confidence below 0.65', () async {
       confidence = 0.64;
 
