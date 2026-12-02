@@ -42,3 +42,43 @@
  * - [ ] Define `ObjectionReviewOutcome` and `ObjectionsRepository` interface with all 4 methods.
  * ============================================================================
  */
+import '../../../../core/enums/objection_status.dart';
+import '../../../../core/error/failures.dart';
+import '../../../courses/domain/entities/note_entity.dart';
+import '../entities/objection_entity.dart';
+
+class ObjectionReviewOutcome {
+  final ObjectionEntity updatedObjection;
+  final NoteEntity updatedNote;
+
+  const ObjectionReviewOutcome({
+    required this.updatedObjection,
+    required this.updatedNote,
+  });
+}
+
+abstract class ObjectionsRepository {
+  Future<Either<Failure, List<ObjectionEntity>>> getObjections({
+    ObjectionStatus? statusFilter,
+    String? noteIdFilter,
+  });
+
+  Future<Either<Failure, ObjectionEntity>> getObjectionById(String objectionId);
+
+  Future<Either<Failure, ObjectionEntity>> submitOcrObjection({
+    required String noteId,
+    required String submitterId,
+    required String submitterName,
+    required String submitterEmail,
+    required String erroneousSnippet,
+    required String proposedCorrection,
+    String? explanation,
+  });
+
+  Future<Either<Failure, ObjectionReviewOutcome>> reviewObjectionByOwner({
+    required String objectionId,
+    required String actingUserId,
+    required bool approve,
+    String? ownerReviewComment,
+  });
+}
