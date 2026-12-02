@@ -27,6 +27,34 @@
  *    - `Future<Either<Failure, NoteEntity>> getNoteById(String noteId) => repository.getNoteById(noteId);`
  *
  * IMPLEMENTATION CHECKLIST (TODO):
- * - [ ] Implement `GetCourseNotesUseCase` with `call` and `getNoteById`.
+ * - [x] Implement `GetCourseNotesUseCase` with `call` and `getNoteById`.
  * ============================================================================
  */
+
+import '../../../../core/error/failures.dart';
+import '../entities/note_entity.dart';
+import '../repositories/courses_repository.dart';
+
+/// Retrieves verified English lecture notes for a course or a single note.
+class GetCourseNotesUseCase {
+  final CoursesRepository repository;
+
+  /// Creates a [GetCourseNotesUseCase] backed by [repository].
+  const GetCourseNotesUseCase(this.repository);
+
+  /// Fetches all verified notes in [courseId] matching optional [searchQuery].
+  Future<Either<Failure, List<NoteEntity>>> call(
+    String courseId, {
+    String? searchQuery,
+  }) {
+    return repository.getNotesByCourseId(
+      courseId,
+      searchQuery: searchQuery?.trim(),
+    );
+  }
+
+  /// Fetches the latest [NoteEntity] by [noteId], including any OCR patches.
+  Future<Either<Failure, NoteEntity>> getNoteById(String noteId) {
+    return repository.getNoteById(noteId);
+  }
+}

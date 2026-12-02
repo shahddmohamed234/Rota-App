@@ -28,6 +28,35 @@
  *    - `Future<Either<Failure, ObjectionEntity>> getById(String objectionId) => repository.getObjectionById(objectionId);`
  *
  * IMPLEMENTATION CHECKLIST (TODO):
- * - [ ] Implement `GetObjectionsUseCase` with `call` and `getById`.
+ * - [x] Implement `GetObjectionsUseCase` with `call` and `getById`.
  * ============================================================================
  */
+
+import '../../../../core/enums/objection_status.dart';
+import '../../../../core/error/failures.dart';
+import '../entities/objection_entity.dart';
+import '../repositories/objections_repository.dart';
+
+/// Fetches OCR objections filtered by status/note or retrieves one by ID.
+class GetObjectionsUseCase {
+  final ObjectionsRepository repository;
+
+  /// Creates a [GetObjectionsUseCase] backed by [repository].
+  const GetObjectionsUseCase(this.repository);
+
+  /// Queries objections with optional [statusFilter] and [noteIdFilter].
+  Future<Either<Failure, List<ObjectionEntity>>> call({
+    ObjectionStatus? statusFilter,
+    String? noteIdFilter,
+  }) {
+    return repository.getObjections(
+      statusFilter: statusFilter,
+      noteIdFilter: noteIdFilter,
+    );
+  }
+
+  /// Retrieves a single [ObjectionEntity] by [objectionId].
+  Future<Either<Failure, ObjectionEntity>> getById(String objectionId) {
+    return repository.getObjectionById(objectionId);
+  }
+}

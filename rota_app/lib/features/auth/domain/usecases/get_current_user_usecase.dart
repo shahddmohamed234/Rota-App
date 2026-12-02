@@ -30,6 +30,33 @@
  *    - `Future<Either<Failure, List<UserEntity>>> getDemoAccounts() => repository.getAvailableDemoAccounts();`
  *
  * IMPLEMENTATION CHECKLIST (TODO):
- * - [ ] Implement `GetCurrentUserUseCase` with `call()`, `switchDemoAccount()`, and `getDemoAccounts()`.
+ * - [x] Implement `GetCurrentUserUseCase` with `call()`, `switchDemoAccount()`, and `getDemoAccounts()`.
  * ============================================================================
  */
+
+import '../../../../core/error/failures.dart';
+import '../entities/user_entity.dart';
+import '../repositories/auth_repository.dart';
+
+/// Retrieves the active authenticated student and handles Demo Account switching.
+class GetCurrentUserUseCase {
+  final AuthRepository repository;
+
+  /// Creates a [GetCurrentUserUseCase] backed by [repository].
+  const GetCurrentUserUseCase(this.repository);
+
+  /// Returns the currently authenticated [UserEntity], or `null` if signed out.
+  Future<Either<Failure, UserEntity?>> call() {
+    return repository.getCurrentUser();
+  }
+
+  /// Switches the active demo session to [targetUserId].
+  Future<Either<Failure, UserEntity>> switchDemoAccount(String targetUserId) {
+    return repository.switchDemoAccount(targetUserId: targetUserId);
+  }
+
+  /// Returns available demo accounts for Rule 4 evaluation switching.
+  Future<Either<Failure, List<UserEntity>>> getDemoAccounts() {
+    return repository.getAvailableDemoAccounts();
+  }
+}

@@ -29,6 +29,49 @@
  *      - Delegate to `repository.addCourseDiscussionPost(...)`.
  *
  * IMPLEMENTATION CHECKLIST (TODO):
- * - [ ] Implement `getDiscussions` and `postDiscussion` in `ManageCourseDiscussionsUseCase`.
+ * - [x] Implement `getDiscussions` and `postDiscussion` in `ManageCourseDiscussionsUseCase`.
  * ============================================================================
  */
+
+import '../../../../core/error/failures.dart';
+import '../entities/discussion_post_entity.dart';
+import '../repositories/courses_repository.dart';
+
+/// Retrieves and creates peer Q&A discussion posts within a course.
+class ManageCourseDiscussionsUseCase {
+  final CoursesRepository repository;
+
+  /// Creates a [ManageCourseDiscussionsUseCase] backed by [repository].
+  const ManageCourseDiscussionsUseCase(this.repository);
+
+  /// Lists discussion posts for [courseId].
+  Future<Either<Failure, List<DiscussionPostEntity>>> getDiscussions(
+    String courseId,
+  ) {
+    return repository.getCourseDiscussions(courseId);
+  }
+
+  /// Validates non-empty [content] and publishes a discussion post.
+  Future<Either<Failure, DiscussionPostEntity>> postDiscussion({
+    required String courseId,
+    required String authorId,
+    required String authorName,
+    required String authorEmail,
+    required String content,
+  }) async {
+    final String trimmedContent = content.trim();
+    if (trimmedContent.isEmpty) {
+      return const Left<Failure, DiscussionPostEntity>(
+        ValidationFailure('Discussion message cannot be empty.'),
+      );
+    }
+
+    return repository.addCourseDiscussionPost(
+      courseId: courseId,
+      authorId: authorId,
+      authorName: authorName,
+      authorEmail: authorEmail,
+      content: trimmedContent,
+    );
+  }
+}

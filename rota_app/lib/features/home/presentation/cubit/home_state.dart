@@ -29,6 +29,68 @@
  * 3. Implement `const HomeState({...})`, `factory HomeState.initial()`, `copyWith`, and `props`.
  *
  * IMPLEMENTATION CHECKLIST (TODO):
- * - [ ] Define `HomeStatus` and `HomeState` extending `Equatable`.
+ * - [x] Define `HomeStatus` and `HomeState` extending `Equatable`.
  * ============================================================================
  */
+
+import 'package:equatable/equatable.dart';
+
+import '../../domain/entities/dashboard_summary_entity.dart';
+import '../../domain/entities/search_result_entity.dart';
+
+/// Lifecycle states for the Home Dashboard and Global Full-Text Search.
+enum HomeStatus { initial, loading, loaded, searching, searchLoaded, error }
+
+/// Immutable state managed by [HomeCubit].
+class HomeState extends Equatable {
+  final HomeStatus status;
+  final DashboardSummaryEntity? summary;
+  final String searchQuery;
+  final SearchResultEntity? searchResult;
+  final String? errorMessage;
+
+  /// Creates a [HomeState].
+  const HomeState({
+    this.status = HomeStatus.initial,
+    this.summary,
+    this.searchQuery = '',
+    this.searchResult,
+    this.errorMessage,
+  });
+
+  /// Creates the initial [HomeState].
+  factory HomeState.initial() => const HomeState();
+
+  /// Returns a copy of this state with the provided fields updated.
+  HomeState copyWith({
+    HomeStatus? status,
+    DashboardSummaryEntity? summary,
+    bool clearSummary = false,
+    String? searchQuery,
+    SearchResultEntity? searchResult,
+    bool clearSearchResult = false,
+    String? errorMessage,
+    bool clearErrorMessage = false,
+  }) {
+    return HomeState(
+      status: status ?? this.status,
+      summary: clearSummary ? null : (summary ?? this.summary),
+      searchQuery: searchQuery ?? this.searchQuery,
+      searchResult: clearSearchResult
+          ? null
+          : (searchResult ?? this.searchResult),
+      errorMessage: clearErrorMessage
+          ? null
+          : (errorMessage ?? this.errorMessage),
+    );
+  }
+
+  @override
+  List<Object?> get props => <Object?>[
+    status,
+    summary,
+    searchQuery,
+    searchResult,
+    errorMessage,
+  ];
+}

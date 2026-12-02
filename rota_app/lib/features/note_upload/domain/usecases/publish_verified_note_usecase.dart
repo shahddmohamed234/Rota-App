@@ -36,6 +36,50 @@
  *    - Delegate to `repository.publishVerifiedNote(pipelineResult: pipelineResult, finalReviewedOcrText: finalReviewedOcrText.trim())`.
  *
  * IMPLEMENTATION CHECKLIST (TODO):
- * - [ ] Implement `PublishVerifiedNoteUseCase` enforcing Rule 3 English gate before saving to Hive.
+ * - [x] Implement `PublishVerifiedNoteUseCase` enforcing Rule 3 English gate before saving to Hive.
  * ============================================================================
  */
+
+import '../../../../core/config/app_config.dart';
+import '../../../../core/error/failures.dart';
+import '../../../courses/domain/entities/note_entity.dart';
+import '../entities/ocr_pipeline_result_entity.dart';
+import '../repositories/note_upload_repository.dart';
+
+/// Publishes an English-verified lecture note to the local library.
+class PublishVerifiedNoteUseCase {
+  final NoteUploadRepository repository;
+
+  /// Creates a [PublishVerifiedNoteUseCase] backed by [repository].
+  const PublishVerifiedNoteUseCase(this.repository);
+
+  /// Enforces the Rule 3 English-only gate and minimum OCR text length before
+  /// saving the note via [repository].
+  Future<Either<Failure, NoteEntity>> call({
+    required OcrPipelineResultEntity pipelineResult,
+    required String finalReviewedOcrText,
+  }) async {
+    if (!pipelineResult.isEnglishValid) {
+      return Left<Failure, NoteEntity>(
+        NonEnglishLanguageFailure(
+          'Cannot publish note: language filter status is not valid English.',
+          detectedLanguage: pipelineResult.detectedLanguageCode,
+        ),
+      );
+    }
+
+    final String trimmedText = finalReviewedOcrText.trim();
+    if (trimmedText.length < AppConfig.minOcrTextCharacters) {
+      return const Left<Failure, NoteEntity>(
+        ValidationFailure(
+          'Reviewed OCR text cannot be empty or shorter than 20 characters.',
+        ),
+      );
+    }
+
+    return repository.publishVerifiedNote(
+      pipelineResult: pipelineResult,
+      finalReviewedOcrText: trimmedText,
+    );
+  }
+}

@@ -24,6 +24,25 @@
  *    - `Future<Either<Failure, bool>> call({required String userId, required String noteId}) => repository.toggleSaveNote(userId: userId, noteId: noteId);`
  *
  * IMPLEMENTATION CHECKLIST (TODO):
- * - [ ] Implement `ToggleSaveNoteUseCase`.
+ * - [x] Implement `ToggleSaveNoteUseCase`.
  * ============================================================================
  */
+
+import '../../../../core/error/failures.dart';
+import '../repositories/courses_repository.dart';
+
+/// Toggles a student's bookmark state on a published lecture note.
+class ToggleSaveNoteUseCase {
+  final CoursesRepository repository;
+
+  /// Creates a [ToggleSaveNoteUseCase] backed by [repository].
+  const ToggleSaveNoteUseCase(this.repository);
+
+  /// Toggles bookmark state for [noteId] under [userId].
+  Future<Either<Failure, bool>> call({
+    required String userId,
+    required String noteId,
+  }) {
+    return repository.toggleSaveNote(userId: userId, noteId: noteId);
+  }
+}

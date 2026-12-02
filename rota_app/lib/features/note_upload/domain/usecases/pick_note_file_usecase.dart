@@ -39,7 +39,114 @@
  *    - Delegates to `repository.validateRawFileCandidate(...)`.
  *
  * IMPLEMENTATION CHECKLIST (TODO):
- * - [ ] Implement `PickNoteFileUseCase` with `pickFromDevice` and `validateCandidate`.
- * - [ ] Ensure 20 MB boundary (`20 * 1024 * 1024` bytes) and format checks work deterministically in unit tests.
+ * - [x] Implement `PickNoteFileUseCase` with `pickFromDevice` and `validateCandidate`.
+ * - [x] Ensure 20 MB boundary (`20 * 1024 * 1024` bytes) and format checks work deterministically in unit tests.
  * ============================================================================
  */
+
+import '../../../../core/config/app_config.dart';
+import '../../../../core/enums/note_file_type.dart';
+import '../../../../core/error/failures.dart';
+import '../entities/upload_draft_entity.dart';
+import '../repositories/note_upload_repository.dart';
+
+/// Picks and validates a handwritten image (JPG/PNG) or PDF file under 20 MB.
+class PickNoteFileUseCase {
+  final NoteUploadRepository repository;
+
+  /// Creates a [PickNoteFileUseCase] backed by [repository].
+  const PickNoteFileUseCase(this.repository);
+
+  /// Acquires a file from [source] on the device and validates metadata, format,
+  /// and the 20 MB size cap.
+  Future<Either<Failure, UploadDraftEntity?>> pickFromDevice({
+    required FilePickSource source,
+    required String courseId,
+    required String courseCode,
+    required String title,
+    required String weekLabel,
+    required String ownerId,
+    required String ownerName,
+    required String ownerEmail,
+  }) async {
+    if (courseId.trim().isEmpty) {
+      return const Left<Failure, UploadDraftEntity?>(
+        ValidationFailure('Please select a course before picking a file.'),
+      );
+    }
+    if (title.trim().isEmpty) {
+      return const Left<Failure, UploadDraftEntity?>(
+        ValidationFailure('Please enter a lecture note title.'),
+      );
+    }
+    if (weekLabel.trim().isEmpty) {
+      return const Left<Failure, UploadDraftEntity?>(
+        ValidationFailure('Please specify the lecture week label.'),
+      );
+    }
+
+    return repository.pickAndValidateNoteFile(
+      source: source,
+      courseId: courseId.trim(),
+      courseCode: courseCode.trim(),
+      title: title.trim(),
+      weekLabel: weekLabel.trim(),
+      ownerId: ownerId,
+      ownerName: ownerName,
+      ownerEmail: ownerEmail,
+    );
+  }
+
+  /// Validates a raw file candidate against Rule 2 format and 20 MB limits.
+  Either<Failure, UploadDraftEntity> validateCandidate({
+    required String filePath,
+    required String fileName,
+    required int fileSizeBytes,
+    required String courseId,
+    required String courseCode,
+    required String title,
+    required String weekLabel,
+    required String ownerId,
+    required String ownerName,
+    required String ownerEmail,
+  }) {
+    final String ext = _extractExtension(fileName);
+    if (ext.isEmpty || NoteFileType.fromExtension(ext) == null) {
+      return Left<Failure, UploadDraftEntity>(
+        UnsupportedFileFormatFailure(
+          'Unsupported format ".$ext". Allowed: JPG, JPEG, PNG, PDF.',
+        ),
+      );
+    }
+
+    if (fileSizeBytes <= 0 ||
+        fileSizeBytes > AppConfig.maxUploadFileSizeBytes) {
+      return const Left<Failure, UploadDraftEntity>(
+        FileSizeExceededFailure(
+          'File size exceeds the maximum allowed 20 MB limit.',
+        ),
+      );
+    }
+
+    return repository.validateRawFileCandidate(
+      filePath: filePath,
+      fileName: fileName,
+      fileSizeBytes: fileSizeBytes,
+      courseId: courseId.trim(),
+      courseCode: courseCode.trim(),
+      title: title.trim(),
+      weekLabel: weekLabel.trim(),
+      ownerId: ownerId,
+      ownerName: ownerName,
+      ownerEmail: ownerEmail,
+    );
+  }
+
+  String _extractExtension(String fileName) {
+    final int dotIndex = fileName.lastIndexOf('.');
+    if (dotIndex == -1 || dotIndex == fileName.length - 1) {
+      return '';
+    }
+    return fileName.substring(dotIndex + 1).trim().toLowerCase();
+  }
+}

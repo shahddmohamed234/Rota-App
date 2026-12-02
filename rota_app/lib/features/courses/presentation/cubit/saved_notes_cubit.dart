@@ -30,6 +30,79 @@
  *      - Calls `toggleSaveNoteUseCase(userId: userId, noteId: noteId)` and refreshes `loadSavedNotes(userId: userId)`.
  *
  * IMPLEMENTATION CHECKLIST (TODO):
- * - [ ] Implement `SavedNotesCubit` with `loadSavedNotes` and `toggleSave`.
+ * - [x] Implement `SavedNotesCubit` with `loadSavedNotes` and `toggleSave`.
  * ============================================================================
  */
+
+import 'package:flutter_bloc/flutter_bloc.dart';
+
+import '../../../../core/error/failures.dart';
+import '../../domain/entities/note_entity.dart';
+import '../../domain/usecases/get_saved_notes_usecase.dart';
+import '../../domain/usecases/toggle_save_note_usecase.dart';
+import 'saved_notes_state.dart';
+
+/// Manages loading and unbookmarking of saved lecture notes on `SavedNotesPage`.
+class SavedNotesCubit extends Cubit<SavedNotesState> {
+  final GetSavedNotesUseCase getSavedNotesUseCase;
+  final ToggleSaveNoteUseCase toggleSaveNoteUseCase;
+
+  /// Creates a [SavedNotesCubit] with its required Domain use cases.
+  SavedNotesCubit({
+    required this.getSavedNotesUseCase,
+    required this.toggleSaveNoteUseCase,
+  }) : super(SavedNotesState.initial());
+
+  /// Loads all bookmarked lecture notes for [userId].
+  Future<void> loadSavedNotes({required String userId}) async {
+    emit(
+      state.copyWith(
+        status: SavedNotesStatus.loading,
+        clearErrorMessage: true,
+      ),
+    );
+
+    final Either<Failure, List<NoteEntity>> result = await getSavedNotesUseCase(
+      userId: userId,
+    );
+
+    result.fold(
+      (Failure failure) => emit(
+        state.copyWith(
+          status: SavedNotesStatus.error,
+          errorMessage: failure.message,
+        ),
+      ),
+      (List<NoteEntity> notes) => emit(
+        state.copyWith(
+          status: SavedNotesStatus.loaded,
+          savedNotes: notes,
+          clearErrorMessage: true,
+        ),
+      ),
+    );
+  }
+
+  /// Toggles bookmark state for [noteId] under [userId] and refreshes the list.
+  Future<void> toggleSave({
+    required String userId,
+    required String noteId,
+  }) async {
+    final Either<Failure, bool> result = await toggleSaveNoteUseCase(
+      userId: userId,
+      noteId: noteId,
+    );
+
+    await result.fold(
+      (Failure failure) async {
+        emit(
+          state.copyWith(
+            status: SavedNotesStatus.error,
+            errorMessage: failure.message,
+          ),
+        );
+      },
+      (_) => loadSavedNotes(userId: userId),
+    );
+  }
+}
