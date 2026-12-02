@@ -38,3 +38,45 @@
  * - [ ] Define `NoteOcrMatchItem` and `SearchResultEntity` extending `Equatable`.
  * ============================================================================
  */
+import 'package:equatable/equatable.dart';
+
+import '../../../courses/domain/entities/course_entity.dart';
+import '../../../courses/domain/entities/note_entity.dart';
+
+class NoteOcrMatchItem extends Equatable {
+  final NoteEntity note;
+  final String matchedSnippetPreview;
+  final bool matchedInTitleOrCourse;
+
+  const NoteOcrMatchItem({
+    required this.note,
+    required this.matchedSnippetPreview,
+    required this.matchedInTitleOrCourse,
+  });
+
+  @override
+  List<Object?> get props => [
+    note,
+    matchedSnippetPreview,
+    matchedInTitleOrCourse,
+  ];
+}
+
+class SearchResultEntity extends Equatable {
+  final String query;
+  final List<CourseEntity> matchedCourses;
+  final List<NoteOcrMatchItem> matchedNotes;
+
+  const SearchResultEntity({
+    required this.query,
+    required this.matchedCourses,
+    required this.matchedNotes,
+  });
+
+  bool get isEmpty => matchedCourses.isEmpty && matchedNotes.isEmpty;
+
+  int get totalHits => matchedCourses.length + matchedNotes.length;
+
+  @override
+  List<Object?> get props => [query, matchedCourses, matchedNotes];
+}
