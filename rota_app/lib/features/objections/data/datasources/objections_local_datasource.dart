@@ -1,56 +1,337 @@
-/*
- * ============================================================================
- * FILE: lib/features/objections/data/datasources/objections_local_datasource.dart
- * OWNER: Developer 3 (Local Persistence & On-Device ML/OCR Lead)
- * PHASE: Phase 2 — Local Data Layer, Cubits, Feature Widgets
- * ============================================================================
- *
- * PURPOSE:
- * Executes local Hive reads and transactional writes across
- * `HiveBoxes.objectionsBox`, `HiveBoxes.notesBox`, and
- * `HiveBoxes.notificationsBox` for submitting OCR objections, enforcing Note
- * Owner authorization, and automatically patching the target note's searchable
- * `ocrText` upon owner approval.
- *
- * DEPENDS ON (Must be ready before implementing):
- * - `lib/core/enums/objection_status.dart`
- * - `lib/core/error/exceptions.dart`
- * - `lib/core/services/hive_init_service.dart`
- * - `lib/core/utils/text_patch_helper.dart`
- * - `lib/features/courses/data/models/note_model.dart`
- * - `lib/features/objections/data/models/objection_model.dart`
- * - `lib/features/objections/domain/repositories/objections_repository.dart`
- * - `lib/features/profile/data/models/local_notification_model.dart`
- *
- * BUSINESS RULES ENFORCED:
- * - Rule 4 (Human-in-the-Loop OCR Objections & Note Owner Approval):
- *   - On `submitOcrObjection`: verifies that `erroneousSnippet` actually exists
- *     in `note.ocrText` using `TextPatchHelper.canPatch(...)`, creates a new
- *     `ObjectionModel` with `status: ObjectionStatus.inReview`, saves to
- *     `objectionsBox`, and records a local notification for `note.ownerId` in
- *     `notificationsBox`.
- *   - On `reviewObjectionByOwner`:
- *     1. Loads `ObjectionModel` from `objectionsBox` and `NoteModel` from `notesBox`.
- *     2. Checks `if (actingUserId != note.ownerId)` -> throws `UnauthorizedObjectionApprovalException('Only the Note Owner can approve or reject this objection.')`.
- *     3. Checks `if (actingUserId == objection.submitterId)` -> throws `UnauthorizedObjectionApprovalException('The objection submitter can never approve their own objection.')`.
- *     4. Checks `if (objection.status != ObjectionStatus.inReview)` -> throws `UnauthorizedObjectionApprovalException('This objection has already been finalized.')`.
- *     5. If `approve == true`:
- *        - Calls `final String patchedOcr = TextPatchHelper.applyApprovedPatch(originalOcrText: note.ocrText, erroneousSnippet: objection.erroneousSnippet, proposedCorrection: objection.proposedCorrection);`
- *        - Updates `NoteModel` with `ocrText: patchedOcr`, `appliedObjectionPatchesCount: note.appliedObjectionPatchesCount + 1`, `updatedAt: DateTime.now()` and persists to `notesBox.put(note.id, updatedNote.toMap())`.
- *        - Updates `ObjectionModel` with `status: ObjectionStatus.resolved`, `reviewedAt: DateTime.now()`, and persists to `objectionsBox`.
- *     6. If `approve == false`:
- *        - Leaves `NoteModel.ocrText` untouched.
- *        - Updates `ObjectionModel` with `status: ObjectionStatus.rejected`, `reviewedAt: DateTime.now()`, and persists to `objectionsBox`.
- *     7. Creates a `LocalNotificationModel` in `notificationsBox` notifying `objection.submitterId` of the owner's decision.
- *
- * DETAILED IMPLEMENTATION SPECIFICATION:
- * 1. Declare `abstract class ObjectionsLocalDataSource` and `class ObjectionsLocalDataSourceImpl implements ObjectionsLocalDataSource`:
- *    - Injected dependency: `final HiveInitService hiveService;`.
- * 2. Implement `getObjections`, `getObjectionById`, `submitOcrObjection`, and `reviewObjectionByOwner` following the exact 7-step transactional specification above.
- *
- * IMPLEMENTATION CHECKLIST (TODO):
- * - [ ] Implement `ObjectionsLocalDataSource` and `ObjectionsLocalDataSourceImpl`.
- * - [ ] Enforce strict `actingUserId == note.ownerId` and `actingUserId != objection.submitterId` checks.
- * - [ ] Patch `NoteModel.ocrText` via `TextPatchHelper.applyApprovedPatch` and persist to `notesBox` on approval.
- * ============================================================================
- */
+// ============================================================================
+// FILE: lib/features/objections/data/datasources/objections_local_datasource.dart
+// OWNER: Developer 3 (Local Persistence & On-Device ML/OCR Lead)
+// PHASE: Phase 2 – Local Data Layer, Cubits, Feature Widgets
+// ============================================================================
+
+import '../../../../core/enums/objection_status.dart';
+import '../../../../core/error/exceptions.dart';
+import '../../../../core/services/hive_init_service.dart';
+import '../../../../core/utils/text_patch_helper.dart';
+import '../../../courses/data/models/note_model.dart';
+import '../../../profile/data/models/local_notification_model.dart';
+import '../../domain/repositories/objections_repository.dart';
+import '../models/objection_model.dart';
+
+/// Contract for local Hive reads and transactional writes for OCR objections.
+abstract class ObjectionsLocalDataSource {
+  /// Returns all objections, optionally filtered by [statusFilter],
+  /// [noteIdFilter], [submitterId], or [noteOwnerId].
+  Future<List<ObjectionModel>> getObjections({
+    ObjectionStatus? statusFilter,
+    String? noteIdFilter,
+    String? submitterId,
+    String? noteOwnerId,
+  });
+
+  /// Returns the [ObjectionModel] with [objectionId], throwing
+  /// [LocalCacheException] if not found.
+  Future<ObjectionModel> getObjectionById(String objectionId);
+
+  /// Submits a new OCR objection after verifying the erroneous snippet exists
+  /// in the note's OCR text. Creates a local notification for the note owner.
+  Future<ObjectionModel> submitOcrObjection({
+    required String noteId,
+    required String submitterId,
+    required String submitterName,
+    required String submitterEmail,
+    required String erroneousSnippet,
+    required String proposedCorrection,
+    String? explanation,
+  });
+
+  /// Reviews an objection as the note owner: approves (patching the note OCR
+  /// text) or rejects. Creates a local notification for the submitter and
+  /// returns both the updated objection and note inside [ObjectionReviewOutcome].
+  Future<ObjectionReviewOutcome> reviewObjectionByOwner({
+    required String objectionId,
+    required String actingUserId,
+    required bool approve,
+    String? ownerReviewComment,
+  });
+}
+
+/// [ObjectionsLocalDataSource] implementation backed by [HiveInitService].
+class ObjectionsLocalDataSourceImpl implements ObjectionsLocalDataSource {
+  /// Creates an [ObjectionsLocalDataSourceImpl] with the required [hiveService].
+  const ObjectionsLocalDataSourceImpl({required this._hiveService});
+
+  final HiveInitService _hiveService;
+
+  @override
+  Future<List<ObjectionModel>> getObjections({
+    ObjectionStatus? statusFilter,
+    String? noteIdFilter,
+    String? submitterId,
+    String? noteOwnerId,
+  }) async {
+    try {
+      final List<ObjectionModel> objections = _hiveService.objectionsBox.values
+          .whereType<Map>()
+          .map(
+            (dynamic raw) =>
+                ObjectionModel.fromMap(raw as Map<dynamic, dynamic>),
+          )
+          .where((ObjectionModel o) {
+        if (statusFilter != null && o.status != statusFilter) {
+          return false;
+        }
+        if (noteIdFilter != null && o.noteId != noteIdFilter) {
+          return false;
+        }
+        if (submitterId != null && o.submitterId != submitterId) {
+          return false;
+        }
+        if (noteOwnerId != null && o.noteOwnerId != noteOwnerId) {
+          return false;
+        }
+        return true;
+      }).toList();
+
+      objections.sort(
+        (ObjectionModel a, ObjectionModel b) =>
+            b.createdAt.compareTo(a.createdAt),
+      );
+      return objections;
+    } catch (e) {
+      throw LocalCacheException('Failed to load objections: $e');
+    }
+  }
+
+  @override
+  Future<ObjectionModel> getObjectionById(String objectionId) async {
+    try {
+      final dynamic raw = _hiveService.objectionsBox.get(objectionId);
+      if (raw == null) {
+        throw LocalCacheException('Objection not found: $objectionId');
+      }
+      return ObjectionModel.fromMap(raw as Map<dynamic, dynamic>);
+    } on RotaAppException {
+      rethrow;
+    } catch (e) {
+      throw LocalCacheException(
+        'Failed to load objection $objectionId: $e',
+      );
+    }
+  }
+
+  @override
+  Future<ObjectionModel> submitOcrObjection({
+    required String noteId,
+    required String submitterId,
+    required String submitterName,
+    required String submitterEmail,
+    required String erroneousSnippet,
+    required String proposedCorrection,
+    String? explanation,
+  }) async {
+    try {
+      // Load the target note.
+      final dynamic rawNote = _hiveService.notesBox.get(noteId);
+      if (rawNote == null) {
+        throw LocalCacheException('Note not found: $noteId');
+      }
+      final NoteModel note =
+          NoteModel.fromMap(rawNote as Map<dynamic, dynamic>);
+
+      final String trimmedSnippet = erroneousSnippet.trim();
+      final String trimmedCorrection = proposedCorrection.trim();
+
+      // Verify the erroneous snippet is non-empty and exists in the note OCR.
+      if (trimmedSnippet.isEmpty ||
+          trimmedCorrection.isEmpty ||
+          !note.ocrText.contains(trimmedSnippet)) {
+        throw const TextPatchException(
+          'The erroneous snippet was not found in the note OCR text.',
+        );
+      }
+
+      // Create and persist the objection.
+      final String objectionId =
+          'obj_${DateTime.now().millisecondsSinceEpoch}';
+      final ObjectionModel objection = ObjectionModel(
+        id: objectionId,
+        noteId: note.id,
+        noteTitle: note.title,
+        courseId: note.courseId,
+        courseCode: note.courseCode,
+        noteOwnerId: note.ownerId,
+        noteOwnerName: note.ownerName,
+        submitterId: submitterId,
+        submitterName: submitterName,
+        submitterEmail: submitterEmail,
+        erroneousSnippet: trimmedSnippet,
+        proposedCorrection: trimmedCorrection,
+        status: ObjectionStatus.inReview,
+        createdAt: DateTime.now(),
+      );
+      await _hiveService.objectionsBox.put(objectionId, objection.toMap());
+
+      // Notify the note owner.
+      await _persistNotification(
+        recipientUserId: note.ownerId,
+        title: 'New OCR Objection',
+        body:
+            '$submitterName flagged a possible error in "${note.title}". '
+            'Please review the objection.',
+        relatedNoteId: note.id,
+        relatedObjectionId: objectionId,
+      );
+
+      return objection;
+    } on RotaAppException {
+      rethrow;
+    } catch (e) {
+      throw LocalCacheException('Failed to submit objection: $e');
+    }
+  }
+
+  @override
+  Future<ObjectionReviewOutcome> reviewObjectionByOwner({
+    required String objectionId,
+    required String actingUserId,
+    required bool approve,
+    String? ownerReviewComment,
+  }) async {
+    try {
+      // 1. Load objection and note.
+      final ObjectionModel objection = await getObjectionById(objectionId);
+      final dynamic rawNote = _hiveService.notesBox.get(objection.noteId);
+      if (rawNote == null) {
+        throw LocalCacheException(
+          'Note not found: ${objection.noteId}',
+        );
+      }
+      final NoteModel note =
+          NoteModel.fromMap(rawNote as Map<dynamic, dynamic>);
+
+      // 2. Only the note owner may review.
+      if (actingUserId != note.ownerId) {
+        throw const UnauthorizedObjectionApprovalException(
+          'Only the Note Owner can approve or reject this objection.',
+        );
+      }
+
+      // 3. Submitter cannot approve their own objection.
+      if (actingUserId == objection.submitterId) {
+        throw const UnauthorizedObjectionApprovalException(
+          'The objection submitter can never approve their own objection.',
+        );
+      }
+
+      // 4. Only in-review objections can be acted upon.
+      if (objection.status != ObjectionStatus.inReview) {
+        throw const UnauthorizedObjectionApprovalException(
+          'This objection has already been finalized.',
+        );
+      }
+
+      final DateTime reviewedAt = DateTime.now();
+      NoteModel resultingNote = note;
+
+      if (approve) {
+        // 5a. Apply the text patch to the note's OCR text.
+        final String patchedOcr = TextPatchHelper.applyApprovedPatch(
+          originalOcrText: note.ocrText,
+          erroneousSnippet: objection.erroneousSnippet,
+          proposedCorrection: objection.proposedCorrection,
+        );
+
+        resultingNote = NoteModel(
+          id: note.id,
+          courseId: note.courseId,
+          courseCode: note.courseCode,
+          title: note.title,
+          weekLabel: note.weekLabel,
+          ownerId: note.ownerId,
+          ownerName: note.ownerName,
+          ownerEmail: note.ownerEmail,
+          fileType: note.fileType,
+          originalFileName: note.originalFileName,
+          originalFilePath: note.originalFilePath,
+          renderedImagePaths: note.renderedImagePaths,
+          fileSizeBytes: note.fileSizeBytes,
+          ocrText: patchedOcr,
+          detectedLanguageCode: note.detectedLanguageCode,
+          languageConfidence: note.languageConfidence,
+          languageStatus: note.languageStatus,
+          appliedObjectionPatchesCount:
+              note.appliedObjectionPatchesCount + 1,
+          createdAt: note.createdAt,
+          updatedAt: reviewedAt,
+        );
+        await _hiveService.notesBox.put(note.id, resultingNote.toMap());
+      }
+
+      // 6. Update the objection status.
+      final ObjectionModel updatedObjection = ObjectionModel(
+        id: objection.id,
+        noteId: objection.noteId,
+        noteTitle: objection.noteTitle,
+        courseId: objection.courseId,
+        courseCode: objection.courseCode,
+        noteOwnerId: objection.noteOwnerId,
+        noteOwnerName: objection.noteOwnerName,
+        submitterId: objection.submitterId,
+        submitterName: objection.submitterName,
+        submitterEmail: objection.submitterEmail,
+        erroneousSnippet: objection.erroneousSnippet,
+        proposedCorrection: objection.proposedCorrection,
+        status: approve ? ObjectionStatus.resolved : ObjectionStatus.rejected,
+        ownerReviewComment: ownerReviewComment,
+        createdAt: objection.createdAt,
+        reviewedAt: reviewedAt,
+      );
+      await _hiveService.objectionsBox.put(
+        objection.id,
+        updatedObjection.toMap(),
+      );
+
+      // 7. Notify the submitter of the owner's decision.
+      final String outcomeLabel = approve ? 'approved ✓' : 'rejected ✗';
+      await _persistNotification(
+        recipientUserId: objection.submitterId,
+        title: 'Objection ${approve ? 'Approved' : 'Rejected'}',
+        body:
+            '${objection.noteOwnerName} has $outcomeLabel your objection on '
+            '"${objection.noteTitle}".',
+        relatedNoteId: objection.noteId,
+        relatedObjectionId: objection.id,
+      );
+
+      return ObjectionReviewOutcome(
+        updatedObjection: updatedObjection.toEntity(),
+        updatedNote: resultingNote.toEntity(),
+      );
+    } on RotaAppException {
+      rethrow;
+    } catch (e) {
+      throw LocalCacheException('Failed to review objection: $e');
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // Private helpers
+  // ---------------------------------------------------------------------------
+
+  Future<void> _persistNotification({
+    required String recipientUserId,
+    required String title,
+    required String body,
+    String? relatedNoteId,
+    String? relatedObjectionId,
+  }) async {
+    final String notifId =
+        'notif_${DateTime.now().millisecondsSinceEpoch}';
+    final LocalNotificationModel notification = LocalNotificationModel(
+      id: notifId,
+      recipientUserId: recipientUserId,
+      title: title,
+      body: body,
+      relatedNoteId: relatedNoteId,
+      relatedObjectionId: relatedObjectionId,
+      createdAt: DateTime.now(),
+    );
+    await _hiveService.notificationsBox.put(notifId, notification.toMap());
+  }
+}

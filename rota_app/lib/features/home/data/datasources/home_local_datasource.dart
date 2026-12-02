@@ -1,51 +1,210 @@
-/*
- * ============================================================================
- * FILE: lib/features/home/data/datasources/home_local_datasource.dart
- * OWNER: Developer 3 (Local Persistence & On-Device ML/OCR Lead)
- * PHASE: Phase 2 — Local Data Layer, Cubits, Feature Widgets
- * ============================================================================
- *
- * PURPOSE:
- * Aggregates dashboard metrics and performs fast offline full-text search
- * across `HiveBoxes.coursesBox`, `HiveBoxes.notesBox`, `HiveBoxes.savedNotesBox`,
- * and `HiveBoxes.objectionsBox`.
- *
- * DEPENDS ON (Must be ready before implementing):
- * - `lib/core/enums/objection_status.dart`
- * - `lib/core/error/exceptions.dart`
- * - `lib/core/services/hive_init_service.dart`
- * - `lib/features/courses/data/models/course_model.dart`
- * - `lib/features/courses/data/models/note_model.dart`
- * - `lib/features/home/domain/entities/dashboard_summary_entity.dart`
- * - `lib/features/home/domain/entities/search_result_entity.dart`
- * - `lib/features/objections/data/models/objection_model.dart`
- *
- * BUSINESS RULES ENFORCED:
- * - Rule 3 & Rule 4: Full-text OCR search queries `note.ocrText` (case-insensitive)
- *   across all published English lecture notes in `notesBox`. When an objection
- *   is approved by the Note Owner and patched in `notesBox`, `searchLibraryFullText`
- *   immediately finds the newly patched text and no longer matches the replaced
- *   erroneous typo.
- *
- * DETAILED IMPLEMENTATION SPECIFICATION:
- * 1. Declare `abstract class HomeLocalDataSource` and `class HomeLocalDataSourceImpl implements HomeLocalDataSource`:
- *    - Injected dependency: `final HiveInitService hiveService;`.
- * 2. Method `Future<DashboardSummaryEntity> getDashboardSummary({required String currentUserId})`:
- *    - Reads all courses from `coursesBox` and notes from `notesBox` (sorted descending by `updatedAt`).
- *    - Counts `myUploadedNotesCount` (`note.ownerId == currentUserId`).
- *    - Reads `mySavedNotesCount` from `savedNotesBox.get(currentUserId)`.
- *    - Counts `pendingObjectionsOnMyNotesCount` from `objectionsBox` where `obj.noteOwnerId == currentUserId && obj.status == ObjectionStatus.inReview`.
- *    - Returns `DashboardSummaryEntity`.
- * 3. Method `Future<SearchResultEntity> searchLibraryFullText({required String query, String? courseIdFilter})`:
- *    - Normalizes `final String normalizedQuery = query.trim().toLowerCase();`.
- *    - If empty, returns empty `SearchResultEntity(query: query, matchedCourses: const [], matchedNotes: const [])`.
- *    - Matches courses where `code`, `title`, or `department` contains `normalizedQuery`.
- *    - Matches notes (filtered by `courseIdFilter` if provided) where `title`, `courseCode`, `weekLabel`, or `ocrText` contains `normalizedQuery`.
- *    - Extracts a ~90-character surrounding context snippet (`matchedSnippetPreview`) around the first occurrence of `normalizedQuery` in `note.ocrText`.
- *    - Returns `SearchResultEntity`.
- *
- * IMPLEMENTATION CHECKLIST (TODO):
- * - [ ] Implement `getDashboardSummary` aggregating courses, recent notes, and pending owner objection counts.
- * - [ ] Implement `searchLibraryFullText` scanning `note.ocrText` with context snippet extraction.
- * ============================================================================
- */
+// ============================================================================
+// FILE: lib/features/home/data/datasources/home_local_datasource.dart
+// OWNER: Developer 3 (Local Persistence & On-Device ML/OCR Lead)
+// PHASE: Phase 2 – Local Data Layer, Cubits, Feature Widgets
+// ============================================================================
+
+import '../../../../core/enums/language_filter_status.dart';
+import '../../../../core/enums/objection_status.dart';
+import '../../../../core/error/exceptions.dart';
+import '../../../../core/services/hive_init_service.dart';
+import '../../../courses/data/models/course_model.dart';
+import '../../../courses/data/models/note_model.dart';
+import '../../../courses/domain/entities/course_entity.dart';
+import '../../../courses/domain/entities/note_entity.dart';
+import '../../../objections/data/models/objection_model.dart';
+import '../../domain/entities/dashboard_summary_entity.dart';
+import '../../domain/entities/search_result_entity.dart';
+
+/// Contract for local Hive reads aggregating dashboard metrics and executing
+/// full-text OCR search across courses and lecture notes.
+abstract class HomeLocalDataSource {
+  /// Aggregates courses, recent notes, user library counters, and pending
+  /// owner objections into a [DashboardSummaryEntity].
+  Future<DashboardSummaryEntity> getDashboardSummary({
+    required String currentUserId,
+  });
+
+  /// Executes a case-insensitive full-text search across courses and published
+  /// lecture notes (including `ocrText`).
+  Future<SearchResultEntity> searchLibraryFullText({
+    required String query,
+    String? courseIdFilter,
+  });
+}
+
+/// [HomeLocalDataSource] implementation backed by [HiveInitService].
+class HomeLocalDataSourceImpl implements HomeLocalDataSource {
+  /// Creates a [HomeLocalDataSourceImpl] with the required [hiveService].
+  const HomeLocalDataSourceImpl({required this._hiveService});
+
+  final HiveInitService _hiveService;
+
+  @override
+  Future<DashboardSummaryEntity> getDashboardSummary({
+    required String currentUserId,
+  }) async {
+    try {
+      final List<CourseEntity> courses = _hiveService.coursesBox.values
+          .whereType<Map>()
+          .map(
+            (dynamic raw) =>
+                CourseModel.fromMap(raw as Map<dynamic, dynamic>).toEntity(),
+          )
+          .toList()
+        ..sort((CourseEntity a, CourseEntity b) => a.code.compareTo(b.code));
+
+      final List<NoteEntity> notes = _hiveService.notesBox.values
+          .whereType<Map>()
+          .map(
+            (dynamic raw) =>
+                NoteModel.fromMap(raw as Map<dynamic, dynamic>).toEntity(),
+          )
+          .toList()
+        ..sort(
+          (NoteEntity a, NoteEntity b) => b.updatedAt.compareTo(a.updatedAt),
+        );
+
+      final int totalVerifiedNotesCount = notes
+          .where(
+            (NoteEntity n) =>
+                n.languageStatus == LanguageFilterStatus.validEnglish,
+          )
+          .length;
+
+      final int myUploadedNotesCount =
+          notes.where((NoteEntity n) => n.ownerId == currentUserId).length;
+
+      final List<dynamic>? savedRaw =
+          _hiveService.savedNotesBox.get(currentUserId) as List<dynamic>?;
+      final int mySavedNotesCount = savedRaw?.length ?? 0;
+
+      final int pendingObjectionsOnMyNotesCount = _hiveService
+          .objectionsBox.values
+          .whereType<Map>()
+          .map(
+            (dynamic raw) =>
+                ObjectionModel.fromMap(raw as Map<dynamic, dynamic>),
+          )
+          .where(
+            (ObjectionModel obj) =>
+                obj.noteOwnerId == currentUserId &&
+                obj.status == ObjectionStatus.inReview,
+          )
+          .length;
+
+      return DashboardSummaryEntity(
+        featuredCourses: List<CourseEntity>.unmodifiable(courses),
+        recentNotes: List<NoteEntity>.unmodifiable(notes),
+        totalVerifiedNotesCount: totalVerifiedNotesCount,
+        myUploadedNotesCount: myUploadedNotesCount,
+        mySavedNotesCount: mySavedNotesCount,
+        pendingObjectionsOnMyNotesCount: pendingObjectionsOnMyNotesCount,
+      );
+    } catch (e) {
+      throw LocalCacheException('Failed to load dashboard summary: $e');
+    }
+  }
+
+  @override
+  Future<SearchResultEntity> searchLibraryFullText({
+    required String query,
+    String? courseIdFilter,
+  }) async {
+    try {
+      final String normalizedQuery = query.trim().toLowerCase();
+      if (normalizedQuery.isEmpty) {
+        return SearchResultEntity(
+          query: query,
+          matchedCourses: const <CourseEntity>[],
+          matchedNotes: const <NoteOcrMatchItem>[],
+        );
+      }
+
+      final List<CourseEntity> matchedCourses = _hiveService.coursesBox.values
+          .whereType<Map>()
+          .map(
+            (dynamic raw) =>
+                CourseModel.fromMap(raw as Map<dynamic, dynamic>).toEntity(),
+          )
+          .where((CourseEntity c) {
+            if (courseIdFilter != null && c.id != courseIdFilter) {
+              return false;
+            }
+            return c.code.toLowerCase().contains(normalizedQuery) ||
+                c.title.toLowerCase().contains(normalizedQuery) ||
+                c.department.toLowerCase().contains(normalizedQuery);
+          })
+          .toList(growable: false);
+
+      final List<NoteOcrMatchItem> matchedNotes = _hiveService.notesBox.values
+          .whereType<Map>()
+          .map(
+            (dynamic raw) =>
+                NoteModel.fromMap(raw as Map<dynamic, dynamic>).toEntity(),
+          )
+          .where((NoteEntity n) {
+            if (courseIdFilter != null && n.courseId != courseIdFilter) {
+              return false;
+            }
+            return n.title.toLowerCase().contains(normalizedQuery) ||
+                n.courseCode.toLowerCase().contains(normalizedQuery) ||
+                n.weekLabel.toLowerCase().contains(normalizedQuery) ||
+                n.ocrText.toLowerCase().contains(normalizedQuery);
+          })
+          .map((NoteEntity note) {
+            final bool matchedInTitleOrCourse =
+                note.title.toLowerCase().contains(normalizedQuery) ||
+                note.courseCode.toLowerCase().contains(normalizedQuery) ||
+                note.weekLabel.toLowerCase().contains(normalizedQuery);
+
+            final String snippet = _extractContextSnippet(
+              ocrText: note.ocrText,
+              normalizedQuery: normalizedQuery,
+            );
+
+            return NoteOcrMatchItem(
+              note: note,
+              matchedSnippetPreview: snippet,
+              matchedInTitleOrCourse: matchedInTitleOrCourse,
+            );
+          })
+          .toList(growable: false);
+
+      return SearchResultEntity(
+        query: query,
+        matchedCourses: List<CourseEntity>.unmodifiable(matchedCourses),
+        matchedNotes: List<NoteOcrMatchItem>.unmodifiable(matchedNotes),
+      );
+    } catch (e) {
+      throw LocalCacheException('Full-text library search failed: $e');
+    }
+  }
+
+  String _extractContextSnippet({
+    required String ocrText,
+    required String normalizedQuery,
+    int windowRadius = 45,
+  }) {
+    final String cleaned = ocrText.replaceAll(RegExp(r'\s+'), ' ').trim();
+    if (cleaned.isEmpty) {
+      return '';
+    }
+
+    final int matchIndex = cleaned.toLowerCase().indexOf(normalizedQuery);
+    if (matchIndex == -1) {
+      return cleaned.length <= 90 ? cleaned : '${cleaned.substring(0, 90)}...';
+    }
+
+    final int start = (matchIndex - windowRadius).clamp(0, cleaned.length);
+    final int end =
+        (matchIndex + normalizedQuery.length + windowRadius).clamp(
+      0,
+      cleaned.length,
+    );
+
+    final String prefix = start > 0 ? '...' : '';
+    final String suffix = end < cleaned.length ? '...' : '';
+    return '$prefix${cleaned.substring(start, end)}$suffix';
+  }
+}
