@@ -37,3 +37,37 @@
  * - [ ] Declare `ProfileRepository` interface with all 7 methods returning `Either<Failure, T>`.
  * ============================================================================
  */
+import '../../../../core/error/failures.dart';
+import '../../../auth/domain/entities/user_entity.dart';
+import '../entities/local_notification_entity.dart';
+
+abstract class ProfileRepository {
+  Future<Either<Failure, UserEntity>> updateStudentProfile({
+    required String userId,
+    required String fullName,
+    required String university,
+    required String department,
+    required int semester,
+    String? studentNumber,
+  });
+
+  Future<Either<Failure, void>> changePassword({
+    required String userId,
+    required String currentPassword,
+    required String newPassword,
+  });
+
+  Future<Either<Failure, List<LocalNotificationEntity>>> getLocalNotifications({
+    required String userId,
+  });
+
+  Future<Either<Failure, void>> markNotificationAsRead(String notificationId);
+
+  Future<Either<Failure, void>> markAllNotificationsAsRead({
+    required String userId,
+  });
+
+  Future<Either<Failure, bool>> getNotificationsEnabledPreference();
+
+  Future<Either<Failure, bool>> setNotificationsEnabledPreference(bool enabled);
+}
