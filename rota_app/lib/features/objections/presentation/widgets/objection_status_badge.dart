@@ -24,11 +24,85 @@
  * 1. Create `class ObjectionStatusBadge extends StatelessWidget`:
  *    - Property: `final ObjectionStatus status;`
  * 2. Visual Mapping:
- *    - `ObjectionStatus.inReview`: bg `AppColors.warningSurface`, fg `AppColors.warningAmber`, icon `Icons.hourglass_top_rounded`, text `'In Review'`.
- *    - `ObjectionStatus.resolved`: bg `AppColors.successSurface`, fg `AppColors.successGreen`, icon `Icons.check_circle_rounded`, text `'Resolved (Patched)'`.
- *    - `ObjectionStatus.rejected`: bg `AppColors.errorSurface`, fg `AppColors.errorRed`, icon `Icons.cancel_rounded`, text `'Rejected'`.
+ *    - `ObjectionStatus.inReview`: bg `AppColors.warningSurface`, icon color `AppColors.primaryNavy`, icon `Icons.hourglass_top_rounded`, text `'In Review'`.
+ *    - `ObjectionStatus.resolved`: bg `AppColors.successSurface`, icon color `AppColors.primaryNavy`, icon `Icons.check_circle_rounded`, text `'Resolved (Patched)'`.
+ *    - `ObjectionStatus.rejected`: bg `AppColors.errorSurface`, icon color `AppColors.primaryNavy`, icon `Icons.cancel_rounded`, text `'Rejected'`.
  *
  * IMPLEMENTATION CHECKLIST (TODO):
- * - [ ] Implement `ObjectionStatusBadge` for all 3 `ObjectionStatus` values.
+ * - [x] Implement `ObjectionStatusBadge` for all 3 `ObjectionStatus` values.
  * ============================================================================
  */
+
+import 'package:flutter/material.dart';
+
+import '../../../../core/constants/app_colors.dart';
+import '../../../../core/constants/app_dimensions.dart';
+import '../../../../core/enums/objection_status.dart';
+
+class ObjectionStatusBadge extends StatelessWidget {
+  const ObjectionStatusBadge({super.key, required this.status});
+
+  final ObjectionStatus status;
+
+  @override
+  Widget build(BuildContext context) {
+    final (label, icon, surface) = switch (status) {
+      ObjectionStatus.inReview => (
+        'In Review',
+        Icons.hourglass_top_rounded,
+        AppColors.warningSurface,
+      ),
+      ObjectionStatus.resolved => (
+        'Resolved (Patched)',
+        Icons.check_circle_rounded,
+        AppColors.successSurface,
+      ),
+      ObjectionStatus.rejected => (
+        'Rejected',
+        Icons.cancel_rounded,
+        AppColors.errorSurface,
+      ),
+    };
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final scale = MediaQuery.textScalerOf(context).scale(12) / 12;
+        final compact = constraints.maxWidth < 150 * scale;
+
+        return DecoratedBox(
+          decoration: BoxDecoration(
+            color: surface,
+            borderRadius: BorderRadius.circular(
+              compact ? AppDimensions.radiusSM : AppDimensions.radiusPill,
+            ),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppDimensions.spaceXS,
+              vertical: AppDimensions.spaceXXS,
+            ),
+            child: Wrap(
+              spacing: AppDimensions.spaceXXS,
+              runSpacing: AppDimensions.spaceXXS,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                ExcludeSemantics(
+                  child: Icon(
+                    icon,
+                    size: AppDimensions.iconSM,
+                    color: AppColors.primaryNavy,
+                  ),
+                ),
+                Text(
+                  label,
+                  style: Theme.of(context).textTheme.labelMedium
+                      ?.copyWith(color: AppColors.textPrimary),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
