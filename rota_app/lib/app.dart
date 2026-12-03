@@ -1,36 +1,47 @@
-// ============================================================================
-// FILE: lib/app.dart
-// OWNER: Developer 1 (Team Lead & Core Architecture) & Developer 2 (UI/UX & Design Lead)
-// PHASE: Phase 3 — Screens & App Wiring
-// ============================================================================
-//
-// PURPOSE:
-// Root `RotaApp` widget that provides top-level `MultiBlocProvider` Cubits
-// (`ThemeCubit`, `AuthCubit`, `HomeCubit`, `CoursesCubit`, `CourseDetailCubit`,
-// `SavedNotesCubit`, `NoteUploadCubit`, `ObjectionsCubit`, `ProfileCubit`) from
-// the `GetIt` service locator (`sl`) and configures `MaterialApp.router` with
-// `AppTheme.lightTheme` and `AppRouter.router`.
-//
-// DEPENDS ON (Must be ready before implementing):
-// - `lib/core/config/app_config.dart`
-// - `lib/core/di/injection_container.dart`
-// - `lib/core/router/app_router.dart`
-// - `lib/core/theme/app_theme.dart`
-// - `lib/core/theme/theme_cubit.dart`
-// - All feature Cubits under `lib/features/*/presentation/cubit/`
-//
-// BUSINESS RULES ENFORCED:
-// - Constraint 2 (Cubit & GoRouter): Wires `MultiBlocProvider` for all Cubits
-//   and connects `AppRouter` (with `AuthGuard`) to `MaterialApp.router`.
-// - Constraint 4 (Clean Light Theme): Integrates Developer 2's
-//   `AppTheme.lightTheme` (Dark Navy Blue, Turquoise, and White) with
-//   `debugShowCheckedModeBanner: false`.
-//
-// DETAILED IMPLEMENTATION SPECIFICATION:
-// 1. Create `class RotaApp extends StatelessWidget`:
-//    - `const RotaApp({super.key});`
-// 2. In `build(BuildContext context)`:
-//    - Wrap tree in `MultiBlocProvider` providing:
-//      - `BlocProvider<ThemeCubit>.value(value: sl<ThemeCubit>())`
-//      - `BlocProvider<AuthCubit>.value(value: sl<AuthCubit>()..checkSession())`
-//      -
+import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+
+import 'core/di/injection_container.dart';
+import 'core/router/app_router.dart';
+import 'core/theme/app_theme.dart';
+import 'core/theme/theme_cubit.dart';
+import 'features/auth/presentation/cubit/auth_cubit.dart';
+import 'features/courses/presentation/cubit/course_detail_cubit.dart';
+import 'features/courses/presentation/cubit/courses_cubit.dart';
+import 'features/courses/presentation/cubit/saved_notes_cubit.dart';
+import 'features/home/presentation/cubit/home_cubit.dart';
+import 'features/note_upload/presentation/cubit/note_upload_cubit.dart';
+import 'features/objections/presentation/cubit/objections_cubit.dart';
+import 'features/profile/presentation/cubit/profile_cubit.dart';
+
+class RotaApp extends StatelessWidget {
+  const RotaApp({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return MultiBlocProvider(
+      providers: <BlocProvider<dynamic>>[
+        BlocProvider<ThemeCubit>.value(value: sl<ThemeCubit>()),
+        BlocProvider<AuthCubit>.value(value: sl<AuthCubit>()),
+        BlocProvider<HomeCubit>(create: (_) => sl<HomeCubit>()),
+        BlocProvider<CoursesCubit>(create: (_) => sl<CoursesCubit>()),
+        BlocProvider<CourseDetailCubit>(create: (_) => sl<CourseDetailCubit>()),
+        BlocProvider<SavedNotesCubit>(create: (_) => sl<SavedNotesCubit>()),
+        BlocProvider<NoteUploadCubit>(create: (_) => sl<NoteUploadCubit>()),
+        BlocProvider<ObjectionsCubit>(create: (_) => sl<ObjectionsCubit>()),
+        BlocProvider<ProfileCubit>(create: (_) => sl<ProfileCubit>()),
+      ],
+      child: BlocBuilder<ThemeCubit, ThemeMode>(
+        builder: (BuildContext context, ThemeMode themeMode) {
+          return MaterialApp.router(
+            title: 'ROTA',
+            debugShowCheckedModeBanner: false,
+            theme: AppTheme.lightTheme,
+            themeMode: themeMode,
+            routerConfig: sl<AppRouter>().router,
+          );
+        },
+      ),
+    );
+  }
+}
