@@ -65,6 +65,7 @@ import 'package:rota_app/core/services/hive_init_service.dart';
 import 'package:rota_app/core/services/language_filter_service.dart';
 import 'package:rota_app/core/services/ocr_engine_service.dart';
 import 'package:rota_app/core/services/pdf_to_image_service.dart';
+import 'package:rota_app/features/courses/data/models/course_model.dart';
 import 'package:rota_app/features/courses/data/models/note_model.dart';
 import 'package:rota_app/features/note_upload/data/datasources/note_upload_local_datasource.dart';
 import 'package:rota_app/features/note_upload/data/repositories/note_upload_repository_impl.dart';
@@ -199,6 +200,13 @@ void main() {
     late PublishVerifiedNoteUseCase publishUseCase;
     late UploadDraftEntity draft;
 
+    int storedCourseNoteCount() {
+      final course = CourseModel.fromMap(
+        hiveService.coursesBox.get(draft.courseId) as Map<dynamic, dynamic>,
+      );
+      return course.notesCount;
+    }
+
     Future<OcrPipelineResultEntity> executePipeline(String text) async {
       final result = await executeUseCase(
         draft: draft,
@@ -216,8 +224,22 @@ void main() {
       );
 
       hiveService = HiveInitService();
-
       await hiveService.initHive(testPath: tempDirectory.path);
+      final course = CourseModel(
+        id: 'course_comp301',
+        code: 'COMP301',
+        title: 'Software Engineering',
+        department: 'Computer Engineering',
+        instructorName: 'Test Instructor',
+        semester: 5,
+        summaryDescription: 'Software Engineering test course.',
+        keyTopics: const ['Clean Architecture'],
+        notesCount: 0,
+        discussionsCount: 0,
+        updatedAt: DateTime(2026, 1, 1),
+      );
+
+      await hiveService.coursesBox.put(course.id, course.toMap());
 
       final localDataSource = NoteUploadLocalDataSourceImpl(
         filePickerService: FilePickerService(),
@@ -270,6 +292,7 @@ void main() {
       expect(pipeline.isBlockedByLanguageGate, isFalse);
       expect(pipeline.extractedOcrText, englishText);
       expect(hiveService.notesBox.isEmpty, isTrue);
+      expect(storedCourseNoteCount(), 0);
 
       final result = await publishUseCase(
         pipelineResult: pipeline,
@@ -288,6 +311,7 @@ void main() {
       expect(note.appliedObjectionPatchesCount, 0);
 
       expect(hiveService.notesBox.length, 1);
+      expect(storedCourseNoteCount(), 1);
 
       final storedNote = NoteModel.fromMap(
         hiveService.notesBox.get(note.id) as Map<dynamic, dynamic>,
@@ -317,6 +341,7 @@ void main() {
       expect(result.isLeft, isTrue);
       expect(result.leftOrNull, isA<NonEnglishLanguageFailure>());
       expect(hiveService.notesBox.isEmpty, isTrue);
+      expect(storedCourseNoteCount(), 0);
     });
 
     test('Direct publication of invalid English result fails', () async {
@@ -339,6 +364,7 @@ void main() {
       expect(result.isLeft, isTrue);
       expect(result.leftOrNull, isA<NonEnglishLanguageFailure>());
       expect(hiveService.notesBox.isEmpty, isTrue);
+      expect(storedCourseNoteCount(), 0);
     });
 
     test('Insufficient OCR text cannot be published', () async {
@@ -356,6 +382,7 @@ void main() {
       expect(result.isLeft, isTrue);
       expect(result.leftOrNull, isA<NonEnglishLanguageFailure>());
       expect(hiveService.notesBox.isEmpty, isTrue);
+      expect(storedCourseNoteCount(), 0);
       expect(identificationCalls, 0);
     });
 
@@ -377,6 +404,7 @@ void main() {
       expect(result.leftOrNull, isA<NonEnglishLanguageFailure>());
       expect(identificationCalls, greaterThan(callsBeforePublication));
       expect(hiveService.notesBox.isEmpty, isTrue);
+      expect(storedCourseNoteCount(), 0);
     });
 
     test('Reviewed OCR shorter than 20 characters is rejected', () async {
@@ -392,6 +420,7 @@ void main() {
       expect(result.isLeft, isTrue);
       expect(result.leftOrNull, isA<ValidationFailure>());
       expect(hiveService.notesBox.isEmpty, isTrue);
+      expect(storedCourseNoteCount(), 0);
     });
 
     test('Low-confidence English OCR cannot be published', () async {
@@ -410,6 +439,7 @@ void main() {
       expect(result.isLeft, isTrue);
       expect(result.leftOrNull, isA<NonEnglishLanguageFailure>());
       expect(hiveService.notesBox.isEmpty, isTrue);
+      expect(storedCourseNoteCount(), 0);
     });
   });
 }
