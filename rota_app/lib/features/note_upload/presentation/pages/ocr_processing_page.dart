@@ -38,3 +38,173 @@
  * - [ ] Implement `OcrProcessingPage` listening for `englishValid` / `englishBlocked` transitions.
  * ============================================================================
  */
+
+import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../../../core/constants/app_colors.dart';
+import '../../../../core/router/route_names.dart';
+import '../../../../core/widgets/rota_wave_header.dart';
+import '../cubit/note_upload_cubit.dart';
+import '../cubit/note_upload_state.dart';
+import '../widgets/ocr_progress_indicator_card.dart';
+
+class OcrProcessingPage extends StatefulWidget {
+  const OcrProcessingPage({super.key});
+
+  @override
+  State<OcrProcessingPage> createState() => _OcrProcessingPageState();
+}
+
+class _OcrProcessingPageState extends State<OcrProcessingPage> {
+  bool _hasStarted = false;
+  bool _hasNavigated = false;
+
+  @override
+  void initState() {
+    super.initState();
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _startOcrPipeline();
+    });
+  }
+
+  Future<void> _startOcrPipeline() async {
+    if (_hasStarted || !mounted) return;
+
+    _hasStarted = true;
+
+    final cubit = context.read<NoteUploadCubit>();
+    final state = cubit.state;
+
+    if (state.status == NoteUploadStepStatus.processingOcr) {
+      return;
+    }
+
+    if (state.status == NoteUploadStepStatus.englishValid ||
+        state.status == NoteUploadStepStatus.englishBlocked) {
+      _handleState(state);
+      return;
+    }
+
+    final draft = state.currentDraft;
+
+    if (draft == null) {
+      _returnWithError('Please select an image or PDF file before processing.');
+      return;
+    }
+
+    String? simulatedOcrText;
+
+    // Simulation is restricted to the Cubit's demo samples.
+    if (draft.filePath == '/demo_samples/${draft.fileName}' &&
+        draft.draftId.startsWith('demo_draft_')) {
+      if (draft.fileName == 'demo_en_note.pdf' ||
+          draft.fileName == 'demo_en_note.jpg') {
+        simulatedOcrText =
+            'Lecture 4: Process Synchronization. '
+            'Operating systems use synchronization mechanisms '
+            'to coordinate concurrent processes and protect '
+            'shared resources from race conditions.';
+      } else if (draft.fileName == 'demo_tr_note.pdf' ||
+          draft.fileName == 'demo_tr_note.jpg') {
+        simulatedOcrText =
+            'Ders 4: Isletim sistemlerinde surec '
+            'senkronizasyonu. Paylasilan kaynaklara erisim '
+            'kontrol edilir ve surecler arasindaki '
+            'yarismalar onlenir.';
+      }
+    }
+
+    await cubit.runOcrAndLanguageGate(simulatedOcrText: simulatedOcrText);
+  }
+
+  void _returnWithError(String message) {
+    if (!mounted || _hasNavigated) return;
+
+    _hasNavigated = true;
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(message), backgroundColor: AppColors.errorRed),
+    );
+
+    if (context.canPop()) {
+      context.pop();
+    } else {
+      context.go(RouteNames.uploadPath);
+    }
+  }
+
+  void _handleState(NoteUploadState state) {
+    if (!mounted || _hasNavigated) return;
+
+    if (state.status == NoteUploadStepStatus.englishValid ||
+        state.status == NoteUploadStepStatus.englishBlocked) {
+      _hasNavigated = true;
+
+      context.pushReplacement(RouteNames.englishFilterResultPath);
+    } else if (state.status == NoteUploadStepStatus.error) {
+      _returnWithError(
+        state.errorMessage ?? 'OCR processing failed. Please try again.',
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return BlocConsumer<NoteUploadCubit, NoteUploadState>(
+      listener: (context, state) {
+        _handleState(state);
+      },
+      builder: (context, state) {
+        final isProcessing = state.status == NoteUploadStepStatus.processingOcr;
+
+        return PopScope(
+          canPop: !isProcessing,
+          child: Scaffold(
+            backgroundColor: AppColors.scaffoldBackground,
+            body: SafeArea(
+              child: Column(
+                children: [
+                  const RotaWaveHeader(
+                    title: 'Processing Lecture Note',
+                    subtitle: '100% On-Device Google ML Kit Pipeline',
+                  ),
+                  Expanded(
+                    child: Center(
+                      child: SingleChildScrollView(
+                        padding: const EdgeInsets.all(20),
+                        child: Column(
+                          children: [
+                            OcrProgressIndicatorCard(
+                              stageLabel: state.processingStageLabel,
+                              progress: state.processingProgress,
+                              isPdfSource: state.currentDraft?.isPdf ?? false,
+                            ),
+                            const SizedBox(height: 20),
+                            const Text(
+                              'Please wait while your lecture '
+                              'note is processed and its '
+                              'language is verified.',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                color: AppColors.textSecondary,
+                                fontSize: 13,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
