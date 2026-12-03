@@ -68,11 +68,24 @@
  * - [ ] Implement all 5 test cases verifying Note Owner authorization, submitter self-approval block, automatic OCR text patching on approval, and unchanged OCR text on rejection.
  * ============================================================================
  */
+
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:rota_app/core/enums/objection_status.dart';
+import 'package:rota_app/core/enums/language_filter_status.dart';
+import 'package:rota_app/core/enums/note_file_type.dart';
+import 'package:rota_app/core/error/failures.dart';
+import 'package:rota_app/core/services/hive_init_service.dart';
 import 'package:rota_app/core/utils/text_patch_helper.dart';
+import 'package:rota_app/features/courses/data/models/note_model.dart';
+import 'package:rota_app/features/courses/domain/entities/note_entity.dart';
+import 'package:rota_app/features/objections/data/datasources/objections_local_datasource.dart';
+import 'package:rota_app/features/objections/data/models/objection_model.dart';
+import 'package:rota_app/features/objections/data/repositories/objections_repository_impl.dart';
 import 'package:rota_app/features/objections/domain/entities/objection_entity.dart';
+import 'package:rota_app/features/objections/domain/usecases/review_objection_by_owner_usecase.dart';
 
 void main() {
   const ownerId = 'user_student_a';
@@ -81,6 +94,9 @@ void main() {
 
   const originalText =
       'The backpropogation gradients are calculated during training.';
+
+  const correctedText =
+      'The backpropagation gradients are calculated during training.';
 
   late ObjectionEntity objection;
 
@@ -133,11 +149,7 @@ void main() {
         proposedCorrection: objection.proposedCorrection,
       );
 
-      expect(
-        patchedText,
-        'The backpropagation gradients are calculated during training.',
-      );
-
+      expect(patchedText, correctedText);
       expect(patchedText, isNot(contains('backpropogation gradients')));
     });
 
@@ -150,6 +162,237 @@ void main() {
 
         expect(finalized.canBeReviewedBy(ownerId), isFalse);
       }
+    });
+  });
+
+  group('Rule 4 - Owner Approval Hive Integration Tests', () {
+    late Directory tempDirectory;
+    late HiveInitService hiveService;
+    late ObjectionsRepositoryImpl repository;
+    late ReviewObjectionByOwnerUseCase reviewUseCase;
+
+    NoteModel readStoredNote() {
+      return NoteModel.fromMap(
+        hiveService.notesBox.get('note_1') as Map<dynamic, dynamic>,
+      );
+    }
+
+    ObjectionModel readStoredObjection() {
+      return ObjectionModel.fromMap(
+        hiveService.objectionsBox.get('objection_1') as Map<dynamic, dynamic>,
+      );
+    }
+
+    setUp(() async {
+      tempDirectory = await Directory.systemTemp.createTemp(
+        'rota_owner_approval_test_',
+      );
+
+      hiveService = HiveInitService();
+
+      await hiveService.initHive(testPath: tempDirectory.path);
+
+      final localDataSource = ObjectionsLocalDataSourceImpl(
+        hiveService: hiveService,
+      );
+
+      repository = ObjectionsRepositoryImpl(localDataSource: localDataSource);
+
+      reviewUseCase = ReviewObjectionByOwnerUseCase(repository);
+
+      final note = NoteEntity(
+        id: 'note_1',
+        courseId: 'course_comp301',
+        courseCode: 'COMP301',
+        title: 'Week 4 Lecture Notes',
+        weekLabel: 'Week 4',
+        ownerId: ownerId,
+        ownerName: 'Student A',
+        ownerEmail: 'student.a@rota.edu.tr',
+        fileType: NoteFileType.handwrittenImage,
+        originalFileName: 'lecture.jpg',
+        originalFilePath: 'lecture.jpg',
+        renderedImagePaths: const ['lecture.jpg'],
+        fileSizeBytes: 1048576,
+        ocrText: originalText,
+        detectedLanguageCode: 'en',
+        languageConfidence: 0.95,
+        languageStatus: LanguageFilterStatus.validEnglish,
+        appliedObjectionPatchesCount: 0,
+        createdAt: DateTime(2026, 11, 28),
+        updatedAt: DateTime(2026, 11, 28),
+      );
+
+      await hiveService.notesBox.put(
+        note.id,
+        NoteModel.fromEntity(note).toMap(),
+      );
+
+      await hiveService.objectionsBox.put(
+        objection.id,
+        ObjectionModel.fromEntity(objection).toMap(),
+      );
+    });
+
+    tearDown(() async {
+      await hiveService.closeAllBoxes();
+
+      if (await tempDirectory.exists()) {
+        await tempDirectory.delete(recursive: true);
+      }
+    });
+
+    test('Submitter approval returns ObjectionPermissionFailure', () async {
+      final result = await reviewUseCase(
+        const ReviewObjectionParams(
+          objectionId: 'objection_1',
+          actingUserId: submitterId,
+          approve: true,
+        ),
+      );
+
+      expect(result.isLeft, isTrue);
+      expect(result.leftOrNull, isA<ObjectionPermissionFailure>());
+
+      expect(readStoredNote().ocrText, originalText);
+      expect(readStoredNote().appliedObjectionPatchesCount, 0);
+      expect(readStoredObjection().status, ObjectionStatus.inReview);
+      expect(hiveService.notificationsBox.isEmpty, isTrue);
+    });
+
+    test('Third-party cannot approve or reject an objection', () async {
+      for (final approve in [true, false]) {
+        final result = await reviewUseCase(
+          ReviewObjectionParams(
+            objectionId: 'objection_1',
+            actingUserId: thirdPartyId,
+            approve: approve,
+          ),
+        );
+
+        expect(result.isLeft, isTrue);
+        expect(result.leftOrNull, isA<ObjectionPermissionFailure>());
+      }
+
+      expect(readStoredNote().ocrText, originalText);
+      expect(readStoredNote().appliedObjectionPatchesCount, 0);
+      expect(readStoredObjection().status, ObjectionStatus.inReview);
+      expect(hiveService.notificationsBox.isEmpty, isTrue);
+    });
+
+    test('Owner cannot approve a self-submitted objection', () async {
+      final selfSubmitted = objection.copyWith(
+        submitterId: ownerId,
+        submitterName: 'Student A',
+        submitterEmail: 'student.a@rota.edu.tr',
+      );
+
+      await hiveService.objectionsBox.put(
+        selfSubmitted.id,
+        ObjectionModel.fromEntity(selfSubmitted).toMap(),
+      );
+
+      final result = await reviewUseCase(
+        const ReviewObjectionParams(
+          objectionId: 'objection_1',
+          actingUserId: ownerId,
+          approve: true,
+        ),
+      );
+
+      expect(result.isLeft, isTrue);
+      expect(result.leftOrNull, isA<ObjectionPermissionFailure>());
+      expect(readStoredNote().ocrText, originalText);
+      expect(readStoredObjection().status, ObjectionStatus.inReview);
+      expect(hiveService.notificationsBox.isEmpty, isTrue);
+    });
+
+    test('Owner approval patches OCR and persists resolved status', () async {
+      final result = await reviewUseCase(
+        const ReviewObjectionParams(
+          objectionId: 'objection_1',
+          actingUserId: ownerId,
+          approve: true,
+        ),
+      );
+
+      expect(result.isRight, isTrue);
+
+      final outcome = result.rightOrNull!;
+
+      expect(outcome.updatedObjection.status, ObjectionStatus.resolved);
+      expect(outcome.updatedNote.ocrText, correctedText);
+      expect(
+        outcome.updatedNote.ocrText,
+        isNot(contains('backpropogation gradients')),
+      );
+      expect(outcome.updatedNote.appliedObjectionPatchesCount, 1);
+
+      expect(readStoredNote().ocrText, correctedText);
+      expect(readStoredNote().appliedObjectionPatchesCount, 1);
+      expect(readStoredObjection().status, ObjectionStatus.resolved);
+      expect(readStoredObjection().reviewedAt, isNotNull);
+
+      expect(hiveService.notificationsBox.length, 1);
+
+      final notification = hiveService.notificationsBox.values.single as Map;
+
+      expect(notification['recipientUserId'], submitterId);
+      expect(notification['relatedNoteId'], 'note_1');
+      expect(notification['relatedObjectionId'], 'objection_1');
+    });
+
+    test('Owner rejection preserves original OCR text', () async {
+      final result = await reviewUseCase(
+        const ReviewObjectionParams(
+          objectionId: 'objection_1',
+          actingUserId: ownerId,
+          approve: false,
+          ownerReviewComment: 'Correction not required.',
+        ),
+      );
+
+      expect(result.isRight, isTrue);
+
+      final outcome = result.rightOrNull!;
+
+      expect(outcome.updatedObjection.status, ObjectionStatus.rejected);
+      expect(outcome.updatedNote.ocrText, originalText);
+      expect(outcome.updatedNote.appliedObjectionPatchesCount, 0);
+
+      expect(readStoredNote().ocrText, originalText);
+      expect(readStoredNote().appliedObjectionPatchesCount, 0);
+      expect(readStoredObjection().status, ObjectionStatus.rejected);
+      expect(
+        readStoredObjection().ownerReviewComment,
+        'Correction not required.',
+      );
+      expect(readStoredObjection().reviewedAt, isNotNull);
+
+      expect(hiveService.notificationsBox.length, 1);
+
+      final notification = hiveService.notificationsBox.values.single as Map;
+
+      expect(notification['recipientUserId'], submitterId);
+    });
+
+    test('Resolved objection cannot be approved twice', () async {
+      const params = ReviewObjectionParams(
+        objectionId: 'objection_1',
+        actingUserId: ownerId,
+        approve: true,
+      );
+
+      final firstResult = await reviewUseCase(params);
+      expect(firstResult.isRight, isTrue);
+
+      final secondResult = await reviewUseCase(params);
+      expect(secondResult.isLeft, isTrue);
+
+      expect(readStoredNote().ocrText, correctedText);
+      expect(readStoredNote().appliedObjectionPatchesCount, 1);
+      expect(readStoredObjection().status, ObjectionStatus.resolved);
+      expect(hiveService.notificationsBox.length, 1);
     });
   });
 }
