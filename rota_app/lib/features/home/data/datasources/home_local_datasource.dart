@@ -153,6 +153,8 @@ class HomeLocalDataSourceImpl implements HomeLocalDataSource {
                 n.ocrText.toLowerCase().contains(normalizedQuery);
           })
           .map((NoteEntity note) {
+            final bool matchedInOcrBody =
+                note.ocrText.toLowerCase().contains(normalizedQuery);
             final bool matchedInTitleOrCourse =
                 note.title.toLowerCase().contains(normalizedQuery) ||
                 note.courseCode.toLowerCase().contains(normalizedQuery) ||
@@ -166,6 +168,7 @@ class HomeLocalDataSourceImpl implements HomeLocalDataSource {
             return NoteOcrMatchItem(
               note: note,
               matchedSnippetPreview: snippet,
+              matchedInOcrBody: matchedInOcrBody,
               matchedInTitleOrCourse: matchedInTitleOrCourse,
             );
           })
