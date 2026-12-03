@@ -44,3 +44,179 @@
  * - [ ] Persist `isOnboarded = true` and navigate to `RouteNames.loginPath` with zero guest bypass option.
  * ============================================================================
  */
+
+import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../../../core/constants/app_colors.dart';
+import '../../../../core/di/injection_container.dart';
+import '../../../../core/router/route_names.dart';
+import '../../../../core/services/local_perferences_service.dart';
+import '../../../../core/widgets/rota_primary_button.dart';
+import '../../../../core/widgets/rota_wave_header.dart';
+import '../widgets/onboarding_slide_card.dart';
+
+class OnboardingPage extends StatefulWidget {
+  const OnboardingPage({super.key});
+
+  @override
+  State<OnboardingPage> createState() => _OnboardingPageState();
+}
+
+class _OnboardingPageState extends State<OnboardingPage> {
+  final PageController _pageController = PageController();
+  int _currentIndex = 0;
+  bool _isCompleting = false;
+
+  static const _slides = [
+    OnboardingSlideData(
+      icon: Icons.school_outlined,
+      badgeText: 'Verified Students',
+      title: 'Verified .edu Campus Network',
+      description:
+          'Join a trusted student community using your university '
+          '.edu or .edu.tr email address.',
+    ),
+    OnboardingSlideData(
+      icon: Icons.document_scanner_outlined,
+      badgeText: 'OCR & English Filter',
+      title: 'On-Device OCR & English Filter Gate',
+      description:
+          'Upload handwritten images or PDF lecture notes up to '
+          '20 MB. On-device OCR extracts text and verifies English content.',
+    ),
+    OnboardingSlideData(
+      icon: Icons.fact_check_outlined,
+      badgeText: 'Collaborative Review',
+      title: 'Collaborative OCR Objections',
+      description:
+          'Suggest corrections to extracted OCR text. Only the note '
+          'owner can approve or reject an objection.',
+    ),
+  ];
+
+  Future<void> _completeOnboarding() async {
+    if (_isCompleting) return;
+
+    setState(() => _isCompleting = true);
+
+    try {
+      final preferences = sl<LocalPreferencesService>();
+      final saved = await preferences.setOnboarded(true);
+
+      if (!mounted) return;
+
+      if (!saved) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Unable to save onboarding progress. Please try again.',
+            ),
+          ),
+        );
+        return;
+      }
+
+      context.go(RouteNames.loginPath);
+    } catch (_) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Unable to complete onboarding. Please try again.'),
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _isCompleting = false);
+      }
+    }
+  }
+
+  Future<void> _nextSlide() async {
+    if (_isCompleting) return;
+
+    if (_currentIndex == _slides.length - 1) {
+      await _completeOnboarding();
+      return;
+    }
+
+    await _pageController.nextPage(
+      duration: const Duration(milliseconds: 300),
+      curve: Curves.easeInOut,
+    );
+  }
+
+  @override
+  void dispose() {
+    _pageController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isLastSlide = _currentIndex == _slides.length - 1;
+
+    return Scaffold(
+      backgroundColor: AppColors.scaffoldBackground,
+      body: SafeArea(
+        child: Column(
+          children: [
+            RotaWaveHeader(
+              title: 'Welcome to ROTA',
+              subtitle: 'Student Notes System',
+              trailing: TextButton(
+                onPressed: _isCompleting ? null : _completeOnboarding,
+                child: const Text(
+                  'Skip',
+                  style: TextStyle(color: AppColors.textOnNavy),
+                ),
+              ),
+            ),
+            Expanded(
+              child: PageView.builder(
+                controller: _pageController,
+                itemCount: _slides.length,
+                physics: _isCompleting
+                    ? const NeverScrollableScrollPhysics()
+                    : null,
+                onPageChanged: (index) {
+                  setState(() => _currentIndex = index);
+                },
+                itemBuilder: (context, index) {
+                  return OnboardingSlideCard(slide: _slides[index]);
+                },
+              ),
+            ),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: List.generate(
+                _slides.length,
+                (index) => AnimatedContainer(
+                  duration: const Duration(milliseconds: 200),
+                  margin: const EdgeInsets.symmetric(horizontal: 4),
+                  width: _currentIndex == index ? 24 : 8,
+                  height: 8,
+                  decoration: BoxDecoration(
+                    color: _currentIndex == index
+                        ? AppColors.accentTurquoise
+                        : AppColors.dividerBorder,
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.all(24),
+              child: RotaPrimaryButton(
+                label: isLastSlide ? 'Get Started with .edu Email' : 'Next',
+                isLoading: _isCompleting,
+                onPressed: _isCompleting ? null : _nextSlide,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
