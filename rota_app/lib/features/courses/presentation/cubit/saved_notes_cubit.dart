@@ -47,6 +47,9 @@ class SavedNotesCubit extends Cubit<SavedNotesState> {
   final GetSavedNotesUseCase getSavedNotesUseCase;
   final ToggleSaveNoteUseCase toggleSaveNoteUseCase;
 
+  int _loadRequestToken = 0;
+  String? _activeUserId;
+
   /// Creates a [SavedNotesCubit] with its required Domain use cases.
   SavedNotesCubit({
     required this.getSavedNotesUseCase,
@@ -54,7 +57,12 @@ class SavedNotesCubit extends Cubit<SavedNotesState> {
   }) : super(SavedNotesState.initial());
 
   /// Loads all bookmarked lecture notes for [userId].
+  ///
+  /// Ignores stale responses from a previously active student.
   Future<void> loadSavedNotes({required String userId}) async {
+    _activeUserId = userId;
+    final int requestToken = ++_loadRequestToken;
+
     emit(
       state.copyWith(
         status: SavedNotesStatus.loading,
@@ -65,6 +73,9 @@ class SavedNotesCubit extends Cubit<SavedNotesState> {
     final Either<Failure, List<NoteEntity>> result = await getSavedNotesUseCase(
       userId: userId,
     );
+    if (requestToken != _loadRequestToken || _activeUserId != userId) {
+      return;
+    }
 
     result.fold(
       (Failure failure) => emit(
@@ -92,6 +103,9 @@ class SavedNotesCubit extends Cubit<SavedNotesState> {
       userId: userId,
       noteId: noteId,
     );
+    if (_activeUserId != null && _activeUserId != userId) {
+      return;
+    }
 
     await result.fold(
       (Failure failure) async {

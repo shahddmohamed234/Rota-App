@@ -84,6 +84,9 @@ class AuthCubit extends Cubit<AuthState> {
   final LogoutUseCase logoutUseCase;
   final ResetPasswordOtpUseCase resetPasswordOtpUseCase;
 
+  bool _isSwitchInFlight = false;
+  int _sessionGeneration = 0;
+
   /// Creates an [AuthCubit] with its required Domain use cases.
   AuthCubit({
     required this.getCurrentUserUseCase,
@@ -95,6 +98,7 @@ class AuthCubit extends Cubit<AuthState> {
 
   /// Loads available demo accounts and checks if a local `.edu` session exists.
   Future<void> checkSession() async {
+    final int generation = ++_sessionGeneration;
     emit(
       state.copyWith(
         status: AuthStatus.loading,
@@ -105,6 +109,9 @@ class AuthCubit extends Cubit<AuthState> {
 
     final List<UserEntity> demoAccounts = await _loadDemoAccountsOrKeepCurrent();
     final Either<Failure, UserEntity?> result = await getCurrentUserUseCase();
+    if (generation != _sessionGeneration) {
+      return;
+    }
 
     result.fold(
       (Failure failure) => emit(
@@ -144,6 +151,7 @@ class AuthCubit extends Cubit<AuthState> {
     required String email,
     required String password,
   }) async {
+    final int generation = ++_sessionGeneration;
     emit(
       state.copyWith(
         status: AuthStatus.loading,
@@ -155,6 +163,9 @@ class AuthCubit extends Cubit<AuthState> {
     final Either<Failure, UserEntity> result = await loginWithEduMailUseCase(
       LoginParams(email: email, password: password),
     );
+    if (generation != _sessionGeneration) {
+      return;
+    }
 
     await result.fold(
       (Failure failure) async {
@@ -168,6 +179,9 @@ class AuthCubit extends Cubit<AuthState> {
       (UserEntity user) async {
         final List<UserEntity> demoAccounts =
             await _loadDemoAccountsOrKeepCurrent();
+        if (generation != _sessionGeneration) {
+          return;
+        }
         emit(
           state.copyWith(
             status: AuthStatus.authenticated,
@@ -190,6 +204,7 @@ class AuthCubit extends Cubit<AuthState> {
     int semester = 3,
     bool acceptedTerms = true,
   }) async {
+    final int generation = ++_sessionGeneration;
     emit(
       state.copyWith(
         status: AuthStatus.loading,
@@ -209,6 +224,9 @@ class AuthCubit extends Cubit<AuthState> {
         acceptedTerms: acceptedTerms,
       ),
     );
+    if (generation != _sessionGeneration) {
+      return;
+    }
 
     await result.fold(
       (Failure failure) async {
@@ -222,6 +240,9 @@ class AuthCubit extends Cubit<AuthState> {
       (UserEntity user) async {
         final List<UserEntity> demoAccounts =
             await _loadDemoAccountsOrKeepCurrent();
+        if (generation != _sessionGeneration) {
+          return;
+        }
         emit(
           state.copyWith(
             status: AuthStatus.authenticated,
@@ -306,38 +327,81 @@ class AuthCubit extends Cubit<AuthState> {
   }
 
   /// Switches the active session to the seeded demo account [targetUserId].
+  ///
+  /// Guards against concurrent switches and ignores redundant calls for the
+  /// already-active account.
   Future<void> switchDemoAccount(String targetUserId) async {
-    emit(
-      state.copyWith(
-        status: AuthStatus.loading,
-        clearErrorMessage: true,
-        clearInfoMessage: true,
-      ),
-    );
+    final String normalizedTarget = targetUserId.trim();
+    if (_isSwitchInFlight ||
+        state.isLoading ||
+        normalizedTarget.isEmpty ||
+        state.currentUser?.id == normalizedTarget) {
+      return;
+    }
 
-    final Either<Failure, UserEntity> result =
-        await getCurrentUserUseCase.switchDemoAccount(targetUserId);
+    _isSwitchInFlight = true;
+    final int generation = ++_sessionGeneration;
 
-    result.fold(
-      (Failure failure) => emit(
+    try {
+      emit(
         state.copyWith(
-          status: AuthStatus.error,
-          errorMessage: failure.message,
-        ),
-      ),
-      (UserEntity user) => emit(
-        state.copyWith(
-          status: AuthStatus.authenticated,
-          currentUser: user,
+          status: AuthStatus.loading,
           clearErrorMessage: true,
-          infoMessage: 'Switched active demo account to ${user.fullName}',
+          clearInfoMessage: true,
         ),
-      ),
-    );
+      );
+
+      final Either<Failure, UserEntity> result =
+          await getCurrentUserUseCase.switchDemoAccount(normalizedTarget);
+
+      _isSwitchInFlight = false;
+      if (generation != _sessionGeneration) {
+        return;
+      }
+
+      result.fold(
+        (Failure failure) => emit(
+          state.copyWith(
+            status: state.currentUser != null
+                ? AuthStatus.authenticated
+                : AuthStatus.error,
+            errorMessage: failure.message,
+          ),
+        ),
+        (UserEntity user) => emit(
+          state.copyWith(
+            status: AuthStatus.authenticated,
+            currentUser: user,
+            clearErrorMessage: true,
+            infoMessage: 'Switched active demo account to ${user.fullName}',
+          ),
+        ),
+      );
+    } catch (error) {
+      _isSwitchInFlight = false;
+      if (generation != _sessionGeneration) {
+        return;
+      }
+      emit(
+        state.copyWith(
+          status: state.currentUser != null
+              ? AuthStatus.authenticated
+              : AuthStatus.error,
+          errorMessage: error.toString(),
+        ),
+      );
+    } finally {
+      _isSwitchInFlight = false;
+    }
   }
 
-  /// Synchronizes profile edits made in `ProfileCubit` into active auth state.
+  /// Synchronizes profile edits made in `ProfileCubit` into active auth state
+  /// only if [updatedUser] matches the currently active account (or none is set).
   void updateCurrentUser(UserEntity updatedUser) {
+    final UserEntity? current = state.currentUser;
+    if (current != null && current.id != updatedUser.id) {
+      return;
+    }
     emit(
       state.copyWith(
         currentUser: updatedUser,
@@ -348,6 +412,7 @@ class AuthCubit extends Cubit<AuthState> {
 
   /// Signs out the active student and clears local session persistence.
   Future<void> logout() async {
+    final int generation = ++_sessionGeneration;
     emit(
       state.copyWith(
         status: AuthStatus.loading,
@@ -357,6 +422,9 @@ class AuthCubit extends Cubit<AuthState> {
     );
 
     final Either<Failure, void> result = await logoutUseCase();
+    if (generation != _sessionGeneration) {
+      return;
+    }
 
     result.fold(
       (Failure failure) => emit(

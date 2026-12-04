@@ -25,10 +25,10 @@
  *    - Properties:
  *      - `final List<DiscussionPostEntity> discussions;`
  *      - `final bool isPosting;`
- *      - `final ValueChanged<String> onPostSubmitted;`
+ *      - `final Future<bool> Function(String) onPostSubmitted;`
  * 2. Layout:
  *    - Upper section: `discussions.isEmpty` -> `EmptyStateView(icon: Icons.forum_outlined, title: 'No Discussions Yet', message: 'Start a course Q&A thread below.')`, else `ListView.separated` of rounded white discussion cards.
- *    - Bottom composer bar: `TextField` ("Ask a question about this course...") + Turquoise `IconButton(icon: Icon(Icons.send_rounded))` calling `onPostSubmitted(_controller.text)` and clearing the field.
+ *    - Bottom composer bar: `TextField` ("Ask a question about this course...") + Turquoise `IconButton(icon: Icon(Icons.send_rounded))` awaiting `onPostSubmitted(draft)` and clearing the field only on `true`.
  *
  * IMPLEMENTATION CHECKLIST (TODO):
  * - [x] Implement `CourseDiscussionThread` with discussion cards and message composer bar.

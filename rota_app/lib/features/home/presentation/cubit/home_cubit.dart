@@ -52,6 +52,10 @@ class HomeCubit extends Cubit<HomeState> {
   final GetDashboardDataUseCase getDashboardDataUseCase;
   final SearchLibraryUseCase searchLibraryUseCase;
 
+  int _dashboardRequestToken = 0;
+  int _searchRequestToken = 0;
+  String? _activeUserId;
+
   /// Creates a [HomeCubit] backed by [getDashboardDataUseCase] and
   /// [searchLibraryUseCase].
   HomeCubit({
@@ -60,7 +64,13 @@ class HomeCubit extends Cubit<HomeState> {
   }) : super(HomeState.initial());
 
   /// Loads personalized dashboard summary cards for [currentUserId].
+  ///
+  /// Uses a request token and active-user check so stale async responses from
+  /// a previously active student never overwrite a newly switched account.
   Future<void> loadDashboard({required String currentUserId}) async {
+    _activeUserId = currentUserId;
+    final int requestToken = ++_dashboardRequestToken;
+
     emit(
       state.copyWith(
         status: HomeStatus.loading,
@@ -70,6 +80,10 @@ class HomeCubit extends Cubit<HomeState> {
 
     final Either<Failure, DashboardSummaryEntity> result =
         await getDashboardDataUseCase(currentUserId: currentUserId);
+    if (requestToken != _dashboardRequestToken ||
+        _activeUserId != currentUserId) {
+      return;
+    }
 
     result.fold(
       (Failure failure) => emit(
@@ -99,6 +113,8 @@ class HomeCubit extends Cubit<HomeState> {
       return;
     }
 
+    final int searchToken = ++_searchRequestToken;
+
     emit(
       state.copyWith(
         status: HomeStatus.searching,
@@ -112,6 +128,9 @@ class HomeCubit extends Cubit<HomeState> {
           query: trimmedQuery,
           courseIdFilter: courseIdFilter,
         );
+    if (searchToken != _searchRequestToken) {
+      return;
+    }
 
     result.fold(
       (Failure failure) => emit(
@@ -132,6 +151,7 @@ class HomeCubit extends Cubit<HomeState> {
 
   /// Clears the active search query and restores the dashboard loaded state.
   void clearSearch() {
+    _searchRequestToken++;
     emit(
       state.copyWith(
         status: state.summary != null ? HomeStatus.loaded : HomeStatus.initial,

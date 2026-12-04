@@ -62,6 +62,10 @@ class ProfileCubit extends Cubit<ProfileState> {
   final ManageLocalNotificationsUseCase manageLocalNotificationsUseCase;
   final AuthCubit authCubit;
 
+  int _loadRequestToken = 0;
+  String? _activeUserId;
+  bool _isUpdating = false;
+
   /// Creates a [ProfileCubit] with its required Domain use cases and [authCubit].
   ProfileCubit({
     required this.updateStudentProfileUseCase,
@@ -71,7 +75,12 @@ class ProfileCubit extends Cubit<ProfileState> {
   }) : super(ProfileState.initial());
 
   /// Loads local notifications and notification preference for [userId].
+  ///
+  /// Ignores stale responses if a newer refresh or account switch superseded it.
   Future<void> loadProfileData({required String userId}) async {
+    _activeUserId = userId;
+    final int requestToken = ++_loadRequestToken;
+
     emit(
       state.copyWith(
         status: ProfileStatus.loading,
@@ -84,6 +93,9 @@ class ProfileCubit extends Cubit<ProfileState> {
         await manageLocalNotificationsUseCase.getNotifications(userId);
     final Either<Failure, bool> enabledResult =
         await manageLocalNotificationsUseCase.isEnabled();
+    if (requestToken != _loadRequestToken || _activeUserId != userId) {
+      return;
+    }
 
     notificationsResult.fold(
       (Failure failure) => emit(
@@ -120,44 +132,58 @@ class ProfileCubit extends Cubit<ProfileState> {
     required int semester,
     String? studentNumber,
   }) async {
-    emit(
-      state.copyWith(
-        status: ProfileStatus.updating,
-        clearErrorMessage: true,
-        clearSuccessMessage: true,
-      ),
-    );
+    if (_isUpdating || state.status == ProfileStatus.updating) {
+      return;
+    }
+    _isUpdating = true;
 
-    final Either<Failure, UserEntity> result =
-        await updateStudentProfileUseCase(
-          UpdateProfileParams(
-            userId: userId,
-            fullName: fullName,
-            university: university,
-            department: department,
-            semester: semester,
-            studentNumber: studentNumber,
-          ),
-        );
-
-    result.fold(
-      (Failure failure) => emit(
+    try {
+      emit(
         state.copyWith(
-          status: ProfileStatus.error,
-          errorMessage: failure.message,
+          status: ProfileStatus.updating,
+          clearErrorMessage: true,
+          clearSuccessMessage: true,
         ),
-      ),
-      (UserEntity updatedUser) {
-        authCubit.updateCurrentUser(updatedUser);
-        emit(
+      );
+
+      final Either<Failure, UserEntity> result =
+          await updateStudentProfileUseCase(
+            UpdateProfileParams(
+              userId: userId,
+              fullName: fullName,
+              university: university,
+              department: department,
+              semester: semester,
+              studentNumber: studentNumber,
+            ),
+          );
+
+      _isUpdating = false;
+      if (_activeUserId != null && _activeUserId != userId) {
+        return;
+      }
+
+      result.fold(
+        (Failure failure) => emit(
           state.copyWith(
-            status: ProfileStatus.updateSuccess,
-            successMessage: 'Profile updated successfully.',
-            clearErrorMessage: true,
+            status: ProfileStatus.error,
+            errorMessage: failure.message,
           ),
-        );
-      },
-    );
+        ),
+        (UserEntity updatedUser) {
+          authCubit.updateCurrentUser(updatedUser);
+          emit(
+            state.copyWith(
+              status: ProfileStatus.updateSuccess,
+              successMessage: 'Profile updated successfully.',
+              clearErrorMessage: true,
+            ),
+          );
+        },
+      );
+    } finally {
+      _isUpdating = false;
+    }
   }
 
   /// Validates and updates the student's local SHA-256 password.
@@ -167,38 +193,52 @@ class ProfileCubit extends Cubit<ProfileState> {
     required String newPassword,
     required String confirmNewPassword,
   }) async {
-    emit(
-      state.copyWith(
-        status: ProfileStatus.updating,
-        clearErrorMessage: true,
-        clearSuccessMessage: true,
-      ),
-    );
+    if (_isUpdating || state.status == ProfileStatus.updating) {
+      return;
+    }
+    _isUpdating = true;
 
-    final Either<Failure, void> result = await changePasswordUseCase(
-      ChangePasswordParams(
-        userId: userId,
-        currentPassword: currentPassword,
-        newPassword: newPassword,
-        confirmNewPassword: confirmNewPassword,
-      ),
-    );
-
-    result.fold(
-      (Failure failure) => emit(
+    try {
+      emit(
         state.copyWith(
-          status: ProfileStatus.error,
-          errorMessage: failure.message,
-        ),
-      ),
-      (_) => emit(
-        state.copyWith(
-          status: ProfileStatus.passwordChangeSuccess,
-          successMessage: 'Password changed successfully.',
+          status: ProfileStatus.updating,
           clearErrorMessage: true,
+          clearSuccessMessage: true,
         ),
-      ),
-    );
+      );
+
+      final Either<Failure, void> result = await changePasswordUseCase(
+        ChangePasswordParams(
+          userId: userId,
+          currentPassword: currentPassword,
+          newPassword: newPassword,
+          confirmNewPassword: confirmNewPassword,
+        ),
+      );
+
+      _isUpdating = false;
+      if (_activeUserId != null && _activeUserId != userId) {
+        return;
+      }
+
+      result.fold(
+        (Failure failure) => emit(
+          state.copyWith(
+            status: ProfileStatus.error,
+            errorMessage: failure.message,
+          ),
+        ),
+        (_) => emit(
+          state.copyWith(
+            status: ProfileStatus.passwordChangeSuccess,
+            successMessage: 'Password changed successfully.',
+            clearErrorMessage: true,
+          ),
+        ),
+      );
+    } finally {
+      _isUpdating = false;
+    }
   }
 
   /// Marks a single [notificationId] as read and reloads notifications.
@@ -208,6 +248,9 @@ class ProfileCubit extends Cubit<ProfileState> {
   }) async {
     final Either<Failure, void> result =
         await manageLocalNotificationsUseCase.markAsRead(notificationId);
+    if (_activeUserId != null && _activeUserId != userId) {
+      return;
+    }
 
     await result.fold(
       (Failure failure) async {
@@ -226,6 +269,9 @@ class ProfileCubit extends Cubit<ProfileState> {
   Future<void> markAllNotificationsRead({required String userId}) async {
     final Either<Failure, void> result =
         await manageLocalNotificationsUseCase.markAllAsRead(userId);
+    if (_activeUserId != null && _activeUserId != userId) {
+      return;
+    }
 
     await result.fold(
       (Failure failure) async {

@@ -39,8 +39,8 @@
  *      - Fetches `getCourseNotesUseCase.getNoteById(noteId)` and saved IDs, emitting `selectedNote: note`.
  *    - `Future<void> toggleSaveNote({required String userId, required String noteId}) async`:
  *      - Calls `toggleSaveNoteUseCase(userId: userId, noteId: noteId)` and updates `savedNoteIds` set.
- *    - `Future<void> postDiscussion({required String courseId, required String authorId, required String authorName, required String authorEmail, required String content}) async`:
- *      - Calls `manageCourseDiscussionsUseCase.postDiscussion(...)` and prepends/appends the new post to `state.discussions`.
+ *    - `Future<bool> postDiscussion({required String courseId, required String authorId, required String authorName, required String authorEmail, required String content}) async`:
+ *      - Guards against duplicate submissions while posting is in progress, calls `manageCourseDiscussionsUseCase.postDiscussion(...)`, prepends the new post on success, and returns `true` only on confirmed success (`false` on failure).
  *
  * IMPLEMENTATION CHECKLIST (TODO):
  * - [x] Implement `CourseDetailCubit` with `loadCourseDetail`, `selectTab`, `searchNotesInCourse`, `loadNoteDetail`, `toggleSaveNote`, and `postDiscussion`.
@@ -68,6 +68,12 @@ class CourseDetailCubit extends Cubit<CourseDetailState> {
   final ToggleSaveNoteUseCase toggleSaveNoteUseCase;
   final ManageCourseDiscussionsUseCase manageCourseDiscussionsUseCase;
 
+  bool _isPostingDiscussion = false;
+  int _detailRequestToken = 0;
+  int _searchRequestToken = 0;
+  String? _activeCourseId;
+  String? _activeUserId;
+
   /// Creates a [CourseDetailCubit] with its required Domain use cases.
   CourseDetailCubit({
     required this.getCoursesUseCase,
@@ -82,15 +88,26 @@ class CourseDetailCubit extends Cubit<CourseDetailState> {
     required String courseId,
     required String currentUserId,
   }) async {
+    _activeCourseId = courseId;
+    _activeUserId = currentUserId;
+    final int requestToken = ++_detailRequestToken;
+    _searchRequestToken++;
+
     emit(
       state.copyWith(
         status: CourseDetailStatus.loading,
+        noteSearchQuery: '',
         clearErrorMessage: true,
       ),
     );
 
     final Either<Failure, CourseEntity> courseResult =
         await getCoursesUseCase.getById(courseId);
+    if (requestToken != _detailRequestToken ||
+        _activeCourseId != courseId ||
+        _activeUserId != currentUserId) {
+      return;
+    }
 
     await courseResult.fold(
       (Failure failure) async {
@@ -109,6 +126,12 @@ class CourseDetailCubit extends Cubit<CourseDetailState> {
         final Either<Failure, List<String>> savedIdsResult =
             await getSavedNotesUseCase.getSavedIds(userId: currentUserId);
 
+        if (requestToken != _detailRequestToken ||
+            _activeCourseId != courseId ||
+            _activeUserId != currentUserId) {
+          return;
+        }
+
         final Failure? firstFailure =
             notesResult.leftOrNull ??
             discussionsResult.leftOrNull ??
@@ -125,16 +148,21 @@ class CourseDetailCubit extends Cubit<CourseDetailState> {
           return;
         }
 
+        final List<NoteEntity> verifiedNotes =
+            notesResult.rightOrNull ?? const <NoteEntity>[];
+
         emit(
           state.copyWith(
             status: CourseDetailStatus.loaded,
             course: course,
-            notes: notesResult.rightOrNull ?? const <NoteEntity>[],
+            notes: verifiedNotes,
+            filteredNotes: verifiedNotes,
             discussions:
                 discussionsResult.rightOrNull ??
                 const <DiscussionPostEntity>[],
             savedNoteIds:
                 (savedIdsResult.rightOrNull ?? const <String>[]).toSet(),
+            noteSearchQuery: '',
             clearErrorMessage: true,
           ),
         );
@@ -147,29 +175,53 @@ class CourseDetailCubit extends Cubit<CourseDetailState> {
     emit(state.copyWith(activeTab: tab));
   }
 
-  /// Searches verified lecture notes inside [courseId] by [query].
+  /// Searches verified lecture notes inside [courseId] by [query] without
+  /// overwriting the complete verified [CourseDetailState.notes] list.
   Future<void> searchNotesInCourse({
     required String courseId,
     required String query,
   }) async {
+    final int searchToken = ++_searchRequestToken;
+    final String trimmedQuery = query.trim();
+
+    if (trimmedQuery.isEmpty) {
+      emit(
+        state.copyWith(
+          status: state.course != null
+              ? CourseDetailStatus.loaded
+              : state.status,
+          noteSearchQuery: '',
+          filteredNotes: state.notes,
+          clearErrorMessage: true,
+        ),
+      );
+      return;
+    }
+
     emit(state.copyWith(noteSearchQuery: query, clearErrorMessage: true));
 
     final Either<Failure, List<NoteEntity>> result = await getCourseNotesUseCase(
       courseId,
-      searchQuery: query.trim().isEmpty ? null : query,
+      searchQuery: trimmedQuery,
     );
+    if (searchToken != _searchRequestToken ||
+        (_activeCourseId != null && _activeCourseId != courseId)) {
+      return;
+    }
 
     result.fold(
       (Failure failure) => emit(
         state.copyWith(
-          status: CourseDetailStatus.error,
+          status: state.course != null
+              ? CourseDetailStatus.loaded
+              : CourseDetailStatus.error,
           errorMessage: failure.message,
         ),
       ),
-      (List<NoteEntity> notes) => emit(
+      (List<NoteEntity> matchingNotes) => emit(
         state.copyWith(
           status: CourseDetailStatus.loaded,
-          notes: notes,
+          filteredNotes: matchingNotes,
           clearErrorMessage: true,
         ),
       ),
@@ -182,6 +234,9 @@ class CourseDetailCubit extends Cubit<CourseDetailState> {
     required String noteId,
     required String currentUserId,
   }) async {
+    _activeUserId = currentUserId;
+    final int requestToken = ++_detailRequestToken;
+
     emit(
       state.copyWith(
         status: CourseDetailStatus.loading,
@@ -193,6 +248,11 @@ class CourseDetailCubit extends Cubit<CourseDetailState> {
         await getCourseNotesUseCase.getNoteById(noteId);
     final Either<Failure, List<String>> savedIdsResult =
         await getSavedNotesUseCase.getSavedIds(userId: currentUserId);
+
+    if (requestToken != _detailRequestToken ||
+        _activeUserId != currentUserId) {
+      return;
+    }
 
     noteResult.fold(
       (Failure failure) => emit(
@@ -222,11 +282,16 @@ class CourseDetailCubit extends Cubit<CourseDetailState> {
       userId: userId,
       noteId: noteId,
     );
+    if (_activeUserId != null && _activeUserId != userId) {
+      return;
+    }
 
     result.fold(
       (Failure failure) => emit(
         state.copyWith(
-          status: CourseDetailStatus.error,
+          status: state.course != null
+              ? CourseDetailStatus.loaded
+              : CourseDetailStatus.error,
           errorMessage: failure.message,
         ),
       ),
@@ -249,47 +314,78 @@ class CourseDetailCubit extends Cubit<CourseDetailState> {
   }
 
   /// Posts a new peer Q&A discussion message inside [courseId].
-  Future<void> postDiscussion({
+  ///
+  /// Returns `true` only after the submission is confirmed successful and
+  /// `false` on failure or if a post is already in progress.
+  Future<bool> postDiscussion({
     required String courseId,
     required String authorId,
     required String authorName,
     required String authorEmail,
     required String content,
   }) async {
-    emit(
-      state.copyWith(
-        status: CourseDetailStatus.postingDiscussion,
-        clearErrorMessage: true,
-      ),
-    );
+    if (_isPostingDiscussion || state.isPostingDiscussion) {
+      return false;
+    }
+    _isPostingDiscussion = true;
 
-    final Either<Failure, DiscussionPostEntity> result =
-        await manageCourseDiscussionsUseCase.postDiscussion(
-          courseId: courseId,
-          authorId: authorId,
-          authorName: authorName,
-          authorEmail: authorEmail,
-          content: content,
-        );
-
-    result.fold(
-      (Failure failure) => emit(
+    try {
+      emit(
         state.copyWith(
-          status: CourseDetailStatus.error,
-          errorMessage: failure.message,
+          status: CourseDetailStatus.postingDiscussion,
+          clearErrorMessage: true,
         ),
-      ),
-      (DiscussionPostEntity newPost) {
-        final List<DiscussionPostEntity> updatedDiscussions =
-            <DiscussionPostEntity>[newPost, ...state.discussions];
-        emit(
-          state.copyWith(
-            status: CourseDetailStatus.loaded,
-            discussions: updatedDiscussions,
-            clearErrorMessage: true,
-          ),
-        );
-      },
-    );
+      );
+
+      final Either<Failure, DiscussionPostEntity> result =
+          await manageCourseDiscussionsUseCase.postDiscussion(
+            courseId: courseId,
+            authorId: authorId,
+            authorName: authorName,
+            authorEmail: authorEmail,
+            content: content,
+          );
+
+      _isPostingDiscussion = false;
+      final bool succeeded = result.fold<bool>(
+        (Failure failure) {
+          emit(
+            state.copyWith(
+              status: state.course != null
+                  ? CourseDetailStatus.loaded
+                  : CourseDetailStatus.error,
+              errorMessage: failure.message,
+            ),
+          );
+          return false;
+        },
+        (DiscussionPostEntity newPost) {
+          final List<DiscussionPostEntity> updatedDiscussions =
+              <DiscussionPostEntity>[newPost, ...state.discussions];
+          emit(
+            state.copyWith(
+              status: CourseDetailStatus.loaded,
+              discussions: updatedDiscussions,
+              clearErrorMessage: true,
+            ),
+          );
+          return true;
+        },
+      );
+      return succeeded;
+    } catch (error) {
+      _isPostingDiscussion = false;
+      emit(
+        state.copyWith(
+          status: state.course != null
+              ? CourseDetailStatus.loaded
+              : CourseDetailStatus.error,
+          errorMessage: error.toString(),
+        ),
+      );
+      return false;
+    } finally {
+      _isPostingDiscussion = false;
+    }
   }
 }

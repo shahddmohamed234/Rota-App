@@ -59,7 +59,13 @@ class CourseDetailState extends Equatable {
   final CourseDetailStatus status;
   final CourseDetailTab activeTab;
   final CourseEntity? course;
+
+  /// Complete list of verified course notes (never overwritten by search).
   final List<NoteEntity> notes;
+
+  /// Search-filtered course notes for the Lecture Notes tab.
+  final List<NoteEntity> filteredNotes;
+
   final List<DiscussionPostEntity> discussions;
   final Set<String> savedNoteIds;
   final NoteEntity? selectedNote;
@@ -72,6 +78,7 @@ class CourseDetailState extends Equatable {
     this.activeTab = CourseDetailTab.lectureNotes,
     this.course,
     this.notes = const <NoteEntity>[],
+    this.filteredNotes = const <NoteEntity>[],
     this.discussions = const <DiscussionPostEntity>[],
     this.savedNoteIds = const <String>{},
     this.selectedNote,
@@ -85,6 +92,14 @@ class CourseDetailState extends Equatable {
   /// Returns `true` if [noteId] is currently bookmarked by the active student.
   bool isNoteSaved(String noteId) => savedNoteIds.contains(noteId);
 
+  /// Whether a discussion post submission is currently in progress.
+  bool get isPostingDiscussion =>
+      status == CourseDetailStatus.postingDiscussion;
+
+  /// Notes currently visible in the Lecture Notes tab.
+  List<NoteEntity> get displayedNotes =>
+      noteSearchQuery.trim().isEmpty ? notes : filteredNotes;
+
   /// Returns a copy of this state with the provided fields updated.
   CourseDetailState copyWith({
     CourseDetailStatus? status,
@@ -92,6 +107,7 @@ class CourseDetailState extends Equatable {
     CourseEntity? course,
     bool clearCourse = false,
     List<NoteEntity>? notes,
+    List<NoteEntity>? filteredNotes,
     List<DiscussionPostEntity>? discussions,
     Set<String>? savedNoteIds,
     NoteEntity? selectedNote,
@@ -105,6 +121,7 @@ class CourseDetailState extends Equatable {
       activeTab: activeTab ?? this.activeTab,
       course: clearCourse ? null : (course ?? this.course),
       notes: notes ?? this.notes,
+      filteredNotes: filteredNotes ?? this.filteredNotes,
       discussions: discussions ?? this.discussions,
       savedNoteIds: savedNoteIds ?? this.savedNoteIds,
       selectedNote: clearSelectedNote
@@ -123,6 +140,7 @@ class CourseDetailState extends Equatable {
     activeTab,
     course,
     notes,
+    filteredNotes,
     discussions,
     savedNoteIds,
     selectedNote,

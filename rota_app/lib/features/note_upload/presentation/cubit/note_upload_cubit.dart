@@ -103,10 +103,23 @@ class NoteUploadCubit extends Cubit<NoteUploadState> {
       (List<CourseEntity> courses) {
         final CourseEntity? defaultCourse = state.selectedCourse ??
             (courses.isNotEmpty ? courses.first : null);
+        final UploadDraftEntity? syncedDraft =
+            defaultCourse != null && state.currentDraft != null
+            ? state.currentDraft!.copyWith(
+                courseId: defaultCourse.id,
+                courseCode: defaultCourse.code,
+              )
+            : state.currentDraft;
+        final OcrPipelineResultEntity? syncedResult =
+            syncedDraft != null && state.pipelineResult != null
+            ? state.pipelineResult!.copyWith(draft: syncedDraft)
+            : state.pipelineResult;
         emit(
           state.copyWith(
             availableCourses: courses,
             selectedCourse: defaultCourse,
+            currentDraft: syncedDraft,
+            pipelineResult: syncedResult,
             clearErrorMessage: true,
           ),
         );
@@ -114,17 +127,52 @@ class NoteUploadCubit extends Cubit<NoteUploadState> {
     );
   }
 
-  /// Updates the currently selected course for the upload draft.
+  /// Updates the currently selected course and syncs [currentDraft] /
+  /// [pipelineResult] so publishing uses the updated course metadata.
   void selectCourse(CourseEntity course) {
-    emit(state.copyWith(selectedCourse: course, clearErrorMessage: true));
-  }
-
-  /// Updates note title and lecture week metadata.
-  void updateMetadata({String? title, String? weekLabel}) {
+    final UploadDraftEntity? syncedDraft = state.currentDraft?.copyWith(
+      courseId: course.id,
+      courseCode: course.code,
+    );
+    final OcrPipelineResultEntity? existingResult = state.pipelineResult;
+    final OcrPipelineResultEntity? syncedResult = existingResult?.copyWith(
+      draft: existingResult.draft.copyWith(
+        courseId: course.id,
+        courseCode: course.code,
+      ),
+    );
     emit(
       state.copyWith(
-        noteTitle: title ?? state.noteTitle,
-        weekLabel: weekLabel ?? state.weekLabel,
+        selectedCourse: course,
+        currentDraft: syncedDraft,
+        pipelineResult: syncedResult,
+        clearErrorMessage: true,
+      ),
+    );
+  }
+
+  /// Updates note title and lecture week metadata and keeps [currentDraft] /
+  /// [pipelineResult] in sync if a file is already selected.
+  void updateMetadata({String? title, String? weekLabel}) {
+    final String nextTitle = title ?? state.noteTitle;
+    final String nextWeek = weekLabel ?? state.weekLabel;
+    final UploadDraftEntity? syncedDraft = state.currentDraft?.copyWith(
+      title: nextTitle.trim(),
+      weekLabel: nextWeek.trim(),
+    );
+    final OcrPipelineResultEntity? existingResult = state.pipelineResult;
+    final OcrPipelineResultEntity? syncedResult = existingResult?.copyWith(
+      draft: existingResult.draft.copyWith(
+        title: nextTitle.trim(),
+        weekLabel: nextWeek.trim(),
+      ),
+    );
+    emit(
+      state.copyWith(
+        noteTitle: nextTitle,
+        weekLabel: nextWeek,
+        currentDraft: syncedDraft,
+        pipelineResult: syncedResult,
         clearErrorMessage: true,
       ),
     );
@@ -175,6 +223,11 @@ class NoteUploadCubit extends Cubit<NoteUploadState> {
           state.copyWith(
             status: NoteUploadStepStatus.fileSelected,
             currentDraft: draft,
+            processingStageLabel: '',
+            processingProgress: 0.0,
+            clearPipelineResult: true,
+            editableOcrText: '',
+            clearPublishedNote: true,
             clearErrorMessage: true,
           ),
         );
@@ -202,15 +255,16 @@ class NoteUploadCubit extends Cubit<NoteUploadState> {
         : (isEnglishSample
             ? 'Lecture 4: Process Synchronization'
             : 'Ders 4: Isletim Sistemleri Notlari');
+    final String effectiveWeek = state.weekLabel.trim().isNotEmpty
+        ? state.weekLabel.trim()
+        : 'Week 4';
 
     final UploadDraftEntity draft = UploadDraftEntity(
       draftId: 'demo_draft_${DateTime.now().millisecondsSinceEpoch}',
       courseId: courseId,
       courseCode: courseCode,
       title: title,
-      weekLabel: state.weekLabel.trim().isNotEmpty
-          ? state.weekLabel.trim()
-          : 'Week 4',
+      weekLabel: effectiveWeek,
       ownerId: ownerId,
       ownerName: ownerName,
       ownerEmail: ownerEmail,
@@ -227,7 +281,13 @@ class NoteUploadCubit extends Cubit<NoteUploadState> {
       state.copyWith(
         status: NoteUploadStepStatus.fileSelected,
         noteTitle: title,
+        weekLabel: effectiveWeek,
         currentDraft: draft,
+        processingStageLabel: '',
+        processingProgress: 0.0,
+        clearPipelineResult: true,
+        editableOcrText: '',
+        clearPublishedNote: true,
         clearErrorMessage: true,
       ),
     );
@@ -235,8 +295,8 @@ class NoteUploadCubit extends Cubit<NoteUploadState> {
 
   /// Executes PDF conversion, ML Kit OCR, and the Rule 3 English Language gate.
   Future<void> runOcrAndLanguageGate({String? simulatedOcrText}) async {
-    final UploadDraftEntity? draft = state.currentDraft;
-    if (draft == null) {
+    final UploadDraftEntity? rawDraft = state.currentDraft;
+    if (rawDraft == null) {
       emit(
         state.copyWith(
           status: NoteUploadStepStatus.error,
@@ -246,9 +306,12 @@ class NoteUploadCubit extends Cubit<NoteUploadState> {
       return;
     }
 
+    final UploadDraftEntity draft = _syncDraftWithStateMetadata(rawDraft);
+
     emit(
       state.copyWith(
         status: NoteUploadStepStatus.processingOcr,
+        currentDraft: draft,
         processingStageLabel: draft.isPdf
             ? 'Rendering PDF pages via pdfx...'
             : 'Preparing handwritten image...',
@@ -321,8 +384,8 @@ class NoteUploadCubit extends Cubit<NoteUploadState> {
 
   /// Publishes an English-verified note to Hive after Split-View review.
   Future<void> publishVerifiedNote() async {
-    final OcrPipelineResultEntity? pipelineResult = state.pipelineResult;
-    if (pipelineResult == null) {
+    final OcrPipelineResultEntity? rawPipelineResult = state.pipelineResult;
+    if (rawPipelineResult == null) {
       emit(
         state.copyWith(
           status: NoteUploadStepStatus.error,
@@ -332,9 +395,18 @@ class NoteUploadCubit extends Cubit<NoteUploadState> {
       return;
     }
 
+    final UploadDraftEntity syncedDraft = _syncDraftWithStateMetadata(
+      state.currentDraft ?? rawPipelineResult.draft,
+    );
+    final OcrPipelineResultEntity pipelineResult = rawPipelineResult.copyWith(
+      draft: syncedDraft,
+    );
+
     emit(
       state.copyWith(
         status: NoteUploadStepStatus.publishing,
+        currentDraft: syncedDraft,
+        pipelineResult: pipelineResult,
         clearErrorMessage: true,
       ),
     );
@@ -379,6 +451,9 @@ class NoteUploadCubit extends Cubit<NoteUploadState> {
     );
   }
 
+  /// Alias for [changeFile] matching `FileDropzonePicker.onClearSelection`.
+  void clearFileSelection() => changeFile();
+
   /// Resets the upload flow back to initial state while preserving loaded courses.
   void resetForAnotherNote() {
     emit(
@@ -394,6 +469,22 @@ class NoteUploadCubit extends Cubit<NoteUploadState> {
         clearPublishedNote: true,
         clearErrorMessage: true,
       ),
+    );
+  }
+
+  UploadDraftEntity _syncDraftWithStateMetadata(UploadDraftEntity draft) {
+    final CourseEntity? course = state.selectedCourse;
+    final String effectiveTitle = state.noteTitle.trim().isNotEmpty
+        ? state.noteTitle.trim()
+        : draft.title;
+    final String effectiveWeek = state.weekLabel.trim().isNotEmpty
+        ? state.weekLabel.trim()
+        : draft.weekLabel;
+    return draft.copyWith(
+      courseId: course?.id ?? draft.courseId,
+      courseCode: course?.code ?? draft.courseCode,
+      title: effectiveTitle,
+      weekLabel: effectiveWeek,
     );
   }
 }
