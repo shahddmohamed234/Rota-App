@@ -438,6 +438,8 @@ class LocalSeedService {
         submitterEmail: 'student.b@rota.edu.tr',
         erroneousSnippet: 'backpropogation gradients',
         proposedCorrection: 'backpropagation gradients',
+        explanation:
+            'OCR misread the second "a" as an "o" in backpropagation; searching the corrected term misses this section until patched.',
         status: ObjectionStatus.inReview,
         createdAt: baseTime,
       ),
@@ -454,6 +456,7 @@ class LocalSeedService {
         submitterEmail: 'student.a@rota.edu.tr',
         erroneousSnippet: 'semaphor mutex lock',
         proposedCorrection: 'semaphore mutex lock',
+        explanation: null,
         status: ObjectionStatus.inReview,
         createdAt: baseTime.subtract(const Duration(hours: 3)),
       ),
@@ -470,6 +473,8 @@ class LocalSeedService {
         submitterEmail: 'student.b@rota.edu.tr',
         erroneousSnippet: 'dependancy inversion',
         proposedCorrection: 'dependency inversion',
+        explanation:
+            'Handwritten "e" in "dependency" was scanned as an "a" during OCR extraction.',
         status: ObjectionStatus.resolved,
         ownerReviewComment:
             'Approved fix — OCR misread the handwritten e as an a.',
