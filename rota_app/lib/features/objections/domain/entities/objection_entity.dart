@@ -71,6 +71,7 @@ class ObjectionEntity extends Equatable {
   final String submitterEmail;
   final String erroneousSnippet;
   final String proposedCorrection;
+  final String? explanation;
   final ObjectionStatus status;
   final String? ownerReviewComment;
   final DateTime createdAt;
@@ -89,6 +90,7 @@ class ObjectionEntity extends Equatable {
     required this.submitterEmail,
     required this.erroneousSnippet,
     required this.proposedCorrection,
+    this.explanation,
     this.status = ObjectionStatus.inReview,
     this.ownerReviewComment,
     required this.createdAt,
@@ -117,6 +119,8 @@ class ObjectionEntity extends Equatable {
     String? submitterEmail,
     String? erroneousSnippet,
     String? proposedCorrection,
+    String? explanation,
+    bool clearExplanation = false,
     ObjectionStatus? status,
     String? ownerReviewComment,
     bool clearOwnerReviewComment = false,
@@ -137,6 +141,9 @@ class ObjectionEntity extends Equatable {
       submitterEmail: submitterEmail ?? this.submitterEmail,
       erroneousSnippet: erroneousSnippet ?? this.erroneousSnippet,
       proposedCorrection: proposedCorrection ?? this.proposedCorrection,
+      explanation: clearExplanation
+          ? null
+          : explanation ?? this.explanation,
       status: status ?? this.status,
       ownerReviewComment: clearOwnerReviewComment
           ? null
@@ -160,6 +167,7 @@ class ObjectionEntity extends Equatable {
     submitterEmail,
     erroneousSnippet,
     proposedCorrection,
+    explanation,
     status,
     ownerReviewComment,
     createdAt,

@@ -46,11 +46,13 @@ import '../../../courses/domain/entities/note_entity.dart';
 class NoteOcrMatchItem extends Equatable {
   final NoteEntity note;
   final String matchedSnippetPreview;
+  final bool matchedInOcrBody;
   final bool matchedInTitleOrCourse;
 
   const NoteOcrMatchItem({
     required this.note,
     required this.matchedSnippetPreview,
+    required this.matchedInOcrBody,
     required this.matchedInTitleOrCourse,
   });
 
@@ -58,6 +60,7 @@ class NoteOcrMatchItem extends Equatable {
   List<Object?> get props => [
     note,
     matchedSnippetPreview,
+    matchedInOcrBody,
     matchedInTitleOrCourse,
   ];
 }

@@ -51,12 +51,27 @@
  * ============================================================================
  */
 
+import 'dart:io';
+
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:rota_app/core/config/app_config.dart';
 import 'package:rota_app/core/enums/language_filter_status.dart';
+import 'package:rota_app/core/enums/note_file_type.dart';
+import 'package:rota_app/core/error/failures.dart';
+import 'package:rota_app/core/services/file_picker_service.dart';
+import 'package:rota_app/core/services/hive_init_service.dart';
 import 'package:rota_app/core/services/language_filter_service.dart';
+import 'package:rota_app/core/services/ocr_engine_service.dart';
+import 'package:rota_app/core/services/pdf_to_image_service.dart';
+import 'package:rota_app/features/courses/data/models/note_model.dart';
+import 'package:rota_app/features/note_upload/data/datasources/note_upload_local_datasource.dart';
+import 'package:rota_app/features/note_upload/data/repositories/note_upload_repository_impl.dart';
+import 'package:rota_app/features/note_upload/domain/entities/ocr_pipeline_result_entity.dart';
+import 'package:rota_app/features/note_upload/domain/entities/upload_draft_entity.dart';
+import 'package:rota_app/features/note_upload/domain/usecases/execute_ocr_and_english_filter_usecase.dart';
+import 'package:rota_app/features/note_upload/domain/usecases/publish_verified_note_usecase.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -70,6 +85,14 @@ void main() {
   late String languageCode;
   late double confidence;
   late int identificationCalls;
+
+  const englishText =
+      'Lecture 4: Clean Architecture separates Domain, Data, '
+      'and Presentation layers.';
+
+  const turkishText =
+      'Ders 4: Yazilim mimarisinde katmanli yapi ve '
+      'bagimliliklarin yonetimi.';
 
   setUp(() {
     service = LanguageFilterService();
@@ -101,11 +124,7 @@ void main() {
 
   group('Rule 3 - On-Device English Language Filter Gate Tests', () {
     test('Test 1: Valid English lecture note passes gate', () async {
-      const text =
-          'Lecture 4: Clean Architecture separates Domain, Data, '
-          'and Presentation layers.';
-
-      final result = await service.verifyEnglishText(text);
+      final result = await service.verifyEnglishText(englishText);
 
       expect(result.status, LanguageFilterStatus.validEnglish);
       expect(result.detectedLanguageCode, 'en');
@@ -118,11 +137,7 @@ void main() {
     test('Test 2: Non-English Turkish note is blocked', () async {
       languageCode = 'tr';
 
-      const text =
-          'Ders 4: Yazilim mimarisinde katmanli yapi ve '
-          'bagimliliklarin yonetimi.';
-
-      final result = await service.verifyEnglishText(text);
+      final result = await service.verifyEnglishText(turkishText);
 
       expect(result.status, LanguageFilterStatus.invalidNonEnglish);
       expect(result.detectedLanguageCode, 'tr');
@@ -161,6 +176,7 @@ void main() {
       expect(result.status.isAllowedToPublish, isFalse);
       expect(identificationCalls, 0);
     });
+
     test('Rejects English confidence below 0.65', () async {
       confidence = 0.64;
 
@@ -173,6 +189,227 @@ void main() {
       expect(result.status, LanguageFilterStatus.invalidNonEnglish);
       expect(result.isEnglishValid, isFalse);
       expect(result.status.isAllowedToPublish, isFalse);
+    });
+  });
+
+  group('Rule 3 - OCR Pipeline and Hive Publication Integration Tests', () {
+    late Directory tempDirectory;
+    late HiveInitService hiveService;
+    late ExecuteOcrAndEnglishFilterUseCase executeUseCase;
+    late PublishVerifiedNoteUseCase publishUseCase;
+    late UploadDraftEntity draft;
+
+    Future<OcrPipelineResultEntity> executePipeline(String text) async {
+      final result = await executeUseCase(
+        draft: draft,
+        simulatedOcrTextOverride: text,
+      );
+
+      expect(result.isRight, isTrue);
+
+      return result.rightOrNull!;
+    }
+
+    setUp(() async {
+      tempDirectory = await Directory.systemTemp.createTemp(
+        'rota_english_publication_test_',
+      );
+
+      hiveService = HiveInitService();
+
+      await hiveService.initHive(testPath: tempDirectory.path);
+
+      final localDataSource = NoteUploadLocalDataSourceImpl(
+        filePickerService: FilePickerService(),
+        pdfToImageService: PdfToImageService(),
+        ocrEngineService: OcrEngineService(),
+        languageFilterService: service,
+        hiveService: hiveService,
+      );
+
+      final repository = NoteUploadRepositoryImpl(
+        localDataSource: localDataSource,
+      );
+
+      executeUseCase = ExecuteOcrAndEnglishFilterUseCase(repository);
+
+      publishUseCase = PublishVerifiedNoteUseCase(repository);
+
+      draft = const UploadDraftEntity(
+        draftId: 'draft_1',
+        courseId: 'course_comp301',
+        courseCode: 'COMP301',
+        title: 'Week 4 Lecture Notes',
+        weekLabel: 'Week 4',
+        ownerId: 'user_student_a',
+        ownerName: 'Student A',
+        ownerEmail: 'student.a@rota.edu.tr',
+        filePath: 'lecture.jpg',
+        fileName: 'lecture.jpg',
+        extension: 'jpg',
+        fileSizeBytes: 1048576,
+        fileType: NoteFileType.handwrittenImage,
+      );
+    });
+
+    tearDown(() async {
+      await hiveService.closeAllBoxes();
+
+      if (await tempDirectory.exists()) {
+        await tempDirectory.delete(recursive: true);
+      }
+    });
+
+    test('Valid English OCR passes pipeline and publishes to Hive', () async {
+      final pipeline = await executePipeline(englishText);
+
+      expect(pipeline.languageStatus, LanguageFilterStatus.validEnglish);
+      expect(pipeline.detectedLanguageCode, 'en');
+      expect(pipeline.languageConfidence, greaterThanOrEqualTo(0.65));
+      expect(pipeline.isEnglishValid, isTrue);
+      expect(pipeline.isBlockedByLanguageGate, isFalse);
+      expect(pipeline.extractedOcrText, englishText);
+      expect(hiveService.notesBox.isEmpty, isTrue);
+
+      final result = await publishUseCase(
+        pipelineResult: pipeline,
+        finalReviewedOcrText: englishText,
+      );
+
+      expect(result.isRight, isTrue);
+
+      final note = result.rightOrNull!;
+
+      expect(note.ocrText, englishText);
+      expect(note.languageStatus, LanguageFilterStatus.validEnglish);
+      expect(note.detectedLanguageCode, 'en');
+      expect(note.ownerId, draft.ownerId);
+      expect(note.courseId, draft.courseId);
+      expect(note.appliedObjectionPatchesCount, 0);
+
+      expect(hiveService.notesBox.length, 1);
+
+      final storedNote = NoteModel.fromMap(
+        hiveService.notesBox.get(note.id) as Map<dynamic, dynamic>,
+      );
+
+      expect(storedNote.id, note.id);
+      expect(storedNote.ocrText, englishText);
+      expect(storedNote.languageStatus, LanguageFilterStatus.validEnglish);
+      expect(storedNote.ownerId, draft.ownerId);
+    });
+
+    test('Turkish OCR is blocked and cannot be published', () async {
+      languageCode = 'tr';
+
+      final pipeline = await executePipeline(turkishText);
+
+      expect(pipeline.languageStatus, LanguageFilterStatus.invalidNonEnglish);
+      expect(pipeline.detectedLanguageCode, 'tr');
+      expect(pipeline.isEnglishValid, isFalse);
+      expect(pipeline.isBlockedByLanguageGate, isTrue);
+
+      final result = await publishUseCase(
+        pipelineResult: pipeline,
+        finalReviewedOcrText: turkishText,
+      );
+
+      expect(result.isLeft, isTrue);
+      expect(result.leftOrNull, isA<NonEnglishLanguageFailure>());
+      expect(hiveService.notesBox.isEmpty, isTrue);
+    });
+
+    test('Direct publication of invalid English result fails', () async {
+      final invalidPipeline = OcrPipelineResultEntity(
+        draft: draft,
+        renderedImagePaths: const ['lecture.jpg'],
+        totalPagesProcessed: 1,
+        extractedOcrText: turkishText,
+        detectedLanguageCode: 'tr',
+        languageConfidence: 0.95,
+        languageStatus: LanguageFilterStatus.invalidNonEnglish,
+        verdictReasonMessage: 'Non-English content detected.',
+      );
+
+      final result = await publishUseCase(
+        pipelineResult: invalidPipeline,
+        finalReviewedOcrText: turkishText,
+      );
+
+      expect(result.isLeft, isTrue);
+      expect(result.leftOrNull, isA<NonEnglishLanguageFailure>());
+      expect(hiveService.notesBox.isEmpty, isTrue);
+    });
+
+    test('Insufficient OCR text cannot be published', () async {
+      final pipeline = await executePipeline('Page 1');
+
+      expect(pipeline.languageStatus, LanguageFilterStatus.insufficientText);
+      expect(pipeline.isEnglishValid, isFalse);
+      expect(pipeline.isBlockedByLanguageGate, isTrue);
+
+      final result = await publishUseCase(
+        pipelineResult: pipeline,
+        finalReviewedOcrText: 'Page 1',
+      );
+
+      expect(result.isLeft, isTrue);
+      expect(result.leftOrNull, isA<NonEnglishLanguageFailure>());
+      expect(hiveService.notesBox.isEmpty, isTrue);
+      expect(identificationCalls, 0);
+    });
+
+    test('Edited non-English OCR is rechecked and blocked', () async {
+      final pipeline = await executePipeline(englishText);
+
+      expect(pipeline.isEnglishValid, isTrue);
+
+      final callsBeforePublication = identificationCalls;
+
+      languageCode = 'tr';
+
+      final result = await publishUseCase(
+        pipelineResult: pipeline,
+        finalReviewedOcrText: turkishText,
+      );
+
+      expect(result.isLeft, isTrue);
+      expect(result.leftOrNull, isA<NonEnglishLanguageFailure>());
+      expect(identificationCalls, greaterThan(callsBeforePublication));
+      expect(hiveService.notesBox.isEmpty, isTrue);
+    });
+
+    test('Reviewed OCR shorter than 20 characters is rejected', () async {
+      final pipeline = await executePipeline(englishText);
+
+      expect(pipeline.isEnglishValid, isTrue);
+
+      final result = await publishUseCase(
+        pipelineResult: pipeline,
+        finalReviewedOcrText: 'Page 1',
+      );
+
+      expect(result.isLeft, isTrue);
+      expect(result.leftOrNull, isA<ValidationFailure>());
+      expect(hiveService.notesBox.isEmpty, isTrue);
+    });
+
+    test('Low-confidence English OCR cannot be published', () async {
+      confidence = 0.64;
+
+      final pipeline = await executePipeline(englishText);
+
+      expect(pipeline.languageStatus, LanguageFilterStatus.invalidNonEnglish);
+      expect(pipeline.isEnglishValid, isFalse);
+
+      final result = await publishUseCase(
+        pipelineResult: pipeline,
+        finalReviewedOcrText: englishText,
+      );
+
+      expect(result.isLeft, isTrue);
+      expect(result.leftOrNull, isA<NonEnglishLanguageFailure>());
+      expect(hiveService.notesBox.isEmpty, isTrue);
     });
   });
 }

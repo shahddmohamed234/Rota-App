@@ -55,3 +55,221 @@
  * - [ ] Ensure zero social login buttons and zero guest access links exist.
  * ============================================================================
  */
+
+import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../../../core/constants/app_colors.dart';
+import '../../../../core/constants/app_strings.dart';
+import '../../../../core/utils/validators.dart';
+import '../../../../core/widgets/rota_primary_button.dart';
+import '../../../../core/widgets/rota_wave_header.dart';
+import '../widgets/auth_text_field.dart';
+import '../../../../core/router/route_names.dart';
+import '../cubit/auth_cubit.dart';
+import '../cubit/auth_state.dart';
+
+class LoginPage extends StatefulWidget {
+  const LoginPage({super.key});
+
+  @override
+  State<LoginPage> createState() => _LoginPageState();
+}
+
+class _LoginPageState extends State<LoginPage> {
+  final _formKey = GlobalKey<FormState>();
+  final _emailController = TextEditingController();
+  final _passwordController = TextEditingController();
+
+  bool _obscurePassword = true;
+
+  void _fillDemoAccount(String email) {
+    _emailController.text = email;
+    _passwordController.text = 'Rota2026!';
+  }
+
+  Future<void> _submitLogin() async {
+    if (!_formKey.currentState!.validate()) return;
+
+    final authCubit = context.read<AuthCubit>();
+
+    if (authCubit.state.status == AuthStatus.loading) return;
+
+    FocusScope.of(context).unfocus();
+
+    await authCubit.login(
+      email: _emailController.text.trim(),
+      password: _passwordController.text,
+    );
+  }
+
+  @override
+  void dispose() {
+    _emailController.dispose();
+    _passwordController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return BlocConsumer<AuthCubit, AuthState>(
+      listener: (context, state) {
+        if (ModalRoute.of(context)?.isCurrent != true) return;
+        if (state.status == AuthStatus.authenticated) {
+          context.go(RouteNames.homePath);
+        } else if (state.status == AuthStatus.error) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(state.errorMessage ?? 'Login failed.')),
+          );
+        }
+      },
+      builder: (context, state) {
+        return Scaffold(
+          backgroundColor: AppColors.scaffoldBackground,
+          body: SafeArea(
+            child: SingleChildScrollView(
+              child: Column(
+                children: [
+                  const RotaWaveHeader(
+                    title: AppStrings.loginTitle,
+                    subtitle: 'Sign in with your university .edu email',
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Card(
+                          color: AppColors.cardSurface,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(20),
+                          ),
+                          child: Padding(
+                            padding: const EdgeInsets.all(20),
+                            child: Form(
+                              key: _formKey,
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  AuthTextField(
+                                    controller: _emailController,
+                                    label: 'University Email',
+                                    hintText: AppStrings.eduEmailHint,
+                                    prefixIcon: Icons.email_outlined,
+                                    showEduBadge: true,
+                                    keyboardType: TextInputType.emailAddress,
+                                    textInputAction: TextInputAction.next,
+                                    validator: Validators.validateEduEmail,
+                                  ),
+                                  const SizedBox(height: 20),
+                                  AuthTextField(
+                                    controller: _passwordController,
+                                    label: 'Password',
+                                    hintText: 'Enter your password',
+                                    prefixIcon: Icons.lock_outline,
+                                    isPassword: true,
+                                    obscureText: _obscurePassword,
+                                    onObscureTextChanged: (value) {
+                                      setState(() {
+                                        _obscurePassword = value;
+                                      });
+                                    },
+                                    validator: Validators.validatePassword,
+                                    textInputAction: TextInputAction.done,
+                                  ),
+                                  Align(
+                                    alignment: Alignment.centerRight,
+                                    child: TextButton(
+                                      onPressed:
+                                          state.status == AuthStatus.loading
+                                          ? null
+                                          : () => context.push(
+                                              RouteNames.forgotPasswordPath,
+                                            ),
+                                      child: const Text('Forgot Password?'),
+                                    ),
+                                  ),
+                                  const SizedBox(height: 12),
+                                  RotaPrimaryButton(
+                                    label: 'Sign In',
+                                    isLoading:
+                                        state.status == AuthStatus.loading,
+                                    onPressed:
+                                        state.status == AuthStatus.loading
+                                        ? null
+                                        : _submitLogin,
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 24),
+                        Card(
+                          color: AppColors.accentTurquoiseSurface,
+                          child: Padding(
+                            padding: const EdgeInsets.all(16),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const Text(
+                                  'Offline Demo Quick-Fill',
+                                  style: TextStyle(
+                                    color: AppColors.primaryNavy,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                                const SizedBox(height: 12),
+                                Wrap(
+                                  spacing: 8,
+                                  runSpacing: 8,
+                                  children: [
+                                    ActionChip(
+                                      label: const Text(
+                                        'Fill Student A (Owner)',
+                                      ),
+                                      onPressed: () => _fillDemoAccount(
+                                        'student.a@rota.edu.tr',
+                                      ),
+                                    ),
+                                    ActionChip(
+                                      label: const Text(
+                                        'Fill Student B (Reviewer)',
+                                      ),
+                                      onPressed: () => _fillDemoAccount(
+                                        'student.b@rota.edu.tr',
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 20),
+                        Wrap(
+                          alignment: WrapAlignment.center,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            const Text("Don't have an account?"),
+                            TextButton(
+                              onPressed: state.status == AuthStatus.loading
+                                  ? null
+                                  : () => context.push(RouteNames.signupPath),
+                              child: const Text('Sign Up'),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+}

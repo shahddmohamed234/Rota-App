@@ -136,6 +136,11 @@ class ObjectionsLocalDataSourceImpl implements ObjectionsLocalDataSource {
 
       final String trimmedSnippet = erroneousSnippet.trim();
       final String trimmedCorrection = proposedCorrection.trim();
+      final String? trimmedExplanation = explanation?.trim();
+      final String? normalizedExplanation =
+          (trimmedExplanation == null || trimmedExplanation.isEmpty)
+              ? null
+              : trimmedExplanation;
 
       // Verify the erroneous snippet is non-empty and exists in the note OCR.
       if (trimmedSnippet.isEmpty ||
@@ -162,6 +167,7 @@ class ObjectionsLocalDataSourceImpl implements ObjectionsLocalDataSource {
         submitterEmail: submitterEmail,
         erroneousSnippet: trimmedSnippet,
         proposedCorrection: trimmedCorrection,
+        explanation: normalizedExplanation,
         status: ObjectionStatus.inReview,
         createdAt: DateTime.now(),
       );
@@ -277,6 +283,7 @@ class ObjectionsLocalDataSourceImpl implements ObjectionsLocalDataSource {
         submitterEmail: objection.submitterEmail,
         erroneousSnippet: objection.erroneousSnippet,
         proposedCorrection: objection.proposedCorrection,
+        explanation: objection.explanation,
         status: approve ? ObjectionStatus.resolved : ObjectionStatus.rejected,
         ownerReviewComment: ownerReviewComment,
         createdAt: objection.createdAt,
