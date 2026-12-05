@@ -48,3 +48,258 @@
  * - [ ] Reload dashboard automatically when `AuthCubit` switches demo accounts.
  * ============================================================================
  */
+
+import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../../../core/constants/app_colors.dart';
+import '../../../../core/router/route_names.dart';
+import '../../../../core/widgets/state_views/empty_state_view.dart';
+import '../../../../core/widgets/state_views/error_state_view.dart';
+import '../../../../core/widgets/state_views/loading_state_view.dart';
+import '../../../auth/domain/entities/user_entity.dart';
+import '../../../auth/presentation/cubit/auth_cubit.dart';
+import '../../../auth/presentation/cubit/auth_state.dart';
+import '../../../courses/domain/entities/course_entity.dart';
+import '../../../courses/domain/entities/note_entity.dart';
+import '../cubit/home_cubit.dart';
+import '../cubit/home_state.dart';
+import '../widgets/course_showcase_card.dart';
+import '../widgets/home_greeting_header.dart';
+import '../widgets/quick_actions_row.dart';
+import '../widgets/recent_note_tile.dart';
+
+class HomeDashboardPage extends StatefulWidget {
+  const HomeDashboardPage({super.key});
+
+  @override
+  State<HomeDashboardPage> createState() => _HomeDashboardPageState();
+}
+
+class _HomeDashboardPageState extends State<HomeDashboardPage> {
+  bool _isLoadingDashboard = false;
+  bool _reloadRequested = false;
+  String? _loadedUserId;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadDashboard();
+  }
+
+  Future<void> _loadDashboard() async {
+    if (_isLoadingDashboard) {
+      _reloadRequested = true;
+      return;
+    }
+
+    _isLoadingDashboard = true;
+
+    try {
+      do {
+        _reloadRequested = false;
+
+        if (!mounted) return;
+
+        final user = context.read<AuthCubit>().state.currentUser;
+
+        if (user == null) {
+          _loadedUserId = null;
+          return;
+        }
+
+        _loadedUserId = null;
+
+        await context.read<HomeCubit>().loadDashboard(currentUserId: user.id);
+
+        if (!mounted) return;
+
+        final activeUser = context.read<AuthCubit>().state.currentUser;
+
+        if (activeUser?.id == user.id) {
+          setState(() {
+            _loadedUserId = user.id;
+          });
+        } else {
+          _reloadRequested = true;
+        }
+      } while (_reloadRequested && mounted);
+    } finally {
+      _isLoadingDashboard = false;
+    }
+  }
+
+  Widget _buildGreetingHeader(UserEntity user, int pendingCount) {
+    return HomeGreetingHeader(
+      user: user,
+      pendingOwnerObjectionsCount: pendingCount,
+      onSearchBarTap: () => context.push(RouteNames.globalSearchPath),
+      onPendingObjectionsTap: () => context.go(RouteNames.objectionsPath),
+    );
+  }
+
+  Widget _buildQuickActions(int pendingCount) {
+    return QuickActionsRow(
+      onUploadTap: () => context.go(RouteNames.uploadPath),
+      onSearchTap: () => context.push(RouteNames.globalSearchPath),
+      onSavedNotesTap: () => context.push(RouteNames.savedNotesPath),
+      onObjectionsTap: () => context.go(RouteNames.objectionsPath),
+      pendingObjectionsCount: pendingCount,
+    );
+  }
+
+  Widget _buildSectionTitle(String title) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 16),
+      child: Text(
+        title,
+        style: const TextStyle(
+          fontSize: 19,
+          fontWeight: FontWeight.bold,
+          color: AppColors.primaryNavy,
+        ),
+      ),
+    );
+  }
+
+  Widget _buildCourseCard(CourseEntity course) {
+    return CourseShowcaseCard(
+      course: course,
+      onTap: () => context.push(RouteNames.courseDetail(course.id)),
+    );
+  }
+
+  Widget _buildRecentNote(NoteEntity note) {
+    return RecentNoteTile(
+      note: note,
+      onTap: () => context.push(RouteNames.noteReader(note.id)),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return BlocListener<AuthCubit, AuthState>(
+      listenWhen: (previous, current) =>
+          previous.currentUser?.id != current.currentUser?.id,
+      listener: (context, state) {
+        _loadedUserId = null;
+        _loadDashboard();
+      },
+      child: BlocBuilder<HomeCubit, HomeState>(
+        builder: (context, state) {
+          final user = context.watch<AuthCubit>().state.currentUser;
+
+          if (user == null) {
+            return const Scaffold(
+              body: EmptyStateView(
+                icon: Icons.person_outline,
+                title: 'No Active Session',
+                message: 'Please sign in to continue.',
+              ),
+            );
+          }
+
+          final isCurrentUser = _loadedUserId == user.id;
+
+          final isLoading =
+              !isCurrentUser ||
+              state.status == HomeStatus.initial ||
+              state.status == HomeStatus.loading;
+
+          final hasError = isCurrentUser && state.status == HomeStatus.error;
+
+          final summary = !isLoading && !hasError ? state.summary : null;
+
+          final pendingCount = summary?.pendingObjectionsOnMyNotesCount ?? 0;
+
+          return Scaffold(
+            backgroundColor: AppColors.scaffoldBackground,
+            body: SafeArea(
+              child: RefreshIndicator(
+                color: AppColors.accentTurquoise,
+                onRefresh: _loadDashboard,
+                child: SingleChildScrollView(
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      _buildGreetingHeader(user, pendingCount),
+                      Padding(
+                        padding: const EdgeInsets.all(16),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            _buildSectionTitle('Quick Actions'),
+                            _buildQuickActions(pendingCount),
+                            if (isLoading)
+                              const LoadingStateView(
+                                message: 'Loading your dashboard...',
+                              )
+                            else if (hasError)
+                              ErrorStateView(
+                                message:
+                                    state.errorMessage ??
+                                    'Unable to load dashboard.',
+                                onRetry: _loadDashboard,
+                              )
+                            else if (summary == null)
+                              EmptyStateView(
+                                title: 'Dashboard Unavailable',
+                                message: 'Refresh to load your dashboard.',
+                                actionLabel: 'Refresh',
+                                onActionPressed: _loadDashboard,
+                              )
+                            else ...[
+                              _buildSectionTitle('Featured Courses'),
+                              if (summary.featuredCourses.isEmpty)
+                                const EmptyStateView(
+                                  icon: Icons.school_outlined,
+                                  title: 'No Featured Courses',
+                                  message:
+                                      'Available courses will appear here.',
+                                )
+                              else
+                                SizedBox(
+                                  height: 220,
+                                  child: ListView.separated(
+                                    scrollDirection: Axis.horizontal,
+                                    itemCount: summary.featuredCourses.length,
+                                    separatorBuilder: (context, index) =>
+                                        const SizedBox(width: 12),
+                                    itemBuilder: (context, index) =>
+                                        _buildCourseCard(
+                                          summary.featuredCourses[index],
+                                        ),
+                                  ),
+                                ),
+                              _buildSectionTitle(
+                                'Recently Verified English Notes',
+                              ),
+                              if (summary.recentNotes.isEmpty)
+                                const EmptyStateView(
+                                  icon: Icons.description_outlined,
+                                  title: 'No Recent Notes',
+                                  message: 'Verified English notes will appear here.',
+                                )
+                              else
+                                for (final note in summary.recentNotes)
+                                  Padding(
+                                    padding: const EdgeInsets.only(bottom: 12),
+                                    child: _buildRecentNote(note),
+                                  ),
+                            ],
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+}

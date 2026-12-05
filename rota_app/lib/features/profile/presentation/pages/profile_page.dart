@@ -53,3 +53,431 @@
  * - [ ] Implement `ProfilePage` with `ProfileInfoCard`, `DemoAccountSwitcherCard`, and all 6 `SettingsMenuTile` items.
  * ============================================================================
  */
+
+import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../../../core/config/app_config.dart';
+import '../../../../core/constants/app_colors.dart';
+import '../../../../core/constants/app_dimensions.dart';
+import '../../../../core/router/route_names.dart';
+import '../../../../core/widgets/rota_wave_header.dart';
+import '../../../auth/presentation/cubit/auth_cubit.dart';
+import '../../../auth/presentation/cubit/auth_state.dart';
+import '../cubit/profile_cubit.dart';
+import '../cubit/profile_state.dart';
+import '../widgets/demo_account_switcher_card.dart';
+import '../widgets/profile_info_card.dart';
+import '../widgets/settings_menu_tile.dart';
+
+class ProfilePage extends StatefulWidget {
+  const ProfilePage({super.key});
+
+  @override
+  State<ProfilePage> createState() => _ProfilePageState();
+}
+
+class _ProfilePageState extends State<ProfilePage> {
+  bool _isLoadingProfile = false;
+  bool _reloadRequested = false;
+  bool _isAuthActionInProgress = false;
+  bool _isNavigating = false;
+
+  String? _loadedUserId;
+
+  String? get _currentUserId => context.read<AuthCubit>().state.currentUser?.id;
+
+  bool _isDemoAccount(String userId) {
+    return userId == AppConfig.demoStudentAId ||
+        userId == AppConfig.demoStudentBId;
+  }
+
+  bool get _isProfileCubitBusy {
+    final status = context.read<ProfileCubit>().state.status;
+
+    return status == ProfileStatus.loading || status == ProfileStatus.updating;
+  }
+
+  bool get _canAct {
+    final authState = context.read<AuthCubit>().state;
+
+    return authState.currentUser != null &&
+        !authState.isLoading &&
+        !_isAuthActionInProgress &&
+        !_isLoadingProfile &&
+        !_isProfileCubitBusy &&
+        !_isNavigating;
+  }
+
+  @override
+  void initState() {
+    super.initState();
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        _loadProfile();
+      }
+    });
+  }
+
+  Future<void> _loadProfile() async {
+    if (!mounted) return;
+
+    if (_isLoadingProfile || _isProfileCubitBusy) {
+      _reloadRequested = true;
+      return;
+    }
+
+    setState(() {
+      _isLoadingProfile = true;
+      _loadedUserId = null;
+    });
+
+    try {
+      do {
+        _reloadRequested = false;
+
+        final userId = _currentUserId;
+
+        if (userId == null) break;
+
+        await context.read<ProfileCubit>().loadProfileData(userId: userId);
+
+        if (!mounted) return;
+
+        if (_currentUserId == userId) {
+          _loadedUserId = userId;
+        } else {
+          _loadedUserId = null;
+          _reloadRequested = true;
+        }
+      } while (_reloadRequested && mounted);
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isLoadingProfile = false;
+        });
+      }
+    }
+  }
+
+  Future<void> _switchAccount(String targetUserId) async {
+    if (!_canAct) return;
+
+    final authCubit = context.read<AuthCubit>();
+    final currentUser = authCubit.state.currentUser;
+
+    if (currentUser == null ||
+        currentUser.id == targetUserId ||
+        !_isDemoAccount(currentUser.id) ||
+        !_isDemoAccount(targetUserId) ||
+        !authCubit.state.demoAccounts.any(
+          (account) => account.id == targetUserId,
+        )) {
+      return;
+    }
+
+    setState(() {
+      _isAuthActionInProgress = true;
+      _loadedUserId = null;
+    });
+
+    try {
+      await authCubit.switchDemoAccount(targetUserId);
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isAuthActionInProgress = false;
+        });
+
+        await _loadProfile();
+      }
+    }
+  }
+
+  Future<void> _logout() async {
+    if (!_canAct) return;
+
+    final authCubit = context.read<AuthCubit>();
+
+    setState(() {
+      _isAuthActionInProgress = true;
+    });
+
+    try {
+      await authCubit.logout();
+
+      // AuthGuard handles redirection after successful logout.
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isAuthActionInProgress = false;
+        });
+      }
+    }
+  }
+
+  Future<void> _openSettings(String route) async {
+    if (!_canAct) return;
+
+    setState(() {
+      _isNavigating = true;
+    });
+
+    try {
+      await context.push(route);
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isNavigating = false;
+        });
+
+        await _loadProfile();
+      }
+    }
+  }
+
+  void _showMessage(String message, {bool isError = false}) {
+    if (!mounted || ModalRoute.of(context)?.isCurrent != true) {
+      return;
+    }
+
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          backgroundColor: isError
+              ? AppColors.errorRed
+              : AppColors.accentTurquoise,
+          content: Text(
+            message,
+            style: TextStyle(
+              color: isError ? Colors.white : AppColors.primaryNavy,
+            ),
+          ),
+        ),
+      );
+  }
+
+  Widget _buildSettingsMenu({
+    required int? unreadCount,
+    required bool notificationLoadFailed,
+  }) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: AppDimensions.spaceSM,
+      children: [
+        Text(
+          'Account Settings',
+          style: Theme.of(context).textTheme.titleLarge?.copyWith(
+            color: AppColors.primaryNavy,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+        SettingsMenuTile(
+          icon: Icons.person_outline,
+          title: 'Edit Student Profile',
+          onTap: () => _openSettings(RouteNames.editProfilePath),
+        ),
+        SettingsMenuTile(
+          icon: Icons.lock_outline,
+          title: 'Change Password (SHA-256)',
+          onTap: () => _openSettings(RouteNames.changePasswordPath),
+        ),
+        SettingsMenuTile(
+          icon: Icons.notifications_outlined,
+          title: 'Local Notifications',
+          subtitle: notificationLoadFailed
+              ? 'Notification count unavailable'
+              : null,
+          badgeCount: unreadCount,
+          onTap: () => _openSettings(RouteNames.notificationsPath),
+        ),
+        SettingsMenuTile(
+          icon: Icons.bookmarks_outlined,
+          title: 'Saved Lecture Notes',
+          onTap: () => _openSettings(RouteNames.savedNotesPath),
+        ),
+        SettingsMenuTile(
+          icon: Icons.info_outline,
+          title: 'About ROTA System',
+          onTap: () => _openSettings(RouteNames.aboutRotaPath),
+        ),
+        SettingsMenuTile(
+          icon: Icons.logout,
+          title: 'Log Out',
+          isDestructive: true,
+          onTap: _logout,
+        ),
+      ],
+    );
+  }
+
+  Widget _buildProfile(AuthState authState, ProfileState profileState) {
+    final currentUser = authState.currentUser;
+
+    if (authState.isLoading || _isAuthActionInProgress) {
+      return const Center(child: CircularProgressIndicator());
+    }
+
+    if (currentUser == null) {
+      return const Center(child: Text('No active student session.'));
+    }
+
+    final profileBusy =
+        profileState.status == ProfileStatus.loading ||
+        profileState.status == ProfileStatus.updating;
+
+    final isBusy = _isLoadingProfile || profileBusy || _isNavigating;
+
+    final notificationLoadFailed = profileState.status == ProfileStatus.error;
+
+    final notificationsReady =
+        _loadedUserId == currentUser.id &&
+        !_isLoadingProfile &&
+        !profileBusy &&
+        !notificationLoadFailed;
+
+    final int? unreadCount = notificationsReady
+        ? profileState.notifications
+              .where(
+                (notification) =>
+                    notification.recipientUserId == currentUser.id &&
+                    !notification.isRead,
+              )
+              .length
+        : null;
+
+    final demoAccounts = authState.demoAccounts
+        .where((account) => _isDemoAccount(account.id))
+        .toList();
+
+    return RefreshIndicator(
+      onRefresh: _loadProfile,
+      child: SingleChildScrollView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        child: Column(
+          children: [
+            const RotaWaveHeader(
+              title: 'Student Profile',
+              subtitle: 'Manage your .edu account & offline demo session',
+            ),
+            if (_isLoadingProfile || profileBusy)
+              const LinearProgressIndicator(),
+            Padding(
+              padding: const EdgeInsets.all(AppDimensions.spaceMD),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: AppDimensions.spaceMD,
+                children: [
+                  AbsorbPointer(
+                    absorbing: isBusy,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      spacing: AppDimensions.spaceMD,
+                      children: [
+                        ProfileInfoCard(
+                          user: currentUser,
+                          onEditTap: () =>
+                              _openSettings(RouteNames.editProfilePath),
+                        ),
+                        if (_isDemoAccount(currentUser.id))
+                          DemoAccountSwitcherCard(
+                            currentUser: currentUser,
+                            availableDemoAccounts: demoAccounts,
+                            onSwitchAccount: _switchAccount,
+                          ),
+                        _buildSettingsMenu(
+                          unreadCount: unreadCount,
+                          notificationLoadFailed: notificationLoadFailed,
+                        ),
+                      ],
+                    ),
+                  ),
+                  if (notificationLoadFailed && !isBusy)
+                    Column(
+                      children: [
+                        Text(
+                          profileState.errorMessage ??
+                              'Unable to load profile notifications.',
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(color: AppColors.errorRed),
+                        ),
+                        TextButton(
+                          onPressed: _loadProfile,
+                          child: const Text('Retry'),
+                        ),
+                      ],
+                    ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return BlocListener<ProfileCubit, ProfileState>(
+      listener: (context, state) {
+        final isBusy =
+            state.status == ProfileStatus.loading ||
+            state.status == ProfileStatus.updating;
+
+        if (_reloadRequested &&
+            !_isLoadingProfile &&
+            !_isNavigating &&
+            !_isAuthActionInProgress &&
+            !isBusy &&
+            ModalRoute.of(context)?.isCurrent == true) {
+          _loadProfile();
+        }
+      },
+      child: BlocConsumer<AuthCubit, AuthState>(
+        listenWhen: (previous, current) =>
+            previous.currentUser?.id != current.currentUser?.id ||
+            previous.infoMessage != current.infoMessage ||
+            previous.errorMessage != current.errorMessage ||
+            previous.status != current.status,
+        listener: (context, state) {
+          final userId = state.currentUser?.id;
+
+          if (userId != _loadedUserId && !state.isLoading) {
+            setState(() {
+              _loadedUserId = null;
+            });
+
+            if (userId != null && !_isAuthActionInProgress) {
+              _loadProfile();
+            }
+          }
+
+          if (state.status == AuthStatus.authenticated &&
+              state.infoMessage != null &&
+              _isAuthActionInProgress) {
+            _showMessage(state.infoMessage!);
+          }
+
+          if (state.status == AuthStatus.error &&
+              state.errorMessage != null &&
+              _isAuthActionInProgress) {
+            _showMessage(state.errorMessage!, isError: true);
+          }
+        },
+        builder: (context, authState) {
+          return BlocBuilder<ProfileCubit, ProfileState>(
+            builder: (context, profileState) {
+              return Scaffold(
+                backgroundColor: AppColors.scaffoldBackground,
+                body: SafeArea(child: _buildProfile(authState, profileState)),
+              );
+            },
+          );
+        },
+      ),
+    );
+  }
+}

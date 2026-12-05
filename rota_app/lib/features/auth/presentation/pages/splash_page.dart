@@ -42,3 +42,115 @@
  * - [ ] Bind `BlocListener<AuthCubit, AuthState>` to route to Onboarding, Login, or Home.
  * ============================================================================
  */
+
+import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../../../core/constants/app_colors.dart';
+import '../../../../core/di/injection_container.dart';
+import '../../../../core/router/route_names.dart';
+import '../../../../core/services/local_perferences_service.dart';
+import '../cubit/auth_cubit.dart';
+import '../cubit/auth_state.dart';
+
+class SplashPage extends StatefulWidget {
+  const SplashPage({super.key});
+
+  @override
+  State<SplashPage> createState() => _SplashPageState();
+}
+
+class _SplashPageState extends State<SplashPage> {
+  bool _hasNavigated = false;
+
+  @override
+  void initState() {
+    super.initState();
+
+    // Session checking is already performed during DI initialization.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+
+      _handleAuthState(context.read<AuthCubit>().state);
+    });
+  }
+
+  void _handleAuthState(AuthState state) {
+    if (!mounted || _hasNavigated) return;
+
+    if (state.status == AuthStatus.authenticated) {
+      _hasNavigated = true;
+      context.go(RouteNames.homePath);
+      return;
+    }
+
+    if (state.status == AuthStatus.unauthenticated ||
+        state.status == AuthStatus.error) {
+      final preferences = sl<LocalPreferencesService>();
+
+      _hasNavigated = true;
+
+      context.go(
+        preferences.isOnboarded
+            ? RouteNames.loginPath
+            : RouteNames.onboardingPath,
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return BlocListener<AuthCubit, AuthState>(
+      listener: (context, state) => _handleAuthState(state),
+      child: Scaffold(
+        body: Container(
+          width: double.infinity,
+          height: double.infinity,
+          decoration: const BoxDecoration(
+            gradient: AppColors.navyTurquoiseGradient,
+          ),
+          child: const SafeArea(
+            child: Center(
+              child: SingleChildScrollView(
+                padding: EdgeInsets.all(24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      Icons.explore_outlined,
+                      size: 100,
+                      color: AppColors.accentTurquoise,
+                    ),
+                    SizedBox(height: 24),
+                    Text(
+                      'ROTA',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 48,
+                        fontWeight: FontWeight.bold,
+                        letterSpacing: 6,
+                        color: AppColors.textOnNavy,
+                      ),
+                    ),
+                    SizedBox(height: 8),
+                    Text(
+                      'Student Notes System',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 18,
+                        color: AppColors.accentTurquoiseLight,
+                      ),
+                    ),
+                    SizedBox(height: 48),
+                    CircularProgressIndicator(color: AppColors.accentTurquoise),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
