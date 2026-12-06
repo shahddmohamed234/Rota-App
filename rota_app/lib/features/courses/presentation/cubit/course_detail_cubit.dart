@@ -281,7 +281,7 @@ class CourseDetailCubit extends Cubit<CourseDetailState> {
       ),
       (DiscussionPostEntity newPost) {
         final List<DiscussionPostEntity> updatedDiscussions =
-            <DiscussionPostEntity>[newPost, ...state.discussions];
+            <DiscussionPostEntity>[newPost, ...state.discussions, newPost];
         emit(
           state.copyWith(
             status: CourseDetailStatus.loaded,

@@ -3,7 +3,7 @@ import '../config/app_config.dart';
 enum NoteFileType {
   handwrittenImage(
     label: 'Handwritten Image',
-    extensions: AppConfig.allAllowedExtensions,
+    extensions: AppConfig.allowedImageExtensions,
   ),
   pdfDocument(
     label: 'PDF Document',

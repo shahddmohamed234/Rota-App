@@ -73,20 +73,21 @@ class ObjectionsLocalDataSourceImpl implements ObjectionsLocalDataSource {
                 ObjectionModel.fromMap(raw as Map<dynamic, dynamic>),
           )
           .where((ObjectionModel o) {
-        if (statusFilter != null && o.status != statusFilter) {
-          return false;
-        }
-        if (noteIdFilter != null && o.noteId != noteIdFilter) {
-          return false;
-        }
-        if (submitterId != null && o.submitterId != submitterId) {
-          return false;
-        }
-        if (noteOwnerId != null && o.noteOwnerId != noteOwnerId) {
-          return false;
-        }
-        return true;
-      }).toList();
+            if (statusFilter != null && o.status != statusFilter) {
+              return false;
+            }
+            if (noteIdFilter != null && o.noteId != noteIdFilter) {
+              return false;
+            }
+            if (submitterId != null && o.submitterId != submitterId) {
+              return false;
+            }
+            if (noteOwnerId != null && o.noteOwnerId != noteOwnerId) {
+              return false;
+            }
+            return true;
+          })
+          .toList();
 
       objections.sort(
         (ObjectionModel a, ObjectionModel b) =>
@@ -109,9 +110,7 @@ class ObjectionsLocalDataSourceImpl implements ObjectionsLocalDataSource {
     } on RotaAppException {
       rethrow;
     } catch (e) {
-      throw LocalCacheException(
-        'Failed to load objection $objectionId: $e',
-      );
+      throw LocalCacheException('Failed to load objection $objectionId: $e');
     }
   }
 
@@ -131,16 +130,23 @@ class ObjectionsLocalDataSourceImpl implements ObjectionsLocalDataSource {
       if (rawNote == null) {
         throw LocalCacheException('Note not found: $noteId');
       }
-      final NoteModel note =
-          NoteModel.fromMap(rawNote as Map<dynamic, dynamic>);
+      final NoteModel note = NoteModel.fromMap(
+        rawNote as Map<dynamic, dynamic>,
+      );
+
+      if(submitterId == note.ownerId){
+        throw const UnauthorizedObjectionApprovalException(
+          'You cannot submit an OCR objection on your own note.',
+        );
+      }
 
       final String trimmedSnippet = erroneousSnippet.trim();
       final String trimmedCorrection = proposedCorrection.trim();
       final String? trimmedExplanation = explanation?.trim();
       final String? normalizedExplanation =
           (trimmedExplanation == null || trimmedExplanation.isEmpty)
-              ? null
-              : trimmedExplanation;
+          ? null
+          : trimmedExplanation;
 
       // Verify the erroneous snippet is non-empty and exists in the note OCR.
       if (trimmedSnippet.isEmpty ||
@@ -152,8 +158,7 @@ class ObjectionsLocalDataSourceImpl implements ObjectionsLocalDataSource {
       }
 
       // Create and persist the objection.
-      final String objectionId =
-          'obj_${DateTime.now().millisecondsSinceEpoch}';
+      final String objectionId = 'obj_${DateTime.now().millisecondsSinceEpoch}';
       final ObjectionModel objection = ObjectionModel(
         id: objectionId,
         noteId: note.id,
@@ -204,12 +209,11 @@ class ObjectionsLocalDataSourceImpl implements ObjectionsLocalDataSource {
       final ObjectionModel objection = await getObjectionById(objectionId);
       final dynamic rawNote = _hiveService.notesBox.get(objection.noteId);
       if (rawNote == null) {
-        throw LocalCacheException(
-          'Note not found: ${objection.noteId}',
-        );
+        throw LocalCacheException('Note not found: ${objection.noteId}');
       }
-      final NoteModel note =
-          NoteModel.fromMap(rawNote as Map<dynamic, dynamic>);
+      final NoteModel note = NoteModel.fromMap(
+        rawNote as Map<dynamic, dynamic>,
+      );
 
       // 2. Only the note owner may review.
       if (actingUserId != note.ownerId) {
@@ -261,8 +265,7 @@ class ObjectionsLocalDataSourceImpl implements ObjectionsLocalDataSource {
           detectedLanguageCode: note.detectedLanguageCode,
           languageConfidence: note.languageConfidence,
           languageStatus: note.languageStatus,
-          appliedObjectionPatchesCount:
-              note.appliedObjectionPatchesCount + 1,
+          appliedObjectionPatchesCount: note.appliedObjectionPatchesCount + 1,
           createdAt: note.createdAt,
           updatedAt: reviewedAt,
         );
@@ -328,8 +331,7 @@ class ObjectionsLocalDataSourceImpl implements ObjectionsLocalDataSource {
     String? relatedNoteId,
     String? relatedObjectionId,
   }) async {
-    final String notifId =
-        'notif_${DateTime.now().millisecondsSinceEpoch}';
+    final String notifId = 'notif_${DateTime.now().millisecondsSinceEpoch}';
     final LocalNotificationModel notification = LocalNotificationModel(
       id: notifId,
       recipientUserId: recipientUserId,

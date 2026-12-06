@@ -24,7 +24,7 @@ abstract final class DateTimeHelper {
   static String formatDateWithTime(DateTime date) {
     final String hour = _twoDigits(date.hour);
     final String minute = _twoDigits(date.minute);
-    return '${formatDateWithTime(date)} • $hour:$minute';
+    return '${formatShortDate(date)} • $hour:$minute';
   }
 
   static String formatRelativeTime(DateTime date, {DateTime? now}) {
@@ -58,7 +58,7 @@ abstract final class DateTimeHelper {
     if (hour >= 18 && hour <= 21) {
       return 'Good Evening';
     }
-    return 'Happ Studying';
+    return 'Happy Studying';
   }
 
   static String _twoDigits(int value) => value.toString().padLeft(2, '0');

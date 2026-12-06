@@ -250,7 +250,10 @@ class _GlobalSearchResultsPageState extends State<GlobalSearchResultsPage> {
               note: item.note,
               matchedOcrSnippet: item.matchedSnippetPreview,
               matchQuery: _searchQuery,
-              onTap: () => context.push(RouteNames.noteReader(item.note.id)),
+              onTap: () => context.push(
+                RouteNames.noteReader(item.note.id),
+                extra: _searchQuery,
+              ),
             ),
           ),
       ],

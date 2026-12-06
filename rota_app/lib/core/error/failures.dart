@@ -55,7 +55,7 @@ abstract class Failure extends Equatable {
 class LocalStorageFailure extends Failure {
   const LocalStorageFailure(
     super.message, {
-    super.code = 'LOCAL_STORAGE_FAİLURE',
+    super.code = 'LOCAL_STORAGE_FAILURE',
   });
 }
 

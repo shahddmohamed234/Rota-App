@@ -177,7 +177,8 @@ class _SubmitObjectionPageState extends State<SubmitObjectionPage> {
         note == null ||
         note.id != widget.noteId ||
         user == null ||
-        user.id != _formUserId) {
+        user.id != _formUserId ||
+        note.isOwnedBy(user.id)) {
       return;
     }
 
@@ -422,6 +423,21 @@ class _SubmitObjectionPageState extends State<SubmitObjectionPage> {
       );
     }
 
+    if (note.isOwnedBy(user.id)) {
+      return EmptyStateView(
+        icon: Icons.lock_outline,
+        title: 'Cannot Object to Your Own Note',
+        message: 'As the Note Owner, you cannot submit an OCR objection on your own note.',
+        actionLabel: 'Go Back',
+        onActionPressed: () {
+          if (context.canPop()) {
+            context.pop();
+          } else {
+            context.go(RouteNames.objectionsPath);
+          }
+        },
+      );
+    }
     final disabled =
         _isSubmitting || _hasNavigated || _isActionInProgress(state);
 

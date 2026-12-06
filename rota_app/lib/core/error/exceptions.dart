@@ -36,7 +36,7 @@ class FileSizeLimitExceededException extends RotaAppException {
   const FileSizeLimitExceededException(
     super.message, {
     required this.actualBytes,
-    super.code = ' FILE_SIZE_LIMIT_EXCEEDED',
+    super.code = 'FILE_SIZE_LIMIT_EXCEEDED',
   });
 
   @override

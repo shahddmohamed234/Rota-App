@@ -168,6 +168,7 @@ class AuthLocalDataSourceImpl implements AuthLocalDataSource {
 
       await _hiveService.usersBox.put(newUser.id, newUser.toMap());
       await _preferencesService.setCurrentUserId(newUser.id);
+      await _preferencesService.setOnboarded(true);
       return newUser;
     } on RotaAppException {
       rethrow;

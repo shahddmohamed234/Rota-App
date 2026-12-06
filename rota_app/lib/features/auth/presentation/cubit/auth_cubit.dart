@@ -306,6 +306,7 @@ class AuthCubit extends Cubit<AuthState> {
   }
 
   /// Switches the active session to the seeded demo account [targetUserId].
+/// Switches the active session to the seeded demo account [targetUserId].
   Future<void> switchDemoAccount(String targetUserId) async {
     emit(
       state.copyWith(
@@ -318,21 +319,32 @@ class AuthCubit extends Cubit<AuthState> {
     final Either<Failure, UserEntity> result =
         await getCurrentUserUseCase.switchDemoAccount(targetUserId);
 
-    result.fold(
-      (Failure failure) => emit(
-        state.copyWith(
-          status: AuthStatus.error,
-          errorMessage: failure.message,
-        ),
-      ),
-      (UserEntity user) => emit(
-        state.copyWith(
-          status: AuthStatus.authenticated,
-          currentUser: user,
-          clearErrorMessage: true,
-          infoMessage: 'Switched active demo account to ${user.fullName}',
-        ),
-      ),
+    await result.fold(
+      (Failure failure) async {
+        emit(
+          state.copyWith(
+            status: AuthStatus.error,
+            errorMessage: failure.message,
+          ),
+        );
+      },
+      (UserEntity user) async {
+        final Either<Failure, List<UserEntity>> accountsResult =
+            await getCurrentUserUseCase.getDemoAccounts();
+        final List<UserEntity> demoAccounts = accountsResult.fold(
+          (_) => state.demoAccounts,
+          (List<UserEntity> accounts) => accounts,
+        );
+        emit(
+          state.copyWith(
+            status: AuthStatus.authenticated,
+            currentUser: user,
+            demoAccounts: demoAccounts,
+            clearErrorMessage: true,
+            infoMessage: 'Switched active demo account to ${user.fullName}',
+          ),
+        );
+      },
     );
   }
 
