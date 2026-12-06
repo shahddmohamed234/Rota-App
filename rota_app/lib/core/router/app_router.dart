@@ -3,7 +3,33 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../features/auth/presentation/pages/forgot_password_page.dart';
+import '../../features/auth/presentation/pages/login_page.dart';
+import '../../features/auth/presentation/pages/onboarding_page.dart';
+import '../../features/auth/presentation/pages/signup_page.dart';
+import '../../features/auth/presentation/pages/splash_page.dart';
+import '../../features/courses/presentation/pages/course_detail_page.dart';
+import '../../features/courses/presentation/pages/courses_catalog_page.dart';
+import '../../features/courses/presentation/pages/note_detail_reader_page.dart';
+import '../../features/courses/presentation/pages/saved_notes_page.dart';
+import '../../features/home/presentation/pages/global_search_results_page.dart';
+import '../../features/home/presentation/pages/home_dashboard_page.dart';
+import '../../features/note_upload/presentation/pages/english_filter_result_page.dart';
+import '../../features/note_upload/presentation/pages/ocr_processing_page.dart';
+import '../../features/note_upload/presentation/pages/ocr_split_review_page.dart';
+import '../../features/note_upload/presentation/pages/upload_note_page.dart';
+import '../../features/note_upload/presentation/pages/upload_sucess_page.dart';
+import '../../features/objections/presentation/pages/objection_confirmation_page.dart';
+import '../../features/objections/presentation/pages/objection_review_detail_page.dart';
+import '../../features/objections/presentation/pages/objections_hub_page.dart';
+import '../../features/objections/presentation/pages/submit_objection_page.dart';
+import '../../features/profile/presentation/pages/about_rota_page.dart';
+import '../../features/profile/presentation/pages/change_password_page.dart';
+import '../../features/profile/presentation/pages/edit_profile_page.dart';
+import '../../features/profile/presentation/pages/notifications_page.dart';
+import '../../features/profile/presentation/pages/profile_page.dart';
 import '../widgets/main_scaffold_shell.dart';
+import '../widgets/state_views/error_state_view.dart';
 import 'auth_guard.dart';
 import 'route_names.dart';
 
@@ -46,33 +72,32 @@ class AppRouter {
         path: RouteNames.splashPath,
         name: RouteNames.splashName,
         builder: (BuildContext context, GoRouterState state) =>
-            const _PlaceholderRoutePage(title: 'Splash'),
+            const SplashPage(),
       ),
       GoRoute(
         path: RouteNames.onboardingPath,
         name: RouteNames.onboardingName,
         builder: (BuildContext context, GoRouterState state) =>
-            const _PlaceholderRoutePage(title: 'Onboarding'),
+            const OnboardingPage(),
       ),
       GoRoute(
         path: RouteNames.loginPath,
         name: RouteNames.loginName,
         builder: (BuildContext context, GoRouterState state) =>
-            const _PlaceholderRoutePage(title: 'Login'),
+            const LoginPage(),
       ),
       GoRoute(
         path: RouteNames.signupPath,
         name: RouteNames.signupName,
         builder: (BuildContext context, GoRouterState state) =>
-            const _PlaceholderRoutePage(title: 'Sign Up'),
+            const SignupPage(),
       ),
       GoRoute(
         path: RouteNames.forgotPasswordPath,
         name: RouteNames.forgotPasswordName,
         builder: (BuildContext context, GoRouterState state) =>
-            const _PlaceholderRoutePage(title: 'Forgot Password'),
+            const ForgotPasswordPage(),
       ),
-
       ShellRoute(
         navigatorKey: _shellNavigatorKey,
         builder: (BuildContext context, GoRouterState state, Widget child) {
@@ -86,176 +111,151 @@ class AppRouter {
             path: RouteNames.homePath,
             name: RouteNames.homeName,
             builder: (BuildContext context, GoRouterState state) =>
-                const _PlaceholderRoutePage(title: 'Home Dashboard'),
+                const HomeDashboardPage(),
           ),
           GoRoute(
             path: RouteNames.globalSearchPath,
             name: RouteNames.globalSearchName,
             builder: (BuildContext context, GoRouterState state) =>
-                const _PlaceholderRoutePage(title: 'Global Search'),
+                GlobalSearchResultsPage(
+                  initialQuery: state.extra is String
+                      ? state.extra as String
+                      : state.uri.queryParameters['q'],
+                ),
           ),
-
           GoRoute(
             path: RouteNames.coursesPath,
             name: RouteNames.coursesName,
             builder: (BuildContext context, GoRouterState state) =>
-                const _PlaceholderRoutePage(title: 'Courses Catalog'),
+                const CoursesCatalogPage(),
           ),
           GoRoute(
             path: RouteNames.coursesDetailPath,
             name: RouteNames.courseDetailName,
             builder: (BuildContext context, GoRouterState state) =>
-                _PlaceholderRoutePage(
-                  title: 'Course Detail',
-                  subtitle: 'courseId: ${state.pathParameters['courseId']}',
+                CourseDetailPage(
+                  courseId: state.pathParameters['courseId'] ?? '',
                 ),
           ),
           GoRoute(
             path: RouteNames.noteDetailReaderPath,
             name: RouteNames.noteDetailReaderName,
             builder: (BuildContext context, GoRouterState state) =>
-                _PlaceholderRoutePage(
-                  title: 'Note Detail Reader',
-                  subtitle: 'noteId: ${state.pathParameters['noteId']}',
+                NoteDetailReaderPage(
+                  noteId: state.pathParameters['noteId'] ?? '',
+                  highlightQuery: state.extra is String
+                      ? state.extra as String
+                      : state.uri.queryParameters['q'],
                 ),
           ),
           GoRoute(
             path: RouteNames.savedNotesPath,
             name: RouteNames.savedNotesName,
             builder: (BuildContext context, GoRouterState state) =>
-                const _PlaceholderRoutePage(title: 'Saved Notes'),
+                const SavedNotesPage(),
           ),
-
           GoRoute(
             path: RouteNames.uploadPath,
             name: RouteNames.uploadName,
             builder: (BuildContext context, GoRouterState state) =>
-                const _PlaceholderRoutePage(title: 'Upload Note'),
+                const UploadNotePage(),
           ),
           GoRoute(
             path: RouteNames.ocrProcessingPath,
             name: RouteNames.ocrProcessingName,
             builder: (BuildContext context, GoRouterState state) =>
-                const _PlaceholderRoutePage(title: 'OCR Processing'),
+                const OcrProcessingPage(),
           ),
           GoRoute(
             path: RouteNames.englishFilterResultPath,
             name: RouteNames.englishFilterResultName,
             builder: (BuildContext context, GoRouterState state) =>
-                const _PlaceholderRoutePage(title: 'English Filter Result'),
+                const EnglishFilterResultPage(),
           ),
           GoRoute(
             path: RouteNames.ocrSplitReviewPath,
             name: RouteNames.ocrSplitReviewName,
             builder: (BuildContext context, GoRouterState state) =>
-                const _PlaceholderRoutePage(title: 'OCR Split Review'),
+                const OcrSplitReviewPage(),
           ),
           GoRoute(
             path: RouteNames.uploadSuccessPath,
             name: RouteNames.uploadSuccessName,
             builder: (BuildContext context, GoRouterState state) =>
-                const _PlaceholderRoutePage(title: 'Upload Success'),
+                const UploadSuccessPage(),
           ),
-
           GoRoute(
             path: RouteNames.objectionsPath,
             name: RouteNames.objectionsName,
             builder: (BuildContext context, GoRouterState state) =>
-                const _PlaceholderRoutePage(title: 'Objections Hub'),
+                const ObjectionsHubPage(),
           ),
           GoRoute(
             path: RouteNames.submitObjectionPath,
             name: RouteNames.submitObjectionName,
             builder: (BuildContext context, GoRouterState state) =>
-                _PlaceholderRoutePage(
-                  title: 'Submit Objection',
-                  subtitle: 'noteId: ${state.pathParameters['noteId']}',
+                SubmitObjectionPage(
+                  noteId: state.pathParameters['noteId'] ?? '',
+                  initialErroneousSnippet: state.extra is String
+                      ? state.extra as String
+                      : null,
                 ),
           ),
           GoRoute(
             path: RouteNames.objectionReviewDetailPath,
             name: RouteNames.objectionReviewDetailName,
             builder: (BuildContext context, GoRouterState state) =>
-                _PlaceholderRoutePage(
-                  title: 'Objection Review Detail',
-                  subtitle:
-                      'objectionId: ${state.pathParameters['objectionId']}',
+                ObjectionReviewDetailPage(
+                  objectionId: state.pathParameters['objectionId'] ?? '',
                 ),
           ),
           GoRoute(
             path: RouteNames.objectionConfirmationPath,
             name: RouteNames.objectionConfirmationName,
             builder: (BuildContext context, GoRouterState state) =>
-                const _PlaceholderRoutePage(title: 'Objection Confirmation'),
+                const ObjectionConfirmationPage(),
           ),
-
           GoRoute(
             path: RouteNames.profilePath,
             name: RouteNames.profileName,
             builder: (BuildContext context, GoRouterState state) =>
-                const _PlaceholderRoutePage(title: 'Profile'),
+                const ProfilePage(),
           ),
           GoRoute(
             path: RouteNames.editProfilePath,
             name: RouteNames.editProfileName,
             builder: (BuildContext context, GoRouterState state) =>
-                const _PlaceholderRoutePage(title: 'Edit Profile'),
+                const EditProfilePage(),
           ),
           GoRoute(
             path: RouteNames.changePasswordPath,
             name: RouteNames.changePasswordName,
             builder: (BuildContext context, GoRouterState state) =>
-                const _PlaceholderRoutePage(title: 'Change Password'),
+                const ChangePasswordPage(),
           ),
           GoRoute(
             path: RouteNames.notificationsPath,
             name: RouteNames.notificationsName,
             builder: (BuildContext context, GoRouterState state) =>
-                const _PlaceholderRoutePage(title: 'Notifications'),
+                const NotificationsPage(),
           ),
           GoRoute(
             path: RouteNames.aboutRotaPath,
             name: RouteNames.aboutRotaName,
             builder: (BuildContext context, GoRouterState state) =>
-                const _PlaceholderRoutePage(title: 'About ROTA'),
+                const AboutRotaPage(),
           ),
         ],
       ),
     ],
-    errorBuilder: (BuildContext context, GoRouterState state) =>
-        _PlaceholderRoutePage(
-          title: 'Route Not Found',
-          subtitle: state.uri.toString(),
-        ),
-  );
-}
-
-class _PlaceholderRoutePage extends StatelessWidget {
-  const _PlaceholderRoutePage({required this.title, this.subtitle});
-
-  final String title;
-  final String? subtitle;
-
-  @override
-  Widget build(BuildContext context) {
-    final ThemeData theme = Theme.of(context);
-    return Scaffold(
-      appBar: AppBar(title: Text(title)),
-      body: Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: <Widget>[
-              Text(title, style: theme.textTheme.headlineSmall),
-              if (subtitle != null) ...<Widget>[
-                const SizedBox(height: 8),
-                Text(subtitle!, style: theme.textTheme.bodyMedium),
-              ],
-            ],
-          ),
-        ),
+    errorBuilder: (BuildContext context, GoRouterState state) => Scaffold(
+      appBar: AppBar(title: const Text('Page Not Found')),
+      body: ErrorStateView(
+        title: 'Route Not Found',
+        message: 'The requested path "${state.uri}" does not exist.',
+        retryLabel: 'Go to Home',
+        onRetry: () => context.go(RouteNames.homePath),
       ),
-    );
-  }
+    ),
+  );
 }

@@ -3,6 +3,7 @@
 // OWNER: Developer 3 (Local Persistence & On-Device ML/OCR Lead)
 // PHASE: Phase 2 – Local Data Layer, Cubits, Feature Widgets
 // ============================================================================
+import 'dart:io';
 
 import '../../../../core/config/app_config.dart';
 import '../../../../core/enums/language_filter_status.dart';
@@ -160,8 +161,9 @@ class NoteUploadLocalDataSourceImpl implements NoteUploadLocalDataSource {
       if (simulatedOcrTextOverride != null) {
         imagePaths = <String>[draft.filePath];
       } else if (draft.isPdf) {
-        renderedTempPaths =
-            await _pdfToImageService.renderPdfToImagePaths(draft.filePath);
+        renderedTempPaths = await _pdfToImageService.renderPdfToImagePaths(
+          draft.filePath,
+        );
         imagePaths = renderedTempPaths;
       } else {
         imagePaths = <String>[draft.filePath];
@@ -173,14 +175,14 @@ class NoteUploadLocalDataSourceImpl implements NoteUploadLocalDataSource {
         extractedText = simulatedOcrTextOverride.trim();
         totalPagesProcessed = 1;
       } else {
-        final OcrExtractionOutput ocrOutput =
-            await _ocrEngineService.extractTextFromImages(imagePaths);
+        final OcrExtractionOutput ocrOutput = await _ocrEngineService
+            .extractTextFromImages(imagePaths);
         extractedText = ocrOutput.fullExtractedText;
         totalPagesProcessed = ocrOutput.totalPagesProcessed;
       }
 
-      final LanguageIdentificationVerdict verdict =
-          await _languageFilterService.verifyEnglishText(extractedText);
+      final LanguageIdentificationVerdict verdict = await _languageFilterService
+          .verifyEnglishText(extractedText);
 
       return OcrPipelineResultEntity(
         draft: draft,
@@ -251,6 +253,12 @@ class NoteUploadLocalDataSourceImpl implements NoteUploadLocalDataSource {
 
       final DateTime now = DateTime.now();
       final UploadDraftEntity draft = pipelineResult.draft;
+      final List<String> persistedImagePaths = draft.isPdf
+          ? await _persistRenderedPdfPages(
+              draftFilePath: draft.filePath,
+              renderedPaths: pipelineResult.renderedImagePaths,
+            )
+          : pipelineResult.renderedImagePaths;
       final NoteModel note = NoteModel(
         id: 'note_${now.millisecondsSinceEpoch}',
         courseId: draft.courseId,
@@ -263,7 +271,7 @@ class NoteUploadLocalDataSourceImpl implements NoteUploadLocalDataSource {
         fileType: draft.fileType,
         originalFileName: draft.fileName,
         originalFilePath: draft.filePath,
-        renderedImagePaths: pipelineResult.renderedImagePaths,
+        renderedImagePaths: persistedImagePaths,
         fileSizeBytes: draft.fileSizeBytes,
         ocrText: trimmedText,
         detectedLanguageCode: verifiedLanguageCode,
@@ -278,8 +286,9 @@ class NoteUploadLocalDataSourceImpl implements NoteUploadLocalDataSource {
 
       final dynamic rawCourse = _hiveService.coursesBox.get(draft.courseId);
       if (rawCourse != null) {
-        final CourseModel course =
-            CourseModel.fromMap(rawCourse as Map<dynamic, dynamic>);
+        final CourseModel course = CourseModel.fromMap(
+          rawCourse as Map<dynamic, dynamic>,
+        );
         final CourseModel updatedCourse = CourseModel(
           id: course.id,
           code: course.code,
@@ -329,5 +338,51 @@ class NoteUploadLocalDataSourceImpl implements NoteUploadLocalDataSource {
       fileSizeBytes: picked.fileSizeBytes,
       fileType: picked.fileType,
     );
+  }
+
+  Future<List<String>> _persistRenderedPdfPages({
+    required String draftFilePath,
+    required List<String> renderedPaths,
+  }) async {
+    if (renderedPaths.isEmpty) {
+      return renderedPaths;
+    }
+
+    final Directory baseDir = File(draftFilePath).parent;
+    final Directory targetDir = Directory(
+      '${baseDir.path}${Platform.pathSeparator}rendered_pages',
+    );
+    final List<String> persistedPaths = <String>[];
+    final List<String> tempPathsToDelete = <String>[];
+
+    for (final String path in renderedPaths) {
+      final File sourceFile = File(path);
+      if (!await sourceFile.exists()) {
+        persistedPaths.add(path);
+        continue;
+      }
+
+      if (path.startsWith(targetDir.path)) {
+        persistedPaths.add(path);
+        continue;
+      }
+
+      if (!await targetDir.exists()) {
+        await targetDir.create(recursive: true);
+      }
+
+      final String fileName = path.split(RegExp(r'[/\\]')).last;
+      final String destinationPath =
+          '${targetDir.path}${Platform.pathSeparator}$fileName';
+      final File copied = await sourceFile.copy(destinationPath);
+      persistedPaths.add(copied.path);
+      tempPathsToDelete.add(path);
+    }
+
+    if (tempPathsToDelete.isNotEmpty) {
+      await _pdfToImageService.cleanupRenderedImages(tempPathsToDelete);
+    }
+
+    return List<String>.unmodifiable(persistedPaths);
   }
 }

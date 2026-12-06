@@ -84,9 +84,16 @@ class _LoginPageState extends State<LoginPage> {
 
   bool _obscurePassword = true;
 
-  void _fillDemoAccount(String email) {
-    _emailController.text = email;
-    _passwordController.text = 'Rota2026!';
+  Future<void> _fillDemoAccount(String email) async {
+    final authCubit = context.read<AuthCubit>();
+    if (authCubit.state.status == AuthStatus.loading) return;
+
+    setState(() {
+      _emailController.text = email;
+      _passwordController.text = 'Rota2026!';
+    });
+
+    await _submitLogin();
   }
 
   Future<void> _submitLogin() async {
@@ -229,17 +236,27 @@ class _LoginPageState extends State<LoginPage> {
                                       label: const Text(
                                         'Fill Student A (Owner)',
                                       ),
-                                      onPressed: () => _fillDemoAccount(
-                                        'student.a@rota.edu.tr',
-                                      ),
+                                      onPressed:
+                                          state.status == AuthStatus.loading
+                                          ? null
+                                          : () {
+                                              _fillDemoAccount(
+                                                'student.a@rota.edu.tr',
+                                              );
+                                            },
                                     ),
                                     ActionChip(
                                       label: const Text(
                                         'Fill Student B (Reviewer)',
                                       ),
-                                      onPressed: () => _fillDemoAccount(
-                                        'student.b@rota.edu.tr',
-                                      ),
+                                      onPressed:
+                                          state.status == AuthStatus.loading
+                                          ? null
+                                          : () {
+                                              _fillDemoAccount(
+                                                'student.b@rota.edu.tr',
+                                              );
+                                            },
                                     ),
                                   ],
                                 ),

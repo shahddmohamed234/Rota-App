@@ -1,3 +1,5 @@
+
+
 import '../../features/auth/domain/entities/user_entity.dart';
 import '../services/local_perferences_service.dart';
 import 'route_names.dart';
@@ -16,7 +18,10 @@ class AuthGuard {
     final bool isAuthenticated = _hasAuthenticatedEduSession();
 
     if (normalizedPath == RouteNames.splashPath) {
-      return isAuthenticated ? RouteNames.homePath : null;
+      if (isAuthenticated){
+        return RouteNames.homePath; 
+      }
+      return preferencesService.isOnboarded ? RouteNames.loginPath : RouteNames.onboardingPath;
     }
 
     if (!preferencesService.isOnboarded && !isAuthenticated) {

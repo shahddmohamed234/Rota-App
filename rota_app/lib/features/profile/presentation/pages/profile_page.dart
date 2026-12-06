@@ -163,18 +163,15 @@ class _ProfilePageState extends State<ProfilePage> {
   }
 
   Future<void> _switchAccount(String targetUserId) async {
-    if (!_canAct) return;
-
     final authCubit = context.read<AuthCubit>();
     final currentUser = authCubit.state.currentUser;
 
-    if (currentUser == null ||
+    if (authCubit.state.isLoading ||
+        _isAuthActionInProgress ||
+        _isNavigating ||
+        currentUser == null ||
         currentUser.id == targetUserId ||
-        !_isDemoAccount(currentUser.id) ||
-        !_isDemoAccount(targetUserId) ||
-        !authCubit.state.demoAccounts.any(
-          (account) => account.id == targetUserId,
-        )) {
+        !_isDemoAccount(targetUserId)) {
       return;
     }
 
@@ -373,26 +370,23 @@ class _ProfilePageState extends State<ProfilePage> {
                 children: [
                   AbsorbPointer(
                     absorbing: isBusy,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      spacing: AppDimensions.spaceMD,
-                      children: [
-                        ProfileInfoCard(
-                          user: currentUser,
-                          onEditTap: () =>
-                              _openSettings(RouteNames.editProfilePath),
-                        ),
-                        if (_isDemoAccount(currentUser.id))
-                          DemoAccountSwitcherCard(
-                            currentUser: currentUser,
-                            availableDemoAccounts: demoAccounts,
-                            onSwitchAccount: _switchAccount,
-                          ),
-                        _buildSettingsMenu(
-                          unreadCount: unreadCount,
-                          notificationLoadFailed: notificationLoadFailed,
-                        ),
-                      ],
+                    child: ProfileInfoCard(
+                      user: currentUser,
+                      onEditTap: () =>
+                          _openSettings(RouteNames.editProfilePath),
+                    ),
+                  ),
+                  if (demoAccounts.isNotEmpty)
+                    DemoAccountSwitcherCard(
+                      currentUser: currentUser,
+                      availableDemoAccounts: demoAccounts,
+                      onSwitchAccount: _switchAccount,
+                    ),
+                  AbsorbPointer(
+                    absorbing: isBusy,
+                    child: _buildSettingsMenu(
+                      unreadCount: unreadCount,
+                      notificationLoadFailed: notificationLoadFailed,
                     ),
                   ),
                   if (notificationLoadFailed && !isBusy)

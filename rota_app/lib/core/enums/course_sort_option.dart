@@ -2,7 +2,7 @@ enum CourseSortOption {
   codeAscending('Course Code (A-Z)'),
   titleAscending('Course Name (A-Z)'),
   mostNotes('Most Notes'),
-  recentlyUpdated('Receently Updated');
+  recentlyUpdated('Recently Updated');
 
   const CourseSortOption(this.displayLabel);
 

@@ -83,7 +83,7 @@ class ObjectionConfirmationPage extends StatelessWidget {
       return;
     }
 
-    context.go(RouteNames.objectionDetail(state.selectedObjection!.id));
+    context.push(RouteNames.objectionDetail(state.selectedObjection!.id));
   }
 
   Widget _buildDiffBlock({
