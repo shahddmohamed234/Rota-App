@@ -147,23 +147,34 @@ class _OwnerApprovalActionBarState extends State<OwnerApprovalActionBar> {
     });
   }
 
+  static const Color _accentTeal = Color(0xFF007A91);
+  static const Color _approveGreen = Color(0xFF059669);
+  static const Color _resolvedText = Color(0xFF065F46);
+  static const Color _rejectedText = Color(0xFF991B1B);
+
   @override
   Widget build(BuildContext context) {
     final objection = widget.objection;
     final finalized = objection.status != ObjectionStatus.inReview;
     final eligible = objection.canBeReviewedBy(widget.currentUserId);
-    final surface = finalized
+    final borderColor = finalized
         ? (objection.status == ObjectionStatus.resolved
-              ? AppColors.successSurface
-              : AppColors.errorSurface)
-        : eligible
-        ? Theme.of(context).colorScheme.surface
-        : AppColors.accentTurquoiseSurface;
+              ? AppColors.successGreen.withValues(alpha: 0.35)
+              : AppColors.errorRed.withValues(alpha: 0.3))
+        : AppColors.dividerBorder;
 
     return Card(
-      color: surface,
+      margin: EdgeInsets.zero,
+      color: AppColors.cardSurface,
+      surfaceTintColor: Colors.transparent,
+      shape: RoundedRectangleBorder(
+        borderRadius: const BorderRadius.all(
+          Radius.circular(AppDimensions.radiusMD),
+        ),
+        side: BorderSide(color: borderColor),
+      ),
       child: Padding(
-        padding: const EdgeInsets.all(AppDimensions.spaceMD),
+        padding: const EdgeInsets.all(14),
         child: DefaultTextStyle.merge(
           style: const TextStyle(color: AppColors.textPrimary),
           child: finalized
@@ -180,13 +191,19 @@ class _OwnerApprovalActionBarState extends State<OwnerApprovalActionBar> {
     header: true,
     child: Text(
       value,
-      style: Theme.of(context).textTheme.titleMedium
-          ?.copyWith(color: AppColors.textPrimary),
+      style: Theme.of(context).textTheme.titleMedium?.copyWith(
+        fontSize: 15,
+        fontWeight: FontWeight.w700,
+        letterSpacing: -0.25,
+        color: AppColors.textPrimary,
+      ),
     ),
   );
 
   Widget _finalVerdict(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
     final objection = widget.objection;
+    final isResolved = objection.status == ObjectionStatus.resolved;
     final reviewedAt = objection.reviewedAt?.toLocal();
     final comment = objection.ownerReviewComment;
     final localizations = MaterialLocalizations.of(context);
@@ -194,77 +211,199 @@ class _OwnerApprovalActionBarState extends State<OwnerApprovalActionBar> {
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: AppDimensions.spaceXS,
+      spacing: 10,
       children: [
-        _heading(
-          context,
-          objection.status == ObjectionStatus.resolved
-              ? 'Resolved — OCR Patched'
-              : 'Rejected',
+        Row(
+          children: [
+            Icon(
+              isResolved
+                  ? Icons.check_circle_outline_rounded
+                  : Icons.cancel_outlined,
+              size: 20,
+              color: isResolved ? _resolvedText : _rejectedText,
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _heading(
+                    context,
+                    isResolved ? 'Resolved — OCR Patched' : 'Rejected',
+                  ),
+                  if (reviewedAt != null)
+                    Text(
+                      'Reviewed on ${localizations.formatMediumDate(reviewedAt)} • '
+                      '${localizations.formatTimeOfDay(TimeOfDay.fromDateTime(reviewedAt), alwaysUse24HourFormat: MediaQuery.alwaysUse24HourFormatOf(context))}',
+                      style: textTheme.bodySmall?.copyWith(
+                        color: AppColors.textMuted,
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ],
         ),
-        if (reviewedAt != null)
+        if (comment != null && comment.trim().isNotEmpty) ...[
+          const Divider(height: 1, color: AppColors.dividerBorder),
           Text(
-            'Reviewed on ${localizations.formatMediumDate(reviewedAt)} • '
-            '${localizations.formatTimeOfDay(TimeOfDay.fromDateTime(reviewedAt), alwaysUse24HourFormat: MediaQuery.alwaysUse24HourFormatOf(context))}',
+            'Review comment: $comment',
+            style: textTheme.bodyMedium?.copyWith(
+              color: AppColors.textSecondary,
+              height: 1.42,
+            ),
           ),
-        if (comment != null && comment.trim().isNotEmpty)
-          Text('Review comment: $comment'),
+        ],
       ],
     );
   }
 
   Widget _decisionPanel(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
     final disabled = widget.isProcessing || _pendingDispatch != null;
-    final reject = RotaPrimaryButton(
-      label: 'Reject',
-      isOutlined: true,
-      backgroundColor: AppColors.errorRed,
-      foregroundColor: AppColors.primaryNavy,
+    final reject = OutlinedButton(
       onPressed: disabled ? null : () => _dispatch(widget.onReject),
+      style: OutlinedButton.styleFrom(
+        foregroundColor: _rejectedText,
+        side: BorderSide(color: AppColors.errorRed.withValues(alpha: 0.45)),
+        minimumSize: const Size(0, 46),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.all(Radius.circular(12)),
+        ),
+      ),
+      child: const Text(
+        'Reject',
+        maxLines: 1,
+        softWrap: false,
+        overflow: TextOverflow.ellipsis,
+        style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600),
+      ),
     );
-    final approve = RotaPrimaryButton(
-      label: 'Approve & Patch OCR',
-      backgroundColor: AppColors.successGreen,
-      foregroundColor: AppColors.primaryNavy,
-      icon: Icons.auto_fix_high_rounded,
-      isLoading: widget.isProcessing,
+    final approve = FilledButton(
       onPressed: disabled ? null : () => _dispatch(widget.onApproveAndPatch),
+      style: FilledButton.styleFrom(
+        backgroundColor: _approveGreen,
+        foregroundColor: Colors.white,
+        disabledBackgroundColor: _approveGreen.withValues(alpha: 0.5),
+        disabledForegroundColor: Colors.white,
+        minimumSize: const Size(0, 46),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.all(Radius.circular(12)),
+        ),
+      ),
+      child: widget.isProcessing
+          ? const SizedBox(
+              width: 18,
+              height: 18,
+              child: CircularProgressIndicator(
+                strokeWidth: 2.2,
+                color: Colors.white,
+              ),
+            )
+          : const Row(
+              mainAxisSize: MainAxisSize.min,
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                ExcludeSemantics(
+                  child: Icon(
+                    Icons.auto_fix_high_rounded,
+                    size: 16,
+                    color: Colors.white,
+                  ),
+                ),
+                SizedBox(width: 6),
+                Flexible(
+                  child: Text(
+                    'Approve & Patch OCR',
+                    maxLines: 1,
+                    softWrap: false,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w600,
+                      color: Colors.white,
+                    ),
+                  ),
+                ),
+              ],
+            ),
     );
 
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: AppDimensions.spaceSM,
+      spacing: 10,
       children: [
-        _heading(context, 'Note Owner Decision Panel (Automatic OCR Patching)'),
-        const ExcludeSemantics(child: Text('Review comment (optional)')),
-        Semantics(
-          container: true,
-          label: 'Review comment (optional)',
-          child: TextField(
-            controller: _commentController,
-            readOnly: widget.isProcessing,
-            keyboardType: TextInputType.multiline,
-            minLines: 2,
-            maxLines: 4,
-          ),
+        Row(
+          children: [
+            const ExcludeSemantics(
+              child: Icon(
+                Icons.verified_user_outlined,
+                size: 18,
+                color: _accentTeal,
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: _heading(
+                context,
+                'Note Owner Decision Panel (Automatic OCR Patching)',
+              ),
+            ),
+          ],
+        ),
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            ExcludeSemantics(
+              child: Text(
+                'Review comment (optional)',
+                style: textTheme.labelMedium?.copyWith(
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.textSecondary,
+                ),
+              ),
+            ),
+            const SizedBox(height: 6),
+            Semantics(
+              container: true,
+              label: 'Review comment (optional)',
+              child: TextField(
+                controller: _commentController,
+                readOnly: widget.isProcessing,
+                keyboardType: TextInputType.multiline,
+                minLines: 1,
+                maxLines: 3,
+                decoration: const InputDecoration(
+                  hintText: 'Add an optional review note...',
+                  alignLabelWithHint: true,
+                  contentPadding: EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 11,
+                  ),
+                ),
+              ),
+            ),
+          ],
         ),
         LayoutBuilder(
           builder: (context, constraints) {
             final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
-            if (constraints.maxWidth >= 420 * scale) {
+            if (constraints.maxWidth >= 290 * scale) {
               return Row(
-                spacing: AppDimensions.spaceXS,
+                spacing: 10,
                 children: [
-                  Expanded(child: reject),
-                  Expanded(child: approve),
+                  Expanded(flex: 3, child: reject),
+                  Expanded(flex: 5, child: approve),
                 ],
               );
             }
             return Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               spacing: AppDimensions.spaceXS,
-              children: [reject, approve],
+              children: [approve, reject],
             );
           },
         ),
@@ -273,6 +412,7 @@ class _OwnerApprovalActionBarState extends State<OwnerApprovalActionBar> {
   }
 
   Widget _readOnlyNotice(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
     final objection = widget.objection;
     final userId = widget.currentUserId;
     final submittedByUser = objection.isSubmittedBy(userId);
@@ -282,18 +422,21 @@ class _OwnerApprovalActionBarState extends State<OwnerApprovalActionBar> {
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: AppDimensions.spaceXS,
+      spacing: 8,
       children: [
-        const Align(
-          alignment: AlignmentDirectional.centerStart,
-          child: ExcludeSemantics(
-            child: Icon(
-              Icons.lock_outline_rounded,
-              color: AppColors.primaryNavy,
+        Row(
+          children: [
+            const ExcludeSemantics(
+              child: Icon(
+                Icons.lock_outline_rounded,
+                size: 18,
+                color: AppColors.primaryNavy,
+              ),
             ),
-          ),
+            const SizedBox(width: 8),
+            Expanded(child: _heading(context, 'Read-only review')),
+          ],
         ),
-        _heading(context, 'Read-only review'),
         Text(
           submittedByOwner
               ? 'Submitters cannot review their own objections. The note owner submitted this objection.'
@@ -301,14 +444,20 @@ class _OwnerApprovalActionBarState extends State<OwnerApprovalActionBar> {
               ? 'You submitted this objection. Submitters cannot review their own objections. '
                     'Waiting for the note owner (${objection.noteOwnerName}).'
               : '${AppStrings.ownerOnlyApprovalNotice}\nNote owner: ${objection.noteOwnerName}',
+          style: textTheme.bodySmall?.copyWith(
+            color: AppColors.textSecondary,
+            height: 1.45,
+          ),
         ),
-        if (!submittedByOwner && switchAccount != null)
+        if (!submittedByOwner && switchAccount != null) ...[
+          const SizedBox(height: 2),
           RotaPrimaryButton(
             label:
                 'Switch to ${objection.noteOwnerName} in Profile Demo Switcher',
             isOutlined: true,
             onPressed: switchAccount,
           ),
+        ],
       ],
     );
   }

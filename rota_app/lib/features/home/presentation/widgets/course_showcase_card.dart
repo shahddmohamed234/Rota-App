@@ -1,40 +1,3 @@
-/*
- * ============================================================================
- * FILE: lib/features/home/presentation/widgets/course_showcase_card.dart
- * OWNER: Developer 2 (UI/UX & Design Lead)
- * PHASE: Phase 2 — Local Data Layer, Cubits, Feature Widgets
- * ============================================================================
- *
- * PURPOSE:
- * Horizontal carousel card on `HomeDashboardPage` showcasing a university
- * `CourseEntity` with its course code pill, title, instructor, and verified
- * English note count.
- *
- * DEPENDS ON (Must be ready before implementing):
- * - `lib/core/constants/app_colors.dart`
- * - `lib/core/constants/app_dimensions.dart`
- * - `lib/features/courses/domain/entities/course_entity.dart`
- *
- * BUSINESS RULES ENFORCED:
- * - UI Identity Constraint & Rule 5: Uses Dark Navy Blue & Turquoise accent
- *   cards bound directly to `CourseEntity`.
- *
- * DETAILED IMPLEMENTATION SPECIFICATION:
- * 1. Create `class CourseShowcaseCard extends StatelessWidget`:
- *    - Properties:
- *      - `final CourseEntity course;`
- *      - `final VoidCallback onTap;`
- * 2. Layout:
- *    - Fixed-width (`220.0`) rounded white card with a top Dark Navy Blue banner
- *      strip containing `course.code` and `"Sem ${course.semester}"`, bold
- *      2-line `course.title`, muted `course.instructorName`, and bottom
- *      Turquoise badge `"${course.notesCount} English Notes"`.
- *
- * IMPLEMENTATION CHECKLIST (TODO):
- * - [ ] Implement `CourseShowcaseCard` widget for the horizontal course list on Home.
- * ============================================================================
- */
-
 import 'package:flutter/material.dart';
 
 import '../../../../core/constants/app_colors.dart';
@@ -51,96 +14,180 @@ class CourseShowcaseCard extends StatelessWidget {
   final CourseEntity course;
   final VoidCallback onTap;
 
+  _CoursePalette _paletteFor(CourseEntity course) {
+    final String key = '${course.code} ${course.department}'.toUpperCase();
+    if (key.contains('MATH')) {
+      return const _CoursePalette(
+        accent: Color(0xFFD97706),
+        surface: Color(0xFFFEF3C7),
+        border: Color(0xFFFDE68A),
+      );
+    }
+    if (key.contains('AI') ||
+        key.contains('COMP305') ||
+        key.contains('MACHINE')) {
+      return const _CoursePalette(
+        accent: Color(0xFF059669),
+        surface: Color(0xFFD1FAE5),
+        border: Color(0xFFA7F3D0),
+      );
+    }
+    if (key.contains('SOFTWARE') || key.contains('COMP301')) {
+      return const _CoursePalette(
+        accent: AppColors.accentSky,
+        surface: AppColors.accentSkySurface,
+        border: Color(0xFFBAE6FD),
+      );
+    }
+    if (key.contains('COMP302') || key.contains('OPERATING')) {
+      return const _CoursePalette(
+        accent: Color(0xFF4F46E5),
+        surface: Color(0xFFE0E7FF),
+        border: Color(0xFFC7D2FE),
+      );
+    }
+
+    const List<_CoursePalette> fallbackPalettes = <_CoursePalette>[
+      _CoursePalette(
+        accent: AppColors.accentSky,
+        surface: AppColors.accentSkySurface,
+        border: Color(0xFFBAE6FD),
+      ),
+      _CoursePalette(
+        accent: Color(0xFF0F766E),
+        surface: Color(0xFFCCFBF1),
+        border: Color(0xFF99F6E4),
+      ),
+      _CoursePalette(
+        accent: Color(0xFF4F46E5),
+        surface: Color(0xFFE0E7FF),
+        border: Color(0xFFC7D2FE),
+      ),
+      _CoursePalette(
+        accent: Color(0xFFD97706),
+        surface: Color(0xFFFEF3C7),
+        border: Color(0xFFFDE68A),
+      ),
+    ];
+
+    final int hash = course.code.codeUnits.fold<int>(0, (int a, int b) => a + b);
+    return fallbackPalettes[hash % fallbackPalettes.length];
+  }
+
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
-    final headerStyle = textTheme.labelMedium?.copyWith(
-      color: AppColors.textOnNavy,
-    );
-    final notesLabel = '${course.notesCount} English Notes';
+    final palette = _paletteFor(course);
+    final notesLabel = course.notesCount == 1
+        ? '1 English Note'
+        : '${course.notesCount} English Notes';
 
     final content = Column(
+      mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Ink(
-          color: AppColors.primaryNavy,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(
-              horizontal: AppDimensions.spaceMD,
-              vertical: AppDimensions.spaceXS,
-            ),
-            child: Wrap(
-              spacing: AppDimensions.spaceXS,
-              runSpacing: AppDimensions.spaceXXS,
-              alignment: WrapAlignment.spaceBetween,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                DecoratedBox(
-                  decoration: const BoxDecoration(
-                    color: AppColors.accentTurquoiseSurface,
-                    borderRadius: BorderRadius.all(
-                      Radius.circular(AppDimensions.radiusPill),
-                    ),
-                  ),
-                  child: Padding(
+        Container(
+          height: 4,
+          color: palette.accent,
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(
+            AppDimensions.spaceMD,
+            14,
+            AppDimensions.spaceMD,
+            AppDimensions.spaceMD,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Container(
                     padding: const EdgeInsets.symmetric(
-                      horizontal: AppDimensions.spaceXS,
-                      vertical: AppDimensions.spaceXXS,
+                      horizontal: 9,
+                      vertical: 4,
+                    ),
+                    decoration: BoxDecoration(
+                      color: palette.surface,
+                      borderRadius: const BorderRadius.all(Radius.circular(8)),
+                      border: Border.all(color: palette.border),
                     ),
                     child: Text(
                       course.code,
                       style: textTheme.labelMedium?.copyWith(
-                        color: AppColors.primaryNavy,
+                        color: palette.accent,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: 0.3,
                       ),
                     ),
                   ),
-                ),
-                Text('Sem ${course.semester}', style: headerStyle),
-              ],
-            ),
-          ),
-        ),
-        Padding(
-          padding: const EdgeInsets.all(AppDimensions.spaceMD),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
+                  const SizedBox(width: AppDimensions.spaceXS),
+                  Expanded(
+                    child: Text(
+                      'Sem ${course.semester}',
+                      textAlign: TextAlign.end,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: textTheme.labelMedium?.copyWith(
+                        color: AppColors.textMuted,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
               Text(
                 course.title,
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
                 style: textTheme.titleMedium?.copyWith(
-                  color: AppColors.primaryNavy,
-                  fontWeight: FontWeight.bold,
+                  color: AppColors.textPrimary,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: -0.25,
+                  height: 1.28,
                 ),
               ),
-              const SizedBox(height: AppDimensions.spaceXXS),
+              const SizedBox(height: 5),
               Text(
                 course.instructorName,
-                style: textTheme.bodyMedium?.copyWith(
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: textTheme.bodySmall?.copyWith(
                   color: AppColors.textSecondary,
+                  fontSize: 13,
                 ),
               ),
-              const SizedBox(height: AppDimensions.spaceSM),
-              DecoratedBox(
-                decoration: const BoxDecoration(
-                  color: AppColors.accentTurquoiseSurface,
-                  borderRadius: BorderRadius.all(
-                    Radius.circular(AppDimensions.radiusPill),
+              const SizedBox(height: 12),
+              const Divider(height: 1, color: AppColors.dividerBorder),
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  Icon(
+                    Icons.description_outlined,
+                    size: 15,
+                    color: palette.accent,
                   ),
-                ),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppDimensions.spaceXS,
-                    vertical: AppDimensions.spaceXXS,
-                  ),
-                  child: Text(
-                    notesLabel,
-                    style: textTheme.labelMedium?.copyWith(
-                      color: AppColors.primaryNavy,
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      notesLabel,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: textTheme.labelMedium?.copyWith(
+                        color: AppColors.primaryNavy,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                   ),
-                ),
+                  const SizedBox(width: AppDimensions.spaceXXS),
+                  Icon(
+                    Icons.arrow_forward_rounded,
+                    size: 15,
+                    color: palette.accent,
+                  ),
+                ],
               ),
             ],
           ),
@@ -149,7 +196,7 @@ class CourseShowcaseCard extends StatelessWidget {
     );
 
     return SizedBox(
-      width: 220,
+      width: 236,
       child: Card(
         margin: EdgeInsets.zero,
         color: AppColors.cardSurface,
@@ -176,4 +223,16 @@ class CourseShowcaseCard extends StatelessWidget {
       ),
     );
   }
+}
+
+class _CoursePalette {
+  const _CoursePalette({
+    required this.accent,
+    required this.surface,
+    required this.border,
+  });
+
+  final Color accent;
+  final Color surface;
+  final Color border;
 }

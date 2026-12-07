@@ -81,6 +81,9 @@ class AuthTextField extends StatelessWidget {
   final int? maxLength;
   final bool readOnly;
 
+  static const Color _accentTeal = Color(0xFF007A91);
+  static const Color _errorText = Color(0xFFB91C1C);
+
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
@@ -98,31 +101,32 @@ class AuthTextField extends StatelessWidget {
               child: Text(
                 label,
                 style: textTheme.labelLarge?.copyWith(
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w600,
                   color: AppColors.textPrimary,
                 ),
               ),
             ),
             if (showEduBadge)
               Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppDimensions.spaceXS,
-                  vertical: AppDimensions.spaceXXS,
-                ),
-                decoration: BoxDecoration(
+                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                decoration: const BoxDecoration(
                   color: AppColors.accentTurquoiseSurface,
-                  borderRadius: BorderRadius.circular(AppDimensions.radiusPill),
+                  borderRadius: BorderRadius.all(Radius.circular(6)),
                 ),
                 child: Text(
                   '.edu / .edu.tr',
                   semanticsLabel: 'Use a university .edu or .edu.tr address',
-                  style: textTheme.labelMedium?.copyWith(
-                    color: AppColors.primaryNavy,
+                  style: textTheme.labelSmall?.copyWith(
+                    color: _accentTeal,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 0.2,
                   ),
                 ),
               ),
           ],
         ),
-        const SizedBox(height: AppDimensions.spaceXS),
+        const SizedBox(height: 7),
         Semantics(
           label: label,
           child: TextFormField(
@@ -133,8 +137,21 @@ class AuthTextField extends StatelessWidget {
             maxLength: maxLength,
             readOnly: readOnly,
             validator: validator,
-            errorBuilder: (context, error) =>
-                Text(error, softWrap: true, overflow: TextOverflow.clip),
+            style: textTheme.bodyMedium?.copyWith(
+              color: AppColors.textPrimary,
+              fontWeight: FontWeight.w500,
+            ),
+            errorBuilder: (context, error) => Text(
+              error,
+              softWrap: true,
+              overflow: TextOverflow.clip,
+              style: const TextStyle(
+                color: _errorText,
+                fontSize: 12,
+                fontWeight: FontWeight.w500,
+                height: 1.35,
+              ),
+            ),
             onChanged: onChanged,
             autocorrect: !isPassword,
             enableSuggestions: !isPassword,
@@ -145,7 +162,11 @@ class AuthTextField extends StatelessWidget {
               hintText: hintText,
               hintMaxLines: 2,
               maintainHintSize: false,
-              prefixIcon: Icon(prefixIcon, color: AppColors.primaryNavy),
+              prefixIcon: Icon(
+                prefixIcon,
+                size: 19,
+                color: AppColors.textSecondary,
+              ),
               suffixIcon: isPassword && visibilityChanged != null
                   ? IconButton(
                       tooltip: obscureText ? 'Show password' : 'Hide password',
@@ -154,7 +175,8 @@ class AuthTextField extends StatelessWidget {
                         obscureText
                             ? Icons.visibility_outlined
                             : Icons.visibility_off_outlined,
-                        color: AppColors.primaryNavy,
+                        size: 19,
+                        color: AppColors.textSecondary,
                       ),
                     )
                   : null,

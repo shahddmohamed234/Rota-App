@@ -117,46 +117,89 @@ class _SplitViewComparatorCardState extends State<SplitViewComparatorCard> {
   Widget build(BuildContext context) {
     final result = widget.pipelineResult;
     final path = _paths.isEmpty ? '' : _paths[_page];
-    final heading = Theme.of(context).textTheme.titleMedium
-        ?.copyWith(color: AppColors.textPrimary);
+    final textTheme = Theme.of(context).textTheme;
+    final heading = textTheme.titleSmall?.copyWith(
+      color: AppColors.textPrimary,
+      fontWeight: FontWeight.w700,
+      letterSpacing: -0.2,
+    );
     final source = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text('Original Source Document', style: heading),
-        if (_paths.length > 1)
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              IconButton(
-                tooltip: 'Previous page',
-                onPressed: _page == 0 ? null : () => _showPage(_page - 1),
-                icon: const Icon(Icons.chevron_left),
+        Row(
+          children: [
+            const ExcludeSemantics(
+              child: Icon(
+                Icons.description_outlined,
+                size: 18,
+                color: Color(0xFF007A91),
               ),
-              Flexible(
-                child: Semantics(
-                  liveRegion: true,
-                  child: Text('Page ${_page + 1} of ${_paths.length}'),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text('Original Source Document', style: heading),
+            ),
+          ],
+        ),
+        if (_paths.length > 1) ...[
+          const SizedBox(height: 10),
+          DecoratedBox(
+            decoration: BoxDecoration(
+              color: AppColors.scaffoldBackground,
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: AppColors.dividerBorder),
+            ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                IconButton(
+                  tooltip: 'Previous page',
+                  visualDensity: VisualDensity.compact,
+                  onPressed: _page == 0 ? null : () => _showPage(_page - 1),
+                  icon: const Icon(Icons.chevron_left_rounded),
                 ),
-              ),
-              IconButton(
-                tooltip: 'Next page',
-                onPressed: _page == _paths.length - 1
-                    ? null
-                    : () => _showPage(_page + 1),
-                icon: const Icon(Icons.chevron_right),
-              ),
-            ],
+                Flexible(
+                  child: Semantics(
+                    liveRegion: true,
+                    child: Text(
+                      'Page ${_page + 1} of ${_paths.length}',
+                      style: textTheme.labelLarge?.copyWith(
+                        color: AppColors.textPrimary,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ),
+                IconButton(
+                  tooltip: 'Next page',
+                  visualDensity: VisualDensity.compact,
+                  onPressed: _page == _paths.length - 1
+                      ? null
+                      : () => _showPage(_page + 1),
+                  icon: const Icon(Icons.chevron_right_rounded),
+                ),
+              ],
+            ),
           ),
-        const SizedBox(height: AppDimensions.spaceXS),
+        ],
+        const SizedBox(height: 10),
         _buildPreview(path, result),
       ],
     );
 
     return Card(
+      elevation: 0,
+      surfaceTintColor: Colors.transparent,
+      color: AppColors.cardSurface,
+      margin: EdgeInsets.zero,
       clipBehavior: Clip.antiAlias,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: const BorderSide(color: AppColors.dividerBorder),
+      ),
       child: LayoutBuilder(
         builder: (context, constraints) {
-          const padding = EdgeInsets.all(AppDimensions.spaceMD);
+          const padding = EdgeInsets.all(18);
           final contentWidth = math.max(
             0.0,
             constraints.maxWidth - padding.horizontal,
@@ -170,7 +213,7 @@ class _SplitViewComparatorCardState extends State<SplitViewComparatorCard> {
           final panes = Flex(
             direction: wide ? Axis.horizontal : Axis.vertical,
             crossAxisAlignment: CrossAxisAlignment.start,
-            spacing: AppDimensions.spaceMD,
+            spacing: 18,
             children: [
               SizedBox(width: paneWidth, child: source),
               SizedBox(
@@ -180,22 +223,64 @@ class _SplitViewComparatorCardState extends State<SplitViewComparatorCard> {
                   children: [
                     DecoratedBox(
                       decoration: BoxDecoration(
-                        color: AppColors.accentTurquoiseSurface,
-                        borderRadius: BorderRadius.circular(
-                          AppDimensions.radiusSM,
+                        color: AppColors.accentTurquoiseSurface.withValues(
+                          alpha: 0.45,
+                        ),
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(
+                          color: AppColors.accentTurquoise.withValues(
+                            alpha: 0.3,
+                          ),
                         ),
                       ),
-                      child: const Padding(
-                        padding: EdgeInsets.all(AppDimensions.spaceSM),
-                        child: Text(
-                          'Split-View OCR Verification • Edit text below before publishing',
-                          style: TextStyle(color: AppColors.primaryNavy),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 10,
+                        ),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const ExcludeSemantics(
+                              child: Padding(
+                                padding: EdgeInsets.only(top: 1),
+                                child: Icon(
+                                  Icons.compare_outlined,
+                                  size: 16,
+                                  color: Color(0xFF007A91),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                'Split-View OCR Verification • Edit text below before publishing',
+                                style: textTheme.bodySmall?.copyWith(
+                                  color: AppColors.primaryNavy,
+                                  fontWeight: FontWeight.w600,
+                                  height: 1.38,
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                     ),
-                    const SizedBox(height: AppDimensions.spaceSM),
-                    ExcludeSemantics(child: Text(_editorLabel, style: heading)),
-                    const SizedBox(height: AppDimensions.spaceXS),
+                    const SizedBox(height: 14),
+                    ExcludeSemantics(
+                      child: Row(
+                        children: [
+                          const Icon(
+                            Icons.edit_note_rounded,
+                            size: 19,
+                            color: Color(0xFF007A91),
+                          ),
+                          const SizedBox(width: 6),
+                          Expanded(child: Text(_editorLabel, style: heading)),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 8),
                     Semantics(
                       label: _editorLabel,
                       container: true,
@@ -203,9 +288,13 @@ class _SplitViewComparatorCardState extends State<SplitViewComparatorCard> {
                         controller: widget.ocrTextController,
                         onChanged: widget.onOcrTextChanged,
                         keyboardType: TextInputType.multiline,
-                        minLines: 5,
+                        minLines: 6,
                         maxLines: null,
-                        style: const TextStyle(color: AppColors.textPrimary),
+                        style: const TextStyle(
+                          color: AppColors.textPrimary,
+                          fontSize: 14,
+                          height: 1.55,
+                        ),
                       ),
                     ),
                   ],
@@ -228,17 +317,46 @@ class _SplitViewComparatorCardState extends State<SplitViewComparatorCard> {
 
   Widget _buildPreview(String path, OcrPipelineResultEntity result) {
     final draft = result.draft;
+    final textTheme = Theme.of(context).textTheme;
     final fallback = DecoratedBox(
       decoration: BoxDecoration(
-        color: AppColors.elevatedSurface,
-        borderRadius: BorderRadius.circular(AppDimensions.radiusSM),
+        color: AppColors.scaffoldBackground,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: AppColors.dividerBorder),
       ),
       child: Padding(
-        padding: const EdgeInsets.all(AppDimensions.spaceMD),
-        child: Text(
-          'Source image unavailable\n${draft.fileName}\n'
-          '${draft.fileType.label} • ${draft.fileSizeMB.toStringAsFixed(2)} MB',
-          style: const TextStyle(color: AppColors.textPrimary),
+        padding: const EdgeInsets.all(16),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            ExcludeSemantics(
+              child: Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: AppColors.accentTurquoiseSurface,
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                alignment: Alignment.center,
+                child: const Icon(
+                  Icons.image_not_supported_outlined,
+                  size: 20,
+                  color: Color(0xFF007A91),
+                ),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                'Source image unavailable\n${draft.fileName}\n'
+                '${draft.fileType.label} • ${draft.fileSizeMB.toStringAsFixed(2)} MB',
+                style: textTheme.bodySmall?.copyWith(
+                  color: AppColors.textSecondary,
+                  height: 1.5,
+                ),
+              ),
+            ),
+          ],
         ),
       ),
     );
@@ -270,34 +388,43 @@ class _SplitViewComparatorCardState extends State<SplitViewComparatorCard> {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            SizedBox(
-              height: AppDimensions.splitViewPaneMinHeight,
-              child: ColoredBox(
-                color: AppColors.elevatedSurface,
-                child: frame == null
-                    ? const Center(
-                        child: CircularProgressIndicator(
-                          semanticsLabel: 'Loading source image',
+            DecoratedBox(
+              decoration: BoxDecoration(
+                color: AppColors.scaffoldBackground,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: AppColors.dividerBorder),
+              ),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(11),
+                child: SizedBox(
+                  height: AppDimensions.splitViewPaneMinHeight,
+                  child: frame == null
+                      ? const Center(
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2.5,
+                            semanticsLabel: 'Loading source image',
+                          ),
+                        )
+                      : ValueListenableBuilder(
+                          valueListenable: _zoom,
+                          builder: (context, transform, child) =>
+                              InteractiveViewer(
+                                transformationController: _zoom,
+                                panEnabled: transform.getMaxScaleOnAxis() > 1,
+                                maxScale: _maxScale,
+                                child: child!,
+                              ),
+                          child: image,
                         ),
-                      )
-                    : ValueListenableBuilder(
-                        valueListenable: _zoom,
-                        builder: (context, transform, child) =>
-                            InteractiveViewer(
-                              transformationController: _zoom,
-                              panEnabled: transform.getMaxScaleOnAxis() > 1,
-                              maxScale: _maxScale,
-                              child: child!,
-                            ),
-                        child: image,
-                      ),
+                ),
               ),
             ),
-            if (frame != null)
+            if (frame != null) ...[
+              const SizedBox(height: 6),
               Wrap(
                 spacing: AppDimensions.spaceXS,
                 children: [
-                  TextButton(
+                  TextButton.icon(
                     onPressed: () {
                       final scale = math.min(
                         _zoom.value.getMaxScaleOnAxis() * 1.5,
@@ -305,14 +432,17 @@ class _SplitViewComparatorCardState extends State<SplitViewComparatorCard> {
                       );
                       _zoom.value = Matrix4.diagonal3Values(scale, scale, 1);
                     },
-                    child: const Text('Zoom in'),
+                    icon: const Icon(Icons.zoom_in_rounded, size: 17),
+                    label: const Text('Zoom in'),
                   ),
-                  TextButton(
+                  TextButton.icon(
                     onPressed: _resetZoom,
-                    child: const Text('Reset zoom'),
+                    icon: const Icon(Icons.restart_alt_rounded, size: 17),
+                    label: const Text('Reset zoom'),
                   ),
                 ],
               ),
+            ],
           ],
         );
       },

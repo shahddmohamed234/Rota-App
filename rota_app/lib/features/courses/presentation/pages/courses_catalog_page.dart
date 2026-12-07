@@ -1,59 +1,11 @@
-/*
- * ============================================================================
- * FILE: lib/features/courses/presentation/pages/courses_catalog_page.dart
- * OWNER: Developer 6 (Feature Screens & QA Lead)
- * PHASE: Phase 3 — Screens & App Wiring
- * ============================================================================
- *
- * PURPOSE:
- * Main Tab 1 screen (`Courses`) displaying the searchable, sortable university
- * course catalog with quick access to `SavedNotesPage` and individual
- * `CourseDetailPage` routes.
- *
- * DEPENDS ON (Must be ready before implementing):
- * - `lib/core/constants/app_colors.dart`
- * - `lib/core/constants/app_dimensions.dart`
- * - `lib/core/enums/course_sort_option.dart`
- * - `lib/core/router/route_names.dart`
- * - `lib/core/widgets/rota_wave_header.dart`
- * - `lib/core/widgets/state_views/empty_state_view.dart`
- * - `lib/core/widgets/state_views/error_state_view.dart`
- * - `lib/core/widgets/state_views/loading_state_view.dart`
- * - `lib/features/courses/presentation/cubit/courses_cubit.dart`
- * - `lib/features/courses/presentation/cubit/courses_state.dart`
- *
- * BUSINESS RULES ENFORCED:
- * - UI Identity & Navigation Constraint: Serves as Tab 1 (`Courses`) inside
- *   `MainScaffoldShell`.
- *
- * DETAILED IMPLEMENTATION SPECIFICATION:
- * 1. Create `class CoursesCatalogPage extends StatefulWidget`:
- *    - In `initState()`, calls `context.read<CoursesCubit>().loadCourses()`.
- * 2. UI Sections:
- *    - `RotaWaveHeader` with title `'University Courses'`, subtitle `'Browse verified English lecture notes by course'`, and trailing `"Saved Notes"` bookmark button navigating to `RouteNames.savedNotesPath`.
- *    - Search & Sort Bar:
- *      - `TextField` calling `coursesCubit.updateSearchQuery(value)`.
- *      - `PopupMenuButton<CourseSortOption>` calling `coursesCubit.updateSortOption(option)`.
- *    - `BlocBuilder<CoursesCubit, CoursesState>`:
- *      - `loading` -> `LoadingStateView()`
- *      - `error` -> `ErrorStateView(message: state.errorMessage!, onRetry: coursesCubit.loadCourses)`
- *      - `loaded`: if `state.courses.isEmpty`, renders `EmptyStateView`; otherwise renders `ListView.separated` of rounded course cards showing `course.code`, `course.title`, `course.instructorName`, `"${course.notesCount} Notes"`, and `"${course.discussionsCount} Discussions"`.
- *      - Tapping a course card navigates to `/courses/detail/${course.id}`.
- *
- * IMPLEMENTATION CHECKLIST (TODO):
- * - [ ] Implement `CoursesCatalogPage` with search bar, `CourseSortOption` menu, and course list.
- * - [ ] Wire navigation to `CourseDetailPage` and `SavedNotesPage`.
- * ============================================================================
- */
-
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/constants/app_colors.dart';
+import '../../../../core/constants/app_dimensions.dart';
 import '../../../../core/enums/course_sort_option.dart';
 import '../../../../core/router/route_names.dart';
-import '../../../../core/widgets/rota_wave_header.dart';
 import '../../../../core/widgets/state_views/empty_state_view.dart';
 import '../../../../core/widgets/state_views/error_state_view.dart';
 import '../../../../core/widgets/state_views/loading_state_view.dart';
@@ -134,6 +86,66 @@ class _CoursesCatalogPageState extends State<CoursesCatalogPage> {
     _updateSearch('');
   }
 
+  _CoursePalette _paletteFor(CourseEntity course) {
+    final String key = '${course.code} ${course.department}'.toUpperCase();
+    if (key.contains('MATH')) {
+      return const _CoursePalette(
+        accent: Color(0xFFD97706),
+        surface: Color(0xFFFEF3C7),
+        border: Color(0xFFFDE68A),
+      );
+    }
+    if (key.contains('AI') ||
+        key.contains('COMP305') ||
+        key.contains('MACHINE')) {
+      return const _CoursePalette(
+        accent: Color(0xFF059669),
+        surface: Color(0xFFD1FAE5),
+        border: Color(0xFFA7F3D0),
+      );
+    }
+    if (key.contains('SOFTWARE') || key.contains('COMP301')) {
+      return const _CoursePalette(
+        accent: AppColors.accentSky,
+        surface: AppColors.accentSkySurface,
+        border: Color(0xFFBAE6FD),
+      );
+    }
+    if (key.contains('COMP302') || key.contains('OPERATING')) {
+      return const _CoursePalette(
+        accent: Color(0xFF4F46E5),
+        surface: Color(0xFFE0E7FF),
+        border: Color(0xFFC7D2FE),
+      );
+    }
+
+    const List<_CoursePalette> fallbackPalettes = <_CoursePalette>[
+      _CoursePalette(
+        accent: AppColors.accentSky,
+        surface: AppColors.accentSkySurface,
+        border: Color(0xFFBAE6FD),
+      ),
+      _CoursePalette(
+        accent: Color(0xFF0F766E),
+        surface: Color(0xFFCCFBF1),
+        border: Color(0xFF99F6E4),
+      ),
+      _CoursePalette(
+        accent: Color(0xFF4F46E5),
+        surface: Color(0xFFE0E7FF),
+        border: Color(0xFFC7D2FE),
+      ),
+      _CoursePalette(
+        accent: Color(0xFFD97706),
+        surface: Color(0xFFFEF3C7),
+        border: Color(0xFFFDE68A),
+      ),
+    ];
+
+    final int hash = course.code.codeUnits.fold<int>(0, (int a, int b) => a + b);
+    return fallbackPalettes[hash % fallbackPalettes.length];
+  }
+
   Widget _buildSearchAndSortBar(CoursesState state) {
     return Row(
       children: [
@@ -143,37 +155,66 @@ class _CoursesCatalogPageState extends State<CoursesCatalogPage> {
             onChanged: _updateSearch,
             decoration: InputDecoration(
               hintText: 'Search courses...',
-              prefixIcon: const Icon(Icons.search),
+              prefixIcon: const Icon(
+                Icons.search_rounded,
+                color: AppColors.accentSky,
+              ),
               suffixIcon: IconButton(
                 tooltip: 'Clear search',
-                icon: const Icon(Icons.clear),
+                icon: Icon(
+                  Icons.close_rounded,
+                  size: 18,
+                  color: _searchController.text.isEmpty
+                      ? AppColors.textMuted
+                      : AppColors.textSecondary,
+                ),
                 onPressed: _clearSearch,
               ),
               filled: true,
               fillColor: AppColors.cardSurface,
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: AppDimensions.spaceMD,
+                vertical: 13,
               ),
             ),
           ),
         ),
-        const SizedBox(width: 8),
-        PopupMenuButton<CourseSortOption>(
-          tooltip: 'Sort courses',
-          enabled: !_isUpdating,
-          initialValue: state.sortOption,
-          icon: const Icon(Icons.sort, color: AppColors.primaryNavy),
-          onSelected: (option) {
-            _runUpdate((cubit) => cubit.updateSortOption(option));
-          },
-          itemBuilder: (context) {
-            return CourseSortOption.values.map((option) {
-              return PopupMenuItem<CourseSortOption>(
-                value: option,
-                child: Text(option.displayLabel),
-              );
-            }).toList();
-          },
+        const SizedBox(width: AppDimensions.spaceXS),
+        Container(
+          decoration: const BoxDecoration(
+            color: AppColors.cardSurface,
+            borderRadius: BorderRadius.all(Radius.circular(13)),
+            border: Border.fromBorderSide(
+              BorderSide(color: AppColors.dividerBorder),
+            ),
+            boxShadow: AppColors.softCardShadows,
+          ),
+          child: PopupMenuButton<CourseSortOption>(
+            tooltip: 'Sort courses',
+            enabled: !_isUpdating,
+            initialValue: state.sortOption,
+            color: AppColors.cardSurface,
+            shape: const RoundedRectangleBorder(
+              borderRadius: BorderRadius.all(Radius.circular(14)),
+              side: BorderSide(color: AppColors.dividerBorder),
+            ),
+            icon: const Icon(
+              Icons.tune_rounded,
+              color: AppColors.primaryNavy,
+              size: 20,
+            ),
+            onSelected: (option) {
+              _runUpdate((cubit) => cubit.updateSortOption(option));
+            },
+            itemBuilder: (context) {
+              return CourseSortOption.values.map((option) {
+                return PopupMenuItem<CourseSortOption>(
+                  value: option,
+                  child: Text(option.displayLabel),
+                );
+              }).toList();
+            },
+          ),
         ),
       ],
     );
@@ -187,6 +228,9 @@ class _CoursesCatalogPageState extends State<CoursesCatalogPage> {
 
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppDimensions.pageHorizontalPadding,
+      ),
       child: Row(
         children: [
           ChoiceChip(
@@ -200,7 +244,7 @@ class _CoursesCatalogPageState extends State<CoursesCatalogPage> {
           ),
           for (final department in departments)
             Padding(
-              padding: const EdgeInsets.only(left: 8),
+              padding: const EdgeInsets.only(left: AppDimensions.spaceXS),
               child: ChoiceChip(
                 label: Text(department),
                 selected: state.selectedDepartment == department,
@@ -220,85 +264,163 @@ class _CoursesCatalogPageState extends State<CoursesCatalogPage> {
     );
   }
 
-  Widget _buildCourseCard(CourseEntity course) {
-    return Card(
-      color: AppColors.cardSurface,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(16),
-        onTap: () async {
-          await context.push(RouteNames.courseDetail(course.id));
+  Widget _buildCourseCard(BuildContext context, CourseEntity course) {
+    final textTheme = Theme.of(context).textTheme;
+    final palette = _paletteFor(course);
+    final inlineMetadata = [
+      if (course.department.trim().isNotEmpty) course.department.trim(),
+      if (course.semester > 0) 'Semester ${course.semester}',
+    ].join(' • ');
+    final noteLabel = course.notesCount == 1 ? 'English Note' : 'English Notes';
+    final discussionLabel = course.discussionsCount == 1
+        ? 'Discussion'
+        : 'Discussions';
 
-          if (mounted) {
-            await _loadCourses();
-          }
-        },
-        child: Padding(
-          padding: const EdgeInsets.all(16),
+    return DecoratedBox(
+      decoration: const BoxDecoration(
+        borderRadius: BorderRadius.all(Radius.circular(16)),
+        boxShadow: AppColors.softCardShadows,
+      ),
+      child: Card(
+        margin: EdgeInsets.zero,
+        color: AppColors.cardSurface,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        clipBehavior: Clip.antiAlias,
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.all(Radius.circular(16)),
+          side: BorderSide(color: AppColors.dividerBorder),
+        ),
+        child: InkWell(
+          onTap: () async {
+            await context.push(RouteNames.courseDetail(course.id));
+
+            if (mounted) {
+              await _loadCourses();
+            }
+          },
           child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Row(
-                children: [
-                  Flexible(
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 6,
-                      ),
-                      decoration: BoxDecoration(
-                        color: AppColors.accentTurquoiseSurface,
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Text(
-                        course.code,
-                        style: const TextStyle(
-                          color: AppColors.primaryNavy,
-                          fontWeight: FontWeight.bold,
+              Container(height: 4, color: palette.accent),
+              Padding(
+                padding: const EdgeInsets.all(14),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 9,
+                            vertical: 3.5,
+                          ),
+                          decoration: BoxDecoration(
+                            color: palette.surface,
+                            borderRadius: const BorderRadius.all(
+                              Radius.circular(8),
+                            ),
+                            border: Border.all(color: palette.border),
+                          ),
+                          child: Text(
+                            course.code,
+                            style: textTheme.labelMedium?.copyWith(
+                              color: palette.accent,
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: 0.3,
+                            ),
+                          ),
                         ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            inlineMetadata,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: textTheme.bodySmall?.copyWith(
+                              color: AppColors.textMuted,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: AppDimensions.spaceXS),
+                        Icon(
+                          Icons.chevron_right_rounded,
+                          size: 20,
+                          color: palette.accent,
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 9),
+                    Text(
+                      course.title,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: textTheme.titleMedium?.copyWith(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: -0.25,
+                        height: 1.25,
+                        color: AppColors.textPrimary,
                       ),
                     ),
-                  ),
-                  const Spacer(),
-                  const Icon(
-                    Icons.chevron_right,
-                    color: AppColors.textSecondary,
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              Text(
-                course.title,
-                style: const TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.bold,
-                  color: AppColors.primaryNavy,
+                    const SizedBox(height: 4),
+                    Text(
+                      course.instructorName,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: textTheme.bodySmall?.copyWith(
+                        fontSize: 13,
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                    const SizedBox(height: 11),
+                    const Divider(height: 1, color: AppColors.dividerBorder),
+                    const SizedBox(height: 9),
+                    Wrap(
+                      spacing: AppDimensions.spaceMD,
+                      runSpacing: 6,
+                      children: [
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              Icons.description_outlined,
+                              size: 15,
+                              color: palette.accent,
+                            ),
+                            const SizedBox(width: 5),
+                            Text(
+                              '${course.notesCount} $noteLabel',
+                              style: textTheme.labelMedium?.copyWith(
+                                color: AppColors.primaryNavy,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ],
+                        ),
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(
+                              Icons.forum_outlined,
+                              size: 15,
+                              color: AppColors.textSecondary,
+                            ),
+                            const SizedBox(width: 5),
+                            Text(
+                              '${course.discussionsCount} $discussionLabel',
+                              style: textTheme.labelMedium?.copyWith(
+                                color: AppColors.textSecondary,
+                                fontWeight: FontWeight.w500,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ],
                 ),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                course.instructorName,
-                style: const TextStyle(color: AppColors.textSecondary),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                course.department,
-                style: const TextStyle(color: AppColors.textSecondary),
-              ),
-              const SizedBox(height: 16),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  Chip(
-                    avatar: const Icon(Icons.description_outlined, size: 18),
-                    label: Text('${course.notesCount} Notes'),
-                  ),
-                  Chip(
-                    avatar: const Icon(Icons.forum_outlined, size: 18),
-                    label: Text('${course.discussionsCount} Discussions'),
-                  ),
-                ],
               ),
             ],
           ),
@@ -307,7 +429,7 @@ class _CoursesCatalogPageState extends State<CoursesCatalogPage> {
     );
   }
 
-  Widget _buildCourseList(CoursesState state) {
+  Widget _buildCourseList(BuildContext context, CoursesState state) {
     if (_isUpdating ||
         state.status == CoursesStatus.initial ||
         state.status == CoursesStatus.loading) {
@@ -323,7 +445,7 @@ class _CoursesCatalogPageState extends State<CoursesCatalogPage> {
 
     if (state.courses.isEmpty) {
       return EmptyStateView(
-        icon: Icons.search_off,
+        icon: Icons.search_off_rounded,
         title: 'No Courses Found',
         message: 'Try another course name, code or department.',
         actionLabel: 'Clear Filters',
@@ -340,20 +462,28 @@ class _CoursesCatalogPageState extends State<CoursesCatalogPage> {
     }
 
     return RefreshIndicator(
-      color: AppColors.accentTurquoise,
+      color: AppColors.accentSky,
       onRefresh: _loadCourses,
       child: ListView.separated(
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+        padding: const EdgeInsets.fromLTRB(
+          AppDimensions.pageHorizontalPadding,
+          0,
+          AppDimensions.pageHorizontalPadding,
+          AppDimensions.spaceLG,
+        ),
         itemCount: state.courses.length,
         separatorBuilder: (context, index) => const SizedBox(height: 12),
-        itemBuilder: (context, index) => _buildCourseCard(state.courses[index]),
+        itemBuilder: (context, index) =>
+            _buildCourseCard(context, state.courses[index]),
       ),
     );
   }
 
   @override
   Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+
     return Scaffold(
       backgroundColor: AppColors.scaffoldBackground,
       body: SafeArea(
@@ -361,44 +491,135 @@ class _CoursesCatalogPageState extends State<CoursesCatalogPage> {
           builder: (context, state) {
             return Column(
               children: [
-                RotaWaveHeader(
-                  title: 'University Courses',
-                  subtitle: 'Browse verified English lecture notes by course',
-                  trailing: IconButton(
-                    tooltip: 'Saved Notes',
-                    icon: const Icon(
-                      Icons.bookmark_outline,
-                      color: AppColors.textOnNavy,
+                Container(
+                  decoration: const BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [Color(0xFFFFFFFF), Color(0xFFEAF4FC)],
                     ),
-                    onPressed: () => context.push(RouteNames.savedNotesPath),
+                    border: Border(
+                      bottom: BorderSide(color: AppColors.dividerBorder),
+                    ),
                   ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.all(16),
+                  padding: const EdgeInsets.only(
+                    top: AppDimensions.spaceMD,
+                    bottom: AppDimensions.spaceSM,
+                  ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      _buildSearchAndSortBar(state),
-                      const SizedBox(height: 12),
-                      _buildDepartmentFilter(state),
-                      const SizedBox(height: 12),
-                      Text(
-                        'Sort: ${state.sortOption.displayLabel}',
-                        style: const TextStyle(color: AppColors.textSecondary),
-                      ),
-                      const SizedBox(height: 8),
-                      if (!_isUpdating && state.status == CoursesStatus.loaded)
-                        Text(
-                          '${state.courses.length} Courses',
-                          style: const TextStyle(
-                            fontWeight: FontWeight.bold,
-                            color: AppColors.primaryNavy,
-                          ),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppDimensions.pageHorizontalPadding,
                         ),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Semantics(
+                                    header: true,
+                                    child: Text(
+                                      'University Courses',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: textTheme.headlineSmall?.copyWith(
+                                        fontSize: 22,
+                                        fontWeight: FontWeight.w700,
+                                        letterSpacing: -0.45,
+                                        color: AppColors.textPrimary,
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(height: 3),
+                                  Text(
+                                    'Browse verified English lecture notes by course',
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: textTheme.bodySmall?.copyWith(
+                                      color: AppColors.textSecondary,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(width: AppDimensions.spaceSM),
+                            IconButton(
+                              tooltip: 'Saved Notes',
+                              style: IconButton.styleFrom(
+                                backgroundColor: AppColors.cardSurface,
+                                foregroundColor: AppColors.accentSky,
+                                side: const BorderSide(
+                                  color: AppColors.dividerBorder,
+                                ),
+                                shape: const RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.all(
+                                    Radius.circular(12),
+                                  ),
+                                ),
+                                minimumSize: const Size(42, 42),
+                                tapTargetSize: MaterialTapTargetSize.padded,
+                              ),
+                              icon: const Icon(
+                                Icons.bookmarks_outlined,
+                                size: 20,
+                              ),
+                              onPressed: () =>
+                                  context.push(RouteNames.savedNotesPath),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 14),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppDimensions.pageHorizontalPadding,
+                        ),
+                        child: _buildSearchAndSortBar(state),
+                      ),
+                      const SizedBox(height: 10),
+                      _buildDepartmentFilter(state),
                     ],
                   ),
                 ),
-                Expanded(child: _buildCourseList(state)),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    AppDimensions.pageHorizontalPadding,
+                    AppDimensions.spaceSM,
+                    AppDimensions.pageHorizontalPadding,
+                    10,
+                  ),
+                  child: Row(
+                    children: [
+                      if (!_isUpdating && state.status == CoursesStatus.loaded)
+                        Text(
+                          '${state.courses.length} '
+                          '${state.courses.length == 1 ? 'Course' : 'Courses'}',
+                          style: textTheme.labelLarge?.copyWith(
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.textPrimary,
+                          ),
+                        ),
+                      const Spacer(),
+                      Flexible(
+                        child: Text(
+                          'Sort: ${state.sortOption.displayLabel}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: textTheme.bodySmall?.copyWith(
+                            color: AppColors.textSecondary,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Expanded(child: _buildCourseList(context, state)),
               ],
             );
           },
@@ -412,4 +633,16 @@ class _CoursesCatalogPageState extends State<CoursesCatalogPage> {
     _searchController.dispose();
     super.dispose();
   }
+}
+
+class _CoursePalette {
+  const _CoursePalette({
+    required this.accent,
+    required this.surface,
+    required this.border,
+  });
+
+  final Color accent;
+  final Color surface;
+  final Color border;
 }

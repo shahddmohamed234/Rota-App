@@ -46,9 +46,9 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/constants/app_colors.dart';
+import '../../../../core/constants/app_dimensions.dart';
 import '../../../../core/router/route_names.dart';
 import '../../../../core/utils/date_time_helper.dart';
-import '../../../../core/widgets/rota_wave_header.dart';
 import '../../../../core/widgets/state_views/empty_state_view.dart';
 import '../../../../core/widgets/state_views/error_state_view.dart';
 import '../../../../core/widgets/state_views/loading_state_view.dart';
@@ -273,139 +273,223 @@ class _NotificationsPageState extends State<NotificationsPage> {
     }
   }
 
+  static const Color _accentTeal = Color(0xFF007A91);
+
   Widget _buildControlCard({
+    required BuildContext context,
     required ProfileState state,
     required int unreadCount,
     required bool busy,
   }) {
+    final textTheme = Theme.of(context).textTheme;
+
     return Card(
+      margin: EdgeInsets.zero,
       color: AppColors.cardSurface,
-      child: Padding(
-        padding: const EdgeInsets.all(12),
-        child: Column(
-          children: [
-            SwitchListTile(
-              title: const Text(
-                'Enable Local OCR Objection Alerts',
-                style: TextStyle(
-                  fontWeight: FontWeight.bold,
-                  color: AppColors.primaryNavy,
-                ),
-              ),
-              subtitle: const Text('Manage your local notification preference'),
-              value: state.notificationsEnabled,
-              onChanged: busy ? null : _toggleNotifications,
+      surfaceTintColor: Colors.transparent,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.all(Radius.circular(AppDimensions.radiusMD)),
+        side: BorderSide(color: AppColors.dividerBorder),
+      ),
+      child: Column(
+        children: [
+          SwitchListTile(
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: AppDimensions.spaceMD,
+              vertical: 6,
             ),
-            const Divider(),
-            Row(
+            activeThumbColor: AppColors.textOnNavy,
+            activeTrackColor: AppColors.primaryNavy,
+            title: Text(
+              'Enable Local OCR Objection Alerts',
+              style: textTheme.titleSmall?.copyWith(
+                fontWeight: FontWeight.w700,
+                color: AppColors.textPrimary,
+              ),
+            ),
+            subtitle: Text(
+              'Manage your local notification preference',
+              style: textTheme.bodySmall?.copyWith(
+                color: AppColors.textSecondary,
+              ),
+            ),
+            value: state.notificationsEnabled,
+            onChanged: busy ? null : _toggleNotifications,
+          ),
+          const Divider(height: 1, color: AppColors.dividerBorder),
+          Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppDimensions.spaceMD,
+              vertical: 6,
+            ),
+            child: Row(
               children: [
-                Expanded(
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 9,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    color: unreadCount > 0
+                        ? AppColors.accentTurquoiseSurface
+                        : AppColors.elevatedSurface,
+                    borderRadius: const BorderRadius.all(
+                      Radius.circular(AppDimensions.radiusPill),
+                    ),
+                  ),
                   child: Text(
                     '$unreadCount Unread',
-                    style: const TextStyle(
-                      fontWeight: FontWeight.bold,
-                      color: AppColors.primaryNavy,
+                    style: textTheme.labelSmall?.copyWith(
+                      color: unreadCount > 0
+                          ? _accentTeal
+                          : AppColors.textSecondary,
+                      fontWeight: FontWeight.w700,
                     ),
                   ),
                 ),
+                const Spacer(),
                 TextButton(
                   onPressed: busy || unreadCount == 0 ? null : _markAllRead,
+                  style: TextButton.styleFrom(foregroundColor: _accentTeal),
                   child: const Text('Mark All Read'),
                 ),
               ],
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
 
   Widget _buildNotificationCard(
+    BuildContext context,
     LocalNotificationEntity notification,
     bool busy,
   ) {
+    final textTheme = Theme.of(context).textTheme;
+    final isUnread = !notification.isRead;
+    final hasLink =
+        (notification.relatedObjectionId?.trim().isNotEmpty ?? false) ||
+        (notification.relatedNoteId?.trim().isNotEmpty ?? false);
+
     return Card(
-      color: notification.isRead
-          ? AppColors.cardSurface
-          : AppColors.accentTurquoiseSurface,
+      margin: EdgeInsets.zero,
+      color: AppColors.cardSurface,
+      surfaceTintColor: Colors.transparent,
       clipBehavior: Clip.antiAlias,
+      shape: RoundedRectangleBorder(
+        borderRadius: const BorderRadius.all(Radius.circular(14)),
+        side: BorderSide(
+          color: isUnread
+              ? AppColors.accentTurquoise.withValues(alpha: 0.45)
+              : AppColors.dividerBorder,
+        ),
+      ),
       child: InkWell(
         onTap: busy ? null : () => _openNotification(notification),
         child: Container(
           decoration: BoxDecoration(
-            border: Border(
-              left: BorderSide(
-                color: notification.isRead
-                    ? AppColors.dividerBorder
-                    : AppColors.accentTurquoise,
-                width: 4,
-              ),
-            ),
+            border: isUnread
+                ? const Border(
+                    left: BorderSide(
+                      color: AppColors.accentTurquoise,
+                      width: 3.5,
+                    ),
+                  )
+                : null,
           ),
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.all(14),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              CircleAvatar(
-                backgroundColor: AppColors.primaryNavy,
+              Container(
+                width: 36,
+                height: 36,
+                decoration: BoxDecoration(
+                  color: isUnread
+                      ? AppColors.accentTurquoiseSurface
+                      : AppColors.elevatedSurface,
+                  borderRadius: const BorderRadius.all(Radius.circular(10)),
+                ),
                 child: Icon(
-                  notification.isRead
-                      ? Icons.notifications_none
-                      : Icons.notifications_active_outlined,
-                  color: AppColors.textOnNavy,
+                  isUnread
+                      ? Icons.notifications_active_outlined
+                      : Icons.notifications_none_rounded,
+                  size: 19,
+                  color: isUnread ? _accentTeal : AppColors.textSecondary,
                 ),
               ),
-              const SizedBox(width: 12),
+              const SizedBox(width: AppDimensions.spaceSM),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(
+                          child: Text(
+                            notification.title,
+                            style: textTheme.titleSmall?.copyWith(
+                              fontWeight: isUnread
+                                  ? FontWeight.w700
+                                  : FontWeight.w600,
+                              color: AppColors.textPrimary,
+                              height: 1.28,
+                            ),
+                          ),
+                        ),
+                        if (isUnread) ...[
+                          const SizedBox(width: 6),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 7,
+                              vertical: 2,
+                            ),
+                            decoration: const BoxDecoration(
+                              color: AppColors.accentTurquoiseSurface,
+                              borderRadius: BorderRadius.all(
+                                Radius.circular(6),
+                              ),
+                            ),
+                            child: Text(
+                              'Unread',
+                              style: textTheme.labelSmall?.copyWith(
+                                color: _accentTeal,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                    const SizedBox(height: 5),
                     Text(
-                      notification.title,
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: notification.isRead
-                            ? FontWeight.w500
-                            : FontWeight.bold,
-                        color: AppColors.primaryNavy,
+                      notification.body,
+                      style: textTheme.bodySmall?.copyWith(
+                        fontSize: 13,
+                        color: AppColors.textSecondary,
+                        height: 1.42,
                       ),
                     ),
                     const SizedBox(height: 8),
                     Text(
-                      notification.body,
-                      style: const TextStyle(color: AppColors.textSecondary),
-                    ),
-                    const SizedBox(height: 12),
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: [
-                        Text(
-                          DateTimeHelper.formatRelativeTime(
-                            notification.createdAt,
-                          ),
-                          style: const TextStyle(
-                            fontSize: 12,
-                            color: AppColors.textSecondary,
-                          ),
-                        ),
-                        if (!notification.isRead)
-                          const Text(
-                            'Unread',
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.bold,
-                              color: AppColors.primaryNavy,
-                            ),
-                          ),
-                      ],
+                      DateTimeHelper.formatRelativeTime(notification.createdAt),
+                      style: textTheme.labelSmall?.copyWith(
+                        color: AppColors.textMuted,
+                      ),
                     ),
                   ],
                 ),
               ),
-              if (notification.relatedObjectionId != null ||
-                  notification.relatedNoteId != null)
-                const Icon(Icons.chevron_right, color: AppColors.primaryNavy),
+              if (hasLink) ...[
+                const SizedBox(width: 4),
+                const Icon(
+                  Icons.chevron_right_rounded,
+                  size: 20,
+                  color: AppColors.textMuted,
+                ),
+              ],
             ],
           ),
         ),
@@ -413,7 +497,11 @@ class _NotificationsPageState extends State<NotificationsPage> {
     );
   }
 
-  Widget _buildContent(ProfileState state, String? userId) {
+  Widget _buildContent(
+    BuildContext context,
+    ProfileState state,
+    String? userId,
+  ) {
     if (userId == null) {
       return const EmptyStateView(
         icon: Icons.person_outline,
@@ -440,17 +528,22 @@ class _NotificationsPageState extends State<NotificationsPage> {
     final busy = _isBusy || _isProfileBusy(state);
 
     return RefreshIndicator(
+      color: AppColors.accentTurquoise,
       onRefresh: _loadNotifications,
       child: ListView.separated(
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppDimensions.pageHorizontalPadding,
+          vertical: AppDimensions.spaceMD,
+        ),
         itemCount: notifications.isEmpty ? 2 : notifications.length + 1,
-        separatorBuilder: (context, index) => const SizedBox(height: 12),
+        separatorBuilder: (context, index) => const SizedBox(height: 10),
         itemBuilder: (context, index) {
           if (index == 0) {
             return Column(
               children: [
                 _buildControlCard(
+                  context: context,
                   state: state,
                   unreadCount: unreadCount,
                   busy: busy,
@@ -462,7 +555,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
 
           if (notifications.isEmpty) {
             return const EmptyStateView(
-              icon: Icons.notifications_none,
+              icon: Icons.notifications_none_rounded,
               title: 'No Notifications Yet',
               message:
                   'OCR objection alerts and Note Owner '
@@ -470,7 +563,11 @@ class _NotificationsPageState extends State<NotificationsPage> {
             );
           }
 
-          return _buildNotificationCard(notifications[index - 1], busy);
+          return _buildNotificationCard(
+            context,
+            notifications[index - 1],
+            busy,
+          );
         },
       ),
     );
@@ -478,6 +575,10 @@ class _NotificationsPageState extends State<NotificationsPage> {
 
   @override
   Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+    final navigator = Navigator.maybeOf(context);
+    final canPop =
+        ModalRoute.of(context)?.canPop ?? navigator?.canPop() ?? false;
     final userId = context.watch<AuthCubit>().state.currentUser?.id;
 
     return BlocListener<AuthCubit, AuthState>(
@@ -506,14 +607,77 @@ class _NotificationsPageState extends State<NotificationsPage> {
               body: SafeArea(
                 child: Column(
                   children: [
-                    RotaWaveHeader(
-                      title: 'Local Notifications',
-                      subtitle:
-                          'OCR objection alerts & owner '
-                          'review updates',
-                      showBackButton: !busy,
+                    Container(
+                      decoration: const BoxDecoration(
+                        color: AppColors.cardSurface,
+                        border: Border(
+                          bottom: BorderSide(color: AppColors.dividerBorder),
+                        ),
+                      ),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppDimensions.pageHorizontalPadding,
+                        vertical: AppDimensions.spaceSM,
+                      ),
+                      child: Row(
+                        children: [
+                          if (!busy) ...[
+                            IconButton(
+                              tooltip: MaterialLocalizations.of(
+                                context,
+                              ).backButtonTooltip,
+                              onPressed: canPop
+                                  ? () => navigator?.maybePop()
+                                  : null,
+                              style: IconButton.styleFrom(
+                                backgroundColor: AppColors.scaffoldBackground,
+                                foregroundColor: AppColors.textPrimary,
+                                side: const BorderSide(
+                                  color: AppColors.dividerBorder,
+                                ),
+                                shape: const RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.all(
+                                    Radius.circular(11),
+                                  ),
+                                ),
+                                minimumSize: const Size(40, 40),
+                                tapTargetSize: MaterialTapTargetSize.padded,
+                              ),
+                              icon: const BackButtonIcon(),
+                            ),
+                            const SizedBox(width: AppDimensions.spaceSM),
+                          ],
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Semantics(
+                                  header: true,
+                                  child: Text(
+                                    'Local Notifications',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: textTheme.titleLarge?.copyWith(
+                                      fontWeight: FontWeight.w700,
+                                      letterSpacing: -0.35,
+                                      color: AppColors.textPrimary,
+                                    ),
+                                  ),
+                                ),
+                                Text(
+                                  'OCR objection alerts & owner review updates',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: textTheme.bodySmall?.copyWith(
+                                    color: AppColors.textSecondary,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
-                    Expanded(child: _buildContent(state, userId)),
+                    Expanded(child: _buildContent(context, state, userId)),
                   ],
                 ),
               ),

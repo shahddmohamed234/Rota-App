@@ -1,56 +1,3 @@
-/*
- * ============================================================================
- * FILE: lib/features/courses/presentation/pages/course_detail_page.dart
- * OWNER: Developer 6 (Feature Screens & QA Lead)
- * PHASE: Phase 3 — Screens & App Wiring
- * ============================================================================
- *
- * PURPOSE:
- * Displays a specific course's hub (`CourseInfoHeader` + `CourseTabSelector`)
- * with three switchable views: verified English `Lecture Notes` (searchable by
- * title/OCR text), `CourseSummaryView`, and `CourseDiscussionThread`.
- *
- * DEPENDS ON (Must be ready before implementing):
- * - `lib/core/constants/app_colors.dart`
- * - `lib/core/constants/app_dimensions.dart`
- * - `lib/core/router/route_names.dart`
- * - `lib/core/widgets/state_views/empty_state_view.dart`
- * - `lib/core/widgets/state_views/error_state_view.dart`
- * - `lib/core/widgets/state_views/loading_state_view.dart`
- * - `lib/features/auth/presentation/cubit/auth_cubit.dart`
- * - `lib/features/courses/presentation/cubit/course_detail_cubit.dart`
- * - `lib/features/courses/presentation/cubit/course_detail_state.dart`
- * - `lib/features/courses/presentation/widgets/course_discussion_thread.dart`
- * - `lib/features/courses/presentation/widgets/course_info_header.dart`
- * - `lib/features/courses/presentation/widgets/course_summary_view.dart`
- * - `lib/features/courses/presentation/widgets/course_tab_selector.dart`
- * - `lib/features/courses/presentation/widgets/lecture_note_card.dart`
- *
- * BUSINESS RULES ENFORCED:
- * - Rule 4 & Rule 5: Highlights which notes belong to the currently logged-in
- *   student (`note.isOwnedBy(currentUser.id)`) and links each `LectureNoteCard`
- *   to `NoteDetailReaderPage` (`/courses/note/${note.id}`) or `SubmitObjectionPage`
- *   (`/objections/submit/${note.id}`).
- *
- * DETAILED IMPLEMENTATION SPECIFICATION:
- * 1. Create `class CourseDetailPage extends StatefulWidget`:
- *    - Property: `final String courseId;`
- *    - In `initState()`, reads `currentUserId` from `AuthCubit` and calls
- *      `context.read<CourseDetailCubit>().loadCourseDetail(courseId: widget.courseId, currentUserId: currentUserId)`.
- * 2. UI Structure inside `BlocBuilder<CourseDetailCubit, CourseDetailState>`:
- *    - Top `AppBar` with course code and `"Saved Notes"` shortcut.
- *    - `CourseInfoHeader(course: state.course!, actualNotesCount: state.notes.length, onUploadNoteTap: () => context.go(RouteNames.uploadPath))`
- *    - `CourseTabSelector(activeTab: state.activeTab, notesCount: state.notes.length, discussionsCount: state.discussions.length, onTabSelected: cubit.selectTab)`
- *    - Active Tab Body:
- *      - `CourseDetailTab.lectureNotes`: within-course OCR search bar + `ListView` of `LectureNoteCard` items.
- *      - `CourseDetailTab.summary`: `CourseSummaryView(course: state.course!, notes: state.notes)`.
- *      - `CourseDetailTab.discussions`: `CourseDiscussionThread(...)` calling `cubit.postDiscussion(...)`.
- *
- * IMPLEMENTATION CHECKLIST (TODO):
- * - [ ] Implement `CourseDetailPage` binding `CourseDetailCubit` and all 3 sub-tab widgets.
- * ============================================================================
- */
-
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
@@ -224,8 +171,6 @@ class _CourseDetailPageState extends State<CourseDetailPage> {
           continue;
         }
 
-        // Retain the complete verified list for course statistics.
-        // Search results must not replace the summary data.
         _allVerifiedNotes = _verifiedNotes(cubit.state.notes, courseId);
 
         _loadedUserId = userId;
@@ -383,8 +328,6 @@ class _CourseDetailPageState extends State<CourseDetailPage> {
         return false;
       }
 
-      // Temporary compatibility with the current Future<void> API.
-      // Confirm that this submission created a new discussion.
       final success =
           cubit.state.status == CourseDetailStatus.loaded &&
           cubit.state.discussions.any(
@@ -470,17 +413,29 @@ class _CourseDetailPageState extends State<CourseDetailPage> {
           onChanged: (_) => _searchNotes(),
           decoration: InputDecoration(
             hintText: 'Search note titles or OCR text...',
-            prefixIcon: const Icon(Icons.search),
+            filled: true,
+            fillColor: AppColors.cardSurface,
+            prefixIcon: const Icon(
+              Icons.search_rounded,
+              color: AppColors.accentSky,
+            ),
             suffixIcon: IconButton(
               tooltip: 'Clear search',
               onPressed: () {
                 _searchController.clear();
                 _searchNotes();
               },
-              icon: const Icon(Icons.clear),
+              icon: Icon(
+                Icons.close_rounded,
+                size: 18,
+                color: _searchController.text.isEmpty
+                    ? AppColors.textMuted
+                    : AppColors.textSecondary,
+              ),
             ),
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(AppDimensions.radiusMD),
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: AppDimensions.spaceMD,
+              vertical: 13,
             ),
           ),
         ),
@@ -507,12 +462,15 @@ class _CourseDetailPageState extends State<CourseDetailPage> {
               : AbsorbPointer(
                   absorbing: _isBusy,
                   child: RefreshIndicator(
+                    color: AppColors.accentSky,
                     onRefresh: _loadCourse,
                     child: ListView.separated(
                       physics: const AlwaysScrollableScrollPhysics(),
+                      padding: const EdgeInsets.only(
+                        bottom: AppDimensions.spaceMD,
+                      ),
                       itemCount: notes.length,
-                      separatorBuilder: (_, _) =>
-                          const SizedBox(height: AppDimensions.spaceSM),
+                      separatorBuilder: (_, _) => const SizedBox(height: 10),
                       itemBuilder: (context, index) {
                         final note = notes[index];
                         final isOwner =
@@ -545,6 +503,7 @@ class _CourseDetailPageState extends State<CourseDetailPage> {
 
       case CourseDetailTab.summary:
         return RefreshIndicator(
+          color: AppColors.accentSky,
           onRefresh: _loadCourse,
           child: SingleChildScrollView(
             physics: const AlwaysScrollableScrollPhysics(),
@@ -594,7 +553,12 @@ class _CourseDetailPageState extends State<CourseDetailPage> {
     }
 
     return Padding(
-      padding: const EdgeInsets.all(AppDimensions.spaceMD),
+      padding: const EdgeInsets.fromLTRB(
+        AppDimensions.pageHorizontalPadding,
+        12,
+        AppDimensions.pageHorizontalPadding,
+        AppDimensions.spaceSM,
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -610,7 +574,7 @@ class _CourseDetailPageState extends State<CourseDetailPage> {
               },
             ),
           ),
-          const SizedBox(height: AppDimensions.spaceSM),
+          const SizedBox(height: 10),
           AbsorbPointer(
             absorbing: _isBusy,
             child: CourseTabSelector(
@@ -621,7 +585,7 @@ class _CourseDetailPageState extends State<CourseDetailPage> {
             ),
           ),
           if (_isSaving) const LinearProgressIndicator(),
-          const SizedBox(height: AppDimensions.spaceSM),
+          const SizedBox(height: 10),
           Expanded(child: _buildActiveTab(state)),
         ],
       ),
@@ -630,6 +594,8 @@ class _CourseDetailPageState extends State<CourseDetailPage> {
 
   @override
   Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+
     return BlocListener<AuthCubit, AuthState>(
       listenWhen: (previous, current) =>
           previous.currentUser?.id != current.currentUser?.id,
@@ -651,18 +617,43 @@ class _CourseDetailPageState extends State<CourseDetailPage> {
                 child: Scaffold(
                   backgroundColor: AppColors.scaffoldBackground,
                   appBar: AppBar(
-                    backgroundColor: AppColors.primaryNavy,
-                    foregroundColor: AppColors.textOnNavy,
+                    backgroundColor: Colors.transparent,
+                    foregroundColor: AppColors.textPrimary,
+                    surfaceTintColor: Colors.transparent,
+                    elevation: 0,
+                    scrolledUnderElevation: 0,
                     automaticallyImplyLeading: !_isPosting && !_isSaving,
+                    flexibleSpace: Container(
+                      decoration: const BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [Color(0xFFFFFFFF), Color(0xFFEAF4FC)],
+                        ),
+                      ),
+                    ),
                     title: Text(
                       _hasCurrentData && state.course?.id == widget.courseId
                           ? state.course!.code
                           : 'Course Details',
+                      style: textTheme.titleLarge?.copyWith(
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: -0.3,
+                        color: AppColors.textPrimary,
+                      ),
+                    ),
+                    bottom: const PreferredSize(
+                      preferredSize: Size.fromHeight(1),
+                      child: Divider(height: 1, color: AppColors.dividerBorder),
                     ),
                     actions: [
                       IconButton(
                         tooltip: 'Saved Notes',
-                        icon: const Icon(Icons.bookmark_outline),
+                        icon: const Icon(
+                          Icons.bookmarks_outlined,
+                          size: 21,
+                          color: AppColors.accentSky,
+                        ),
                         onPressed: _canAct
                             ? () => _openPage(RouteNames.savedNotesPath)
                             : null,

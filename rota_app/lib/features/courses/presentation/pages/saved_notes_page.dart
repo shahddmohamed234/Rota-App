@@ -1,47 +1,3 @@
-/*
- * ============================================================================
- * FILE: lib/features/courses/presentation/pages/saved_notes_page.dart
- * OWNER: Developer 6 (Feature Screens & QA Lead)
- * PHASE: Phase 3 — Screens & App Wiring
- * ============================================================================
- *
- * PURPOSE:
- * Displays all bookmarked/saved lecture notes (`List<NoteEntity>`) for the
- * currently authenticated student so they can quickly reopen notes for offline
- * exam study or remove bookmarks.
- *
- * DEPENDS ON (Must be ready before implementing):
- * - `lib/core/constants/app_colors.dart`
- * - `lib/core/constants/app_dimensions.dart`
- * - `lib/core/widgets/rota_wave_header.dart`
- * - `lib/core/widgets/state_views/empty_state_view.dart`
- * - `lib/core/widgets/state_views/error_state_view.dart`
- * - `lib/core/widgets/state_views/loading_state_view.dart`
- * - `lib/features/auth/presentation/cubit/auth_cubit.dart`
- * - `lib/features/courses/presentation/cubit/saved_notes_cubit.dart`
- * - `lib/features/courses/presentation/cubit/saved_notes_state.dart`
- * - `lib/features/courses/presentation/widgets/lecture_note_card.dart`
- *
- * BUSINESS RULES ENFORCED:
- * - Constraint 1 & Rule 5: Reads per-user saved `NoteEntity` records from
- *   `SavedNotesCubit` (automatically reflecting any Student A <-> Student B
- *   Demo Account Switch).
- *
- * DETAILED IMPLEMENTATION SPECIFICATION:
- * 1. Create `class SavedNotesPage extends StatefulWidget`:
- *    - In `initState()`, reads `currentUser.id` from `AuthCubit` and calls
- *      `context.read<SavedNotesCubit>().loadSavedNotes(userId: currentUser.id)`.
- * 2. UI Layout:
- *    - `RotaWaveHeader(title: 'Saved Lecture Notes', subtitle: 'Your offline bookmarked study library', showBackButton: true)`
- *    - `BlocBuilder<SavedNotesCubit, SavedNotesState>`:
- *      - Renders `LoadingStateView`, `ErrorStateView`, `EmptyStateView(icon: Icons.bookmarks_outlined, title: 'No Saved Notes Yet', message: 'Tap the bookmark icon on any lecture note to save it for quick offline study.')`, or `ListView.separated` of `LectureNoteCard` items.
- *      - Tapping a card navigates to `/courses/note/${note.id}`.
- *
- * IMPLEMENTATION CHECKLIST (TODO):
- * - [ ] Implement `SavedNotesPage` using `SavedNotesCubit` and `LectureNoteCard`.
- * ============================================================================
- */
-
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
@@ -49,7 +5,6 @@ import 'package:go_router/go_router.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/constants/app_dimensions.dart';
 import '../../../../core/router/route_names.dart';
-import '../../../../core/widgets/rota_wave_header.dart';
 import '../../../../core/widgets/state_views/empty_state_view.dart';
 import '../../../../core/widgets/state_views/error_state_view.dart';
 import '../../../../core/widgets/state_views/loading_state_view.dart';
@@ -241,35 +196,74 @@ class _SavedNotesPageState extends State<SavedNotesPage> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (_isBusy) const LinearProgressIndicator(),
-
         Padding(
-          padding: const EdgeInsets.all(AppDimensions.spaceMD),
-          child: Text(
-            '${notes.length} Saved '
-            '${notes.length == 1 ? 'Note' : 'Notes'}',
-            style: Theme.of(context).textTheme.titleMedium?.copyWith(
-              color: AppColors.primaryNavy,
-              fontWeight: FontWeight.bold,
-            ),
+          padding: const EdgeInsets.fromLTRB(
+            AppDimensions.pageHorizontalPadding,
+            AppDimensions.spaceMD,
+            AppDimensions.pageHorizontalPadding,
+            AppDimensions.spaceSM,
+          ),
+          child: Row(
+            children: [
+              Text(
+                '${notes.length} Saved ${notes.length == 1 ? 'Note' : 'Notes'}',
+                style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                  fontSize: 13.5,
+                  color: AppColors.textPrimary,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const Spacer(),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                decoration: BoxDecoration(
+                  color: AppColors.accentSkySurface,
+                  borderRadius: const BorderRadius.all(
+                    Radius.circular(AppDimensions.radiusPill),
+                  ),
+                  border: Border.all(color: const Color(0xFFBAE6FD)),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const ExcludeSemantics(
+                      child: Icon(
+                        Icons.offline_pin_outlined,
+                        size: 13,
+                        color: AppColors.accentSky,
+                      ),
+                    ),
+                    const SizedBox(width: 4),
+                    Text(
+                      'Available offline',
+                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                        color: AppColors.accentSky,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
           ),
         ),
-
         Expanded(
           child: AbsorbPointer(
             absorbing: _isBusy,
             child: RefreshIndicator(
+              color: AppColors.accentSky,
               onRefresh: _loadSavedNotes,
               child: ListView.separated(
                 physics: const AlwaysScrollableScrollPhysics(),
                 padding: const EdgeInsets.fromLTRB(
-                  AppDimensions.spaceMD,
+                  AppDimensions.pageHorizontalPadding,
                   0,
-                  AppDimensions.spaceMD,
-                  AppDimensions.spaceMD,
+                  AppDimensions.pageHorizontalPadding,
+                  AppDimensions.spaceLG,
                 ),
                 itemCount: notes.length,
                 separatorBuilder: (context, index) =>
-                    const SizedBox(height: AppDimensions.spaceMD),
+                    const SizedBox(height: 10),
                 itemBuilder: (context, index) {
                   final note = notes[index];
                   final isOwner = note.isOwnedBy(userId);
@@ -296,6 +290,11 @@ class _SavedNotesPageState extends State<SavedNotesPage> {
 
   @override
   Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+    final navigator = Navigator.maybeOf(context);
+    final canPop =
+        ModalRoute.of(context)?.canPop ?? navigator?.canPop() ?? false;
+
     return BlocListener<AuthCubit, AuthState>(
       listenWhen: (previous, current) =>
           previous.currentUser?.id != current.currentUser?.id,
@@ -311,10 +310,71 @@ class _SavedNotesPageState extends State<SavedNotesPage> {
         body: SafeArea(
           child: Column(
             children: [
-              const RotaWaveHeader(
-                title: 'Saved Lecture Notes',
-                subtitle: 'Your offline bookmarked study library',
-                showBackButton: true,
+              Container(
+                decoration: const BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [Color(0xFFFFFFFF), Color(0xFFEAF4FC)],
+                  ),
+                  border: Border(
+                    bottom: BorderSide(color: AppColors.dividerBorder),
+                  ),
+                ),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppDimensions.pageHorizontalPadding,
+                  vertical: AppDimensions.spaceSM,
+                ),
+                child: Row(
+                  children: [
+                    IconButton(
+                      tooltip: MaterialLocalizations.of(
+                        context,
+                      ).backButtonTooltip,
+                      onPressed: canPop ? () => navigator?.maybePop() : null,
+                      style: IconButton.styleFrom(
+                        backgroundColor: AppColors.cardSurface,
+                        foregroundColor: AppColors.textPrimary,
+                        side: const BorderSide(color: AppColors.dividerBorder),
+                        shape: const RoundedRectangleBorder(
+                          borderRadius: BorderRadius.all(Radius.circular(11)),
+                        ),
+                        minimumSize: const Size(40, 40),
+                        tapTargetSize: MaterialTapTargetSize.padded,
+                      ),
+                      icon: const BackButtonIcon(),
+                    ),
+                    const SizedBox(width: AppDimensions.spaceSM),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Semantics(
+                            header: true,
+                            child: Text(
+                              'Saved Lecture Notes',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: textTheme.titleLarge?.copyWith(
+                                fontWeight: FontWeight.w700,
+                                letterSpacing: -0.35,
+                                color: AppColors.textPrimary,
+                              ),
+                            ),
+                          ),
+                          Text(
+                            'Your offline bookmarked study library',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: textTheme.bodySmall?.copyWith(
+                              color: AppColors.textSecondary,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
               ),
               Expanded(
                 child: BlocBuilder<SavedNotesCubit, SavedNotesState>(

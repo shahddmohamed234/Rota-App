@@ -62,6 +62,10 @@ class RotaWaveHeader extends StatelessWidget {
   final double height;
   final Widget? bottomChild;
 
+  static const double _compactMinHeight = 116;
+  static const double _outerWaveDepth = 12;
+  static const double _innerWaveDepth = 16;
+
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
@@ -72,6 +76,9 @@ class RotaWaveHeader extends StatelessWidget {
     final canPop =
         showBackButton &&
         (ModalRoute.of(context)?.canPop ?? navigator?.canPop() ?? false);
+    final effectiveMinHeight = height == AppDimensions.waveHeaderHeight
+        ? _compactMinHeight
+        : height;
 
     return SingleChildScrollView(
       primary: false,
@@ -80,35 +87,38 @@ class RotaWaveHeader extends StatelessWidget {
           const Positioned.fill(
             child: ExcludeSemantics(
               child: ClipPath(
-                clipper: _RotaWaveClipper(AppDimensions.spaceXS),
+                clipper: _RotaWaveClipper(_outerWaveDepth),
                 child: ColoredBox(color: AppColors.accentTurquoise),
               ),
             ),
           ),
-          Positioned.fill(
+          const Positioned.fill(
             child: ExcludeSemantics(
               child: ClipPath(
-                clipper: const _RotaWaveClipper(AppDimensions.spaceLG),
+                clipper: _RotaWaveClipper(_innerWaveDepth),
                 child: DecoratedBox(
-                  decoration: const BoxDecoration(
-                    gradient: AppColors.navyTurquoiseGradient,
-                  ),
-                  // Keep white content legible near the turquoise gradient stop.
-                  child: ColoredBox(
-                    color: AppColors.primaryNavy.withValues(alpha: 0.65),
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: [
+                        AppColors.primaryNavy,
+                        AppColors.primaryNavyLight,
+                      ],
+                    ),
                   ),
                 ),
               ),
             ),
           ),
           ConstrainedBox(
-            constraints: BoxConstraints(minHeight: height),
+            constraints: BoxConstraints(minHeight: effectiveMinHeight),
             child: Padding(
               padding: const EdgeInsetsDirectional.fromSTEB(
                 AppDimensions.pageHorizontalPadding,
                 AppDimensions.spaceMD,
                 AppDimensions.pageHorizontalPadding,
-                AppDimensions.spaceXXL,
+                AppDimensions.spaceLG + AppDimensions.spaceXS,
               ),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
@@ -116,50 +126,81 @@ class RotaWaveHeader extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                    crossAxisAlignment: CrossAxisAlignment.center,
                     children: [
-                      if (showBackButton)
+                      if (showBackButton) ...[
                         IconButton(
                           color: AppColors.textOnNavy,
-                          disabledColor: AppColors.accentTurquoiseLight,
-                          tooltip: MaterialLocalizations.of(context)
-                              .backButtonTooltip,
+                          disabledColor: AppColors.textOnNavy.withValues(
+                            alpha: 0.45,
+                          ),
+                          tooltip: MaterialLocalizations.of(
+                            context,
+                          ).backButtonTooltip,
                           onPressed:
                               onBackPressed ??
                               (canPop ? () => navigator?.maybePop() : null),
+                          style: IconButton.styleFrom(
+                            backgroundColor: AppColors.textOnNavy.withValues(
+                              alpha: 0.12,
+                            ),
+                            side: BorderSide(
+                              color: AppColors.textOnNavy.withValues(
+                                alpha: 0.14,
+                              ),
+                            ),
+                            shape: const RoundedRectangleBorder(
+                              borderRadius: BorderRadius.all(
+                                Radius.circular(12),
+                              ),
+                            ),
+                            minimumSize: const Size(42, 42),
+                            tapTargetSize: MaterialTapTargetSize.padded,
+                          ),
                           icon: const BackButtonIcon(),
                         ),
+                        const SizedBox(width: AppDimensions.spaceSM),
+                      ],
                       Expanded(
-                        child: Semantics(
-                          header: true,
-                          child: Text(
-                            title,
-                            style: textTheme.headlineSmall?.copyWith(
-                              color: AppColors.textOnNavy,
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Semantics(
+                              header: true,
+                              child: Text(
+                                title,
+                                style: textTheme.headlineSmall?.copyWith(
+                                  color: AppColors.textOnNavy,
+                                  fontWeight: FontWeight.w700,
+                                  letterSpacing: -0.35,
+                                  height: 1.2,
+                                ),
+                              ),
                             ),
-                          ),
+                            if (description != null) ...[
+                              const SizedBox(height: AppDimensions.spaceXXS),
+                              Text(
+                                description,
+                                style: textTheme.bodyMedium?.copyWith(
+                                  color: AppColors.textOnNavy.withValues(
+                                    alpha: 0.82,
+                                  ),
+                                  height: 1.35,
+                                ),
+                              ),
+                            ],
+                          ],
                         ),
                       ),
+                      if (action != null) ...[
+                        const SizedBox(width: AppDimensions.spaceXS),
+                        action,
+                      ],
                     ],
                   ),
-                  if (description != null) ...[
-                    const SizedBox(height: AppDimensions.spaceXS),
-                    Text(
-                      description,
-                      style: textTheme.bodyMedium?.copyWith(
-                        color: AppColors.textOnNavy,
-                      ),
-                    ),
-                  ],
-                  if (action != null) ...[
-                    const SizedBox(height: AppDimensions.spaceSM),
-                    Align(
-                      alignment: AlignmentDirectional.centerEnd,
-                      child: action,
-                    ),
-                  ],
                   if (footer != null) ...[
-                    const SizedBox(height: AppDimensions.spaceSM),
+                    const SizedBox(height: AppDimensions.spaceMD),
                     footer,
                   ],
                 ],

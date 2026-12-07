@@ -67,6 +67,8 @@ class LectureNoteCard extends StatelessWidget {
 
   static const int _maxAccessiblePreviewLength = 160;
   static final _previewWhitespace = RegExp(r'[\s\u0085]+');
+  static const Color _accentTeal = Color(0xFF007A91);
+  static const Color _verifiedText = Color(0xFF065F46);
 
   final NoteEntity note;
   final bool isSaved;
@@ -78,8 +80,9 @@ class LectureNoteCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
-    final detailStyle = textTheme.bodyMedium?.copyWith(
+    final detailStyle = textTheme.bodySmall?.copyWith(
       color: AppColors.textSecondary,
+      height: 1.4,
     );
     final week = note.weekLabel.trim();
     final title = note.title.trim();
@@ -88,51 +91,64 @@ class LectureNoteCard extends StatelessWidget {
     final verified =
         note.languageStatus.isAllowedToPublish &&
         note.detectedLanguageCode == AppConfig.requiredLanguageCode;
-    const inset = EdgeInsets.symmetric(horizontal: AppDimensions.spaceMD);
+    final fileMeta = [
+      note.fileType.label,
+      if (note.fileSizeBytes >= 0) '${note.fileSizeMB.toStringAsFixed(2)} MB',
+    ].join(' • ');
+    final formattedDate = DateTimeHelper.formatShortDate(note.updatedAt);
+    const inset = EdgeInsets.symmetric(horizontal: 14);
     const actionSize = Size.square(kMinInteractiveDimension);
 
     return Card(
       color: AppColors.cardSurface,
+      surfaceTintColor: Colors.transparent,
       margin: EdgeInsets.zero,
       clipBehavior: Clip.antiAlias,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.all(Radius.circular(14)),
+        side: BorderSide(color: AppColors.dividerBorder),
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
         children: [
           Padding(
-            padding: inset.add(
-              const EdgeInsets.only(top: AppDimensions.spaceXS),
-            ),
+            padding: const EdgeInsets.fromLTRB(14, 8, 6, 0),
             child: Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
               children: [
                 Expanded(
                   child: Wrap(
-                    spacing: AppDimensions.spaceXS,
-                    runSpacing: AppDimensions.spaceXXS,
+                    spacing: 6,
+                    runSpacing: 6,
+                    crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
                       if (week.isNotEmpty)
                         _badge(
+                          context,
                           week,
                           AppColors.primaryNavy,
                           foreground: AppColors.textOnNavy,
-                        ),
-                      _badge(note.fileType.label, AppColors.elevatedSurface),
-                      if (note.fileSizeBytes >= 0)
-                        _badge(
-                          '${note.fileSizeMB.toStringAsFixed(2)} MB',
-                          AppColors.elevatedSurface,
+                          bold: true,
                         ),
                       if (verified)
-                        _badge('EN Verified', AppColors.successSurface),
+                        _badge(
+                          context,
+                          'EN Verified',
+                          AppColors.successSurface,
+                          foreground: _verifiedText,
+                          icon: Icons.verified_outlined,
+                          bold: true,
+                        ),
                     ],
                   ),
                 ),
-                const SizedBox(width: AppDimensions.spaceXS),
+                const SizedBox(width: AppDimensions.spaceXXS),
                 Tooltip(
                   message: isSaved ? 'Remove bookmark' : 'Save note',
                   excludeFromSemantics: true,
                   child: IconButton(
-                    color: AppColors.primaryNavy,
+                    color: isSaved ? _accentTeal : AppColors.textSecondary,
                     onPressed: onToggleSave,
                     style: IconButton.styleFrom(
                       minimumSize: actionSize,
@@ -145,6 +161,7 @@ class LectureNoteCard extends StatelessWidget {
                         isSaved
                             ? Icons.bookmark_rounded
                             : Icons.bookmark_border_rounded,
+                        size: 21,
                         semanticLabel: 'Bookmark note',
                       ),
                     ),
@@ -164,23 +181,36 @@ class LectureNoteCard extends StatelessWidget {
                   ),
                   child: Padding(
                     padding: inset.add(
-                      const EdgeInsets.symmetric(
-                        vertical: AppDimensions.spaceSM,
-                      ),
+                      const EdgeInsets.fromLTRB(0, 4, 0, 14),
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       mainAxisSize: MainAxisSize.min,
-                      spacing: AppDimensions.spaceXS,
                       children: [
                         Text(
                           title.isEmpty ? 'Open note' : title,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
                           style: textTheme.titleMedium?.copyWith(
-                            color: AppColors.primaryNavy,
-                            fontWeight: FontWeight.bold,
+                            fontSize: 15.5,
+                            color: AppColors.textPrimary,
+                            fontWeight: FontWeight.w600,
+                            letterSpacing: -0.2,
+                            height: 1.28,
                           ),
                         ),
-                        if (note.ocrText.trim().isNotEmpty)
+                        const SizedBox(height: 4),
+                        Text(
+                          fileMeta,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: textTheme.labelSmall?.copyWith(
+                            color: AppColors.textMuted,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                        if (note.ocrText.trim().isNotEmpty) ...[
+                          const SizedBox(height: 6),
                           Text(
                             note.ocrText,
                             semanticsLabel: _accessiblePreview(note.ocrText),
@@ -188,26 +218,63 @@ class LectureNoteCard extends StatelessWidget {
                             overflow: TextOverflow.ellipsis,
                             style: detailStyle,
                           ),
+                        ],
+                        const SizedBox(height: 10),
                         Wrap(
-                          spacing: AppDimensions.spaceXS,
-                          runSpacing: AppDimensions.spaceXXS,
+                          spacing: 6,
+                          runSpacing: 4,
                           crossAxisAlignment: WrapCrossAlignment.center,
                           children: [
                             if (owner.isNotEmpty)
-                              Text('By $owner', style: detailStyle),
-                            if (isCurrentUserOwner)
-                              _badge('You', AppColors.accentTurquoiseSurface),
+                              Text(
+                                isCurrentUserOwner
+                                    ? 'By $owner (You)'
+                                    : 'By $owner',
+                                style: textTheme.bodySmall?.copyWith(
+                                  color: isCurrentUserOwner
+                                      ? _accentTeal
+                                      : AppColors.textSecondary,
+                                  fontWeight: FontWeight.w500,
+                                ),
+                              )
+                            else if (isCurrentUserOwner)
+                              Text(
+                                'You',
+                                style: textTheme.bodySmall?.copyWith(
+                                  color: _accentTeal,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            if (owner.isNotEmpty || isCurrentUserOwner)
+                              Text(
+                                '•',
+                                style: textTheme.labelSmall?.copyWith(
+                                  color: AppColors.textMuted,
+                                ),
+                              ),
                             Text(
-                              DateTimeHelper.formatShortDate(note.updatedAt),
-                              style: detailStyle,
+                              formattedDate,
+                              style: textTheme.labelSmall?.copyWith(
+                                color: AppColors.textMuted,
+                              ),
                             ),
-                            if (patches > 0)
-                              _badge(
+                            if (patches > 0) ...[
+                              Text(
+                                '•',
+                                style: textTheme.labelSmall?.copyWith(
+                                  color: AppColors.textMuted,
+                                ),
+                              ),
+                              Text(
                                 patches == 1
                                     ? '1 OCR Patch'
                                     : '$patches OCR Patches',
-                                AppColors.accentTurquoiseSurface,
+                                style: textTheme.labelSmall?.copyWith(
+                                  color: _accentTeal,
+                                  fontWeight: FontWeight.w600,
+                                ),
                               ),
+                            ],
                           ],
                         ),
                       ],
@@ -217,25 +284,32 @@ class LectureNoteCard extends StatelessWidget {
               ),
             ),
           ),
-          if (onReportOcrIssue != null)
+          if (onReportOcrIssue != null) ...[
+            const Divider(height: 1, color: AppColors.dividerBorder),
             Padding(
-              padding: inset.add(
-                const EdgeInsets.only(bottom: AppDimensions.spaceXS),
-              ),
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
               child: Align(
                 alignment: AlignmentDirectional.centerStart,
-                child: TextButton(
+                child: TextButton.icon(
                   onPressed: onReportOcrIssue,
                   style: TextButton.styleFrom(
-                    foregroundColor: AppColors.primaryNavy,
-                    minimumSize: actionSize,
-                    tapTargetSize: MaterialTapTargetSize.padded,
-                    visualDensity: VisualDensity.standard,
+                    foregroundColor: _accentTeal,
+                    minimumSize: const Size(0, 40),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 6,
+                    ),
+                    textStyle: const TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
-                  child: const Text('Report OCR Error'),
+                  icon: const Icon(Icons.flag_outlined, size: 15),
+                  label: const Text('Report OCR Error'),
                 ),
               ),
             ),
+          ],
         ],
       ),
     );
@@ -254,21 +328,35 @@ class LectureNoteCard extends StatelessWidget {
   }
 
   Widget _badge(
+    BuildContext context,
     String label,
     Color background, {
     Color foreground = AppColors.primaryNavy,
+    IconData? icon,
+    bool bold = false,
   }) {
-    return DecoratedBox(
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
       decoration: BoxDecoration(
         color: background,
-        borderRadius: BorderRadius.circular(AppDimensions.radiusSM),
+        borderRadius: const BorderRadius.all(Radius.circular(6)),
       ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(
-          horizontal: AppDimensions.spaceXS,
-          vertical: AppDimensions.spaceXXS,
-        ),
-        child: Text(label, style: TextStyle(color: foreground)),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (icon != null) ...[
+            Icon(icon, size: 12, color: foreground),
+            const SizedBox(width: 3.5),
+          ],
+          Text(
+            label,
+            style: Theme.of(context).textTheme.labelSmall?.copyWith(
+              color: foreground,
+              fontWeight: bold ? FontWeight.w700 : FontWeight.w500,
+              letterSpacing: bold ? 0.2 : 0.1,
+            ),
+          ),
+        ],
       ),
     );
   }

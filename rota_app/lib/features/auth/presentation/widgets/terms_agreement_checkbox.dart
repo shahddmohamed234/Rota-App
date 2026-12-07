@@ -58,45 +58,64 @@ class TermsAgreementCheckbox extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final error = errorText;
+    final hasError = error != null && error.isNotEmpty;
+    final borderColor = hasError
+        ? AppColors.errorRed
+        : value
+        ? AppColors.primaryNavy.withValues(alpha: 0.35)
+        : AppColors.dividerBorder;
 
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Material(
-          type: MaterialType.transparency,
+          color: AppColors.scaffoldBackground,
+          shape: RoundedRectangleBorder(
+            borderRadius: const BorderRadius.all(Radius.circular(12)),
+            side: BorderSide(color: borderColor),
+          ),
+          clipBehavior: Clip.antiAlias,
           child: CheckboxListTile(
             value: value,
             onChanged: (nextValue) => onChanged(nextValue ?? false),
-            activeColor: AppColors.accentTurquoise,
-            checkColor: AppColors.primaryNavy,
+            activeColor: AppColors.primaryNavy,
+            checkColor: AppColors.textOnNavy,
             side: WidgetStateBorderSide.resolveWith(
-              (_) => const BorderSide(color: AppColors.primaryNavy, width: 2),
+              (states) => BorderSide(
+                color: states.contains(WidgetState.selected)
+                    ? AppColors.primaryNavy
+                    : AppColors.textSecondary,
+                width: 1.5,
+              ),
+            ),
+            checkboxShape: const RoundedRectangleBorder(
+              borderRadius: BorderRadius.all(Radius.circular(5)),
             ),
             controlAffinity: ListTileControlAffinity.leading,
             titleAlignment: ListTileTitleAlignment.top,
-            contentPadding: EdgeInsets.zero,
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: AppDimensions.spaceSM,
+              vertical: AppDimensions.spaceXXS,
+            ),
             minTileHeight: AppDimensions.spaceXXL,
             minVerticalPadding: AppDimensions.spaceXS,
             horizontalTitleGap: AppDimensions.spaceXS,
-            shape: const RoundedRectangleBorder(
-              borderRadius: BorderRadius.all(
-                Radius.circular(AppDimensions.radiusSM),
-              ),
-            ),
             title: Text(
               _agreement,
-              style: theme.textTheme.bodyMedium?.copyWith(
+              style: theme.textTheme.bodySmall?.copyWith(
+                fontSize: 13,
+                height: 1.42,
                 color: AppColors.textPrimary,
               ),
             ),
           ),
         ),
-        if (error != null && error.isNotEmpty)
+        if (hasError)
           Padding(
             padding: const EdgeInsetsDirectional.fromSTEB(
               AppDimensions.spaceSM,
-              AppDimensions.spaceXXS,
+              6,
               AppDimensions.spaceSM,
               0,
             ),
@@ -109,6 +128,7 @@ class TermsAgreementCheckbox extends StatelessWidget {
                   color:
                       theme.inputDecorationTheme.errorStyle?.color ??
                       theme.colorScheme.onErrorContainer,
+                  fontWeight: FontWeight.w500,
                 ),
               ),
             ),

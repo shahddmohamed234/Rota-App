@@ -1,71 +1,18 @@
-﻿/*
- * ============================================================================
- * FILE: lib/features/note_upload/presentation/pages/upload_note_page.dart
- * OWNER: Developer 6 (Feature Screens & QA Lead)
- * PHASE: Phase 3 — Screens & App Wiring
- * ============================================================================
- *
- * PURPOSE:
- * Main Tab 2 screen (`Upload`) where a student selects a university course,
- * enters the note title and lecture week, picks a Handwritten Image (`.jpg`,
- * `.jpeg`, `.png`) or `.pdf` file up to **20 MB** (or selects an offline
- * evaluation sample), and launches the On-Device OCR & English Filter pipeline.
- *
- * DEPENDS ON (Must be ready before implementing):
- * - `lib/core/constants/app_colors.dart`
- * - `lib/core/constants/app_dimensions.dart`
- * - `lib/core/constants/app_strings.dart`
- * - `lib/core/router/route_names.dart`
- * - `lib/core/widgets/rota_primary_button.dart`
- * - `lib/core/widgets/rota_wave_header.dart`
- * - `lib/features/auth/presentation/cubit/auth_cubit.dart`
- * - `lib/features/note_upload/domain/repositories/note_upload_repository.dart`
- * - `lib/features/note_upload/presentation/cubit/note_upload_cubit.dart`
- * - `lib/features/note_upload/presentation/cubit/note_upload_state.dart`
- * - `lib/features/note_upload/presentation/widgets/file_dropzone_picker.dart`
- *
- * BUSINESS RULES ENFORCED:
- * - Rule 2 (Dual File Format & 20 MB Cap): Validates file size (`<= 20 MB`) and
- *   format (`JPG, JPEG, PNG, PDF`) via `NoteUploadCubit`. Displays immediate
- *   error banner/SnackBar if a file > 20 MB or invalid format is chosen.
- * - Rule 3 (On-Device English Language Filter Gate): Includes quick demo sample
- *   presets ("Load Valid English PDF Sample" vs "Load Non-English Turkish Note
- *   Sample") so evaluators can test both the valid Split-View path and the
- *   blocked "Not Valid" path with 1 tap, alongside real device Camera/Gallery/PDF picking.
- *
- * DETAILED IMPLEMENTATION SPECIFICATION:
- * 1. Create `class UploadNotePage extends StatefulWidget`:
- *    - In `initState()`, calls `context.read<NoteUploadCubit>().initUploadForm()`.
- *    - Controllers: `_titleController`, `_weekController` (defaults to `'Week 5'`).
- * 2. UI Sections:
- *    - `RotaWaveHeader(title: AppStrings.uploadHeader, subtitle: 'On-Device ML Kit OCR & English Filter Gate')`
- *    - Course Selector Dropdown (`DropdownButtonFormField<CourseEntity>` bound to `state.availableCourses` and `cubit.selectCourse`).
- *    - Note Title & Week Label inputs (`TextFormField`).
- *    - `FileDropzonePicker` wired to `cubit.pickFile(source: FilePickSource.cameraImage / galleryImage / documentOrImageFile, ...)`.
- *    - Offline Evaluation Sample Presets Card:
- *      - Button 1: `"Test Sample 1: Valid English Lecture PDF (1.4 MB)"`
- *      - Button 2: `"Test Sample 2: Non-English (Turkish) Note (0.8 MB — Triggers Rule 3 Block)"`
- *    - Primary CTA: `RotaPrimaryButton(label: 'Run On-Device OCR & Language Check', onPressed: state.currentDraft != null ? _startOcrPipeline : null)` which navigates to `RouteNames.ocrProcessingPath`.
- *
- * IMPLEMENTATION CHECKLIST (TODO):
- * - [ ] Implement `UploadNotePage` with course dropdown, metadata fields, `FileDropzonePicker`, and demo presets.
- * - [ ] Navigate to `RouteNames.ocrProcessingPath` when starting the OCR pipeline.
- * ============================================================================
- */
-
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/constants/app_colors.dart';
+import '../../../../core/constants/app_dimensions.dart';
 import '../../../../core/constants/app_strings.dart';
 import '../../../../core/router/route_names.dart';
 import '../../../../core/utils/validators.dart';
 import '../../../../core/widgets/rota_primary_button.dart';
-import '../../../../core/widgets/rota_wave_header.dart';
 import '../../../auth/presentation/cubit/auth_cubit.dart';
 import '../../../auth/presentation/cubit/auth_state.dart';
 import '../../../courses/domain/entities/course_entity.dart';
+import '../../../courses/presentation/cubit/courses_cubit.dart';
+import '../../../courses/presentation/widgets/add_course_bottom_sheet.dart';
 import '../../domain/entities/upload_draft_entity.dart';
 import '../../domain/repositories/note_upload_repository.dart';
 import '../cubit/note_upload_cubit.dart';
@@ -452,18 +399,102 @@ class _UploadNotePageState extends State<UploadNotePage> {
     }
   }
 
-  Widget _buildSectionTitle(String title) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 12),
-      child: Text(
-        title,
-        style: const TextStyle(
-          fontSize: 18,
-          fontWeight: FontWeight.bold,
-          color: AppColors.primaryNavy,
+  Widget _buildHeader(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+
+    return DecoratedBox(
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [Color(0xFFFFFFFF), Color(0xFFEAF4FC)],
+        ),
+        border: Border(bottom: BorderSide(color: AppColors.dividerBorder)),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(
+          AppDimensions.pageHorizontalPadding,
+          18,
+          AppDimensions.pageHorizontalPadding,
+          16,
+        ),
+        child: SizedBox(
+          width: double.infinity,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                AppStrings.uploadHeader,
+                style: textTheme.headlineSmall?.copyWith(
+                  color: AppColors.textPrimary,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: -0.45,
+                ),
+              ),
+              const SizedBox(height: 3),
+              Text(
+                'On-Device ML Kit OCR & English Filter Gate',
+                style: textTheme.bodySmall?.copyWith(
+                  color: AppColors.textSecondary,
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
+  }
+
+  Widget _buildSectionTitle(String title, IconData icon) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Row(
+        children: [
+          ExcludeSemantics(
+            child: Icon(icon, size: 18, color: AppColors.accentSky),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              title,
+              style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                color: AppColors.textPrimary,
+                fontWeight: FontWeight.w700,
+                letterSpacing: -0.25,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _openAddCourseSheet() async {
+    if (_isBusy || _cubit.state.currentDraft != null) return;
+
+    final CourseEntity? createdCourse =
+        await showModalBottomSheet<CourseEntity>(
+          context: context,
+          isScrollControlled: true,
+          backgroundColor: Colors.transparent,
+          builder: (_) => const AddCourseBottomSheet(),
+        );
+
+    if (!mounted || createdCourse == null) return;
+
+    await _cubit.initUploadForm();
+    if (!mounted) return;
+
+    _cubit.selectCourse(createdCourse);
+
+    try {
+      await context.read<CoursesCubit>().loadCourses();
+    } catch (_) {
+      // CoursesCubit may not be mounted in isolated widget tests.
+    }
+
+    if (!mounted) return;
+    _showMessage('${createdCourse.code} added and selected.');
   }
 
   Widget _buildMetadataFields(NoteUploadState state, bool locked) {
@@ -476,128 +507,264 @@ class _UploadNotePageState extends State<UploadNotePage> {
       }
     }
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        DropdownButtonFormField<CourseEntity>(
-          key: ValueKey(selectedCourse?.id),
-          initialValue: selectedCourse,
-          isExpanded: true,
-          decoration: const InputDecoration(
-            labelText: 'Select University Course',
-            prefixIcon: Icon(Icons.school_outlined),
-            border: OutlineInputBorder(),
-          ),
-          items: state.availableCourses.map((course) {
-            return DropdownMenuItem<CourseEntity>(
-              value: course,
-              child: Text(
-                '${course.code} - ${course.title}',
-                overflow: TextOverflow.ellipsis,
+    return DecoratedBox(
+      decoration: const BoxDecoration(
+        borderRadius: BorderRadius.all(Radius.circular(16)),
+        boxShadow: AppColors.softCardShadows,
+      ),
+      child: Card(
+        elevation: 0,
+        surfaceTintColor: Colors.transparent,
+        color: AppColors.cardSurface,
+        margin: EdgeInsets.zero,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+          side: const BorderSide(color: AppColors.dividerBorder),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.all(18),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Align(
+                alignment: Alignment.centerRight,
+                child: TextButton.icon(
+                  onPressed: locked ? null : _openAddCourseSheet,
+                  style: TextButton.styleFrom(
+                    foregroundColor: AppColors.accentSky,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 4,
+                    ),
+                    minimumSize: Size.zero,
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  ),
+                  icon: const Icon(Icons.add_rounded, size: 16),
+                  label: const Text(
+                    'Add Course',
+                    style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
+                  ),
+                ),
               ),
-            );
-          }).toList(),
-          validator: (value) =>
-              value == null ? 'Please select a course.' : null,
-          onChanged: locked
-              ? null
-              : (course) {
-                  if (course != null && !_isBusy) {
-                    _cubit.selectCourse(course);
+              const SizedBox(height: 6),
+              DropdownButtonFormField<CourseEntity>(
+                key: ValueKey(selectedCourse?.id),
+                initialValue: selectedCourse,
+                isExpanded: true,
+                style: const TextStyle(
+                  color: AppColors.textPrimary,
+                  fontSize: 14,
+                  fontWeight: FontWeight.w500,
+                ),
+                decoration: const InputDecoration(
+                  labelText: 'Select University Course',
+                  labelStyle: TextStyle(
+                    color: AppColors.textSecondary,
+                    fontSize: 14,
+                    fontWeight: FontWeight.w500,
+                  ),
+                  prefixIcon: Icon(Icons.school_outlined, size: 20),
+                ),
+                items: state.availableCourses.map((course) {
+                  return DropdownMenuItem<CourseEntity>(
+                    value: course,
+                    child: Text(
+                      '${course.code} - ${course.title}',
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  );
+                }).toList(),
+                validator: (value) =>
+                    value == null ? 'Please select a course.' : null,
+                onChanged: locked
+                    ? null
+                    : (course) {
+                        if (course != null && !_isBusy) {
+                          _cubit.selectCourse(course);
+                        }
+                      },
+              ),
+              const SizedBox(height: 14),
+              TextFormField(
+                controller: _titleController,
+                readOnly: locked,
+                validator: _validateRequired,
+                onChanged: (value) {
+                  if (!locked) {
+                    _cubit.updateMetadata(title: value);
                   }
                 },
-        ),
-        const SizedBox(height: 16),
-        TextFormField(
-          controller: _titleController,
-          readOnly: locked,
-          validator: _validateRequired,
-          onChanged: (value) {
-            if (!locked) {
-              _cubit.updateMetadata(title: value);
-            }
-          },
-          decoration: const InputDecoration(
-            labelText: 'Note Title',
-            prefixIcon: Icon(Icons.title),
-            border: OutlineInputBorder(),
+                decoration: const InputDecoration(
+                  labelText: 'Note Title',
+                  prefixIcon: Icon(Icons.title_rounded, size: 20),
+                ),
+              ),
+              const SizedBox(height: 14),
+              TextFormField(
+                controller: _weekController,
+                readOnly: locked,
+                validator: _validateRequired,
+                onChanged: (value) {
+                  if (!locked) {
+                    _cubit.updateMetadata(weekLabel: value);
+                  }
+                },
+                decoration: const InputDecoration(
+                  labelText: 'Lecture Week',
+                  prefixIcon: Icon(Icons.calendar_today_outlined, size: 19),
+                ),
+              ),
+              if (state.currentDraft != null) ...[
+                const SizedBox(height: 12),
+                DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: AppColors.scaffoldBackground,
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: AppColors.dividerBorder),
+                  ),
+                  child: const Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+                    child: Row(
+                      children: [
+                        ExcludeSemantics(
+                          child: Icon(
+                            Icons.lock_outline_rounded,
+                            size: 15,
+                            color: AppColors.textMuted,
+                          ),
+                        ),
+                        SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            'To edit the note details, select Change File first.',
+                            style: TextStyle(
+                              color: AppColors.textSecondary,
+                              fontSize: 12.5,
+                              height: 1.35,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ],
           ),
         ),
-        const SizedBox(height: 16),
-        TextFormField(
-          controller: _weekController,
-          readOnly: locked,
-          validator: _validateRequired,
-          onChanged: (value) {
-            if (!locked) {
-              _cubit.updateMetadata(weekLabel: value);
-            }
-          },
-          decoration: const InputDecoration(
-            labelText: 'Lecture Week',
-            prefixIcon: Icon(Icons.calendar_today_outlined),
-            border: OutlineInputBorder(),
-          ),
-        ),
-        if (state.currentDraft != null) ...[
-          const SizedBox(height: 8),
-          const Text(
-            'To edit the note details, select Change File first.',
-            style: TextStyle(color: AppColors.textSecondary, fontSize: 12),
-          ),
-        ],
-      ],
+      ),
     );
   }
 
   Widget _buildDemoSamples(bool disabled) {
-    return Card(
-      color: AppColors.cardSurface,
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            const Text(
-              'Offline Evaluation Samples',
-              style: TextStyle(
-                fontSize: 17,
-                fontWeight: FontWeight.bold,
-                color: AppColors.primaryNavy,
-              ),
-            ),
-            const SizedBox(height: 8),
-            const Text(
-              'Test the English-valid and non-English-blocked '
-              'flows using simulated OCR samples.',
-              style: TextStyle(color: AppColors.textSecondary),
-            ),
-            const SizedBox(height: 16),
-            OutlinedButton.icon(
-              onPressed: disabled
-                  ? null
-                  : () => _selectDemoSample(
-                      isEnglishSample: true,
-                      isPdfSample: true,
+    final textTheme = Theme.of(context).textTheme;
+    final sampleButtonStyle = OutlinedButton.styleFrom(
+      alignment: Alignment.centerLeft,
+      backgroundColor: AppColors.scaffoldBackground,
+      foregroundColor: AppColors.primaryNavy,
+      minimumSize: const Size(double.infinity, 48),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(11)),
+      side: const BorderSide(color: AppColors.dividerBorder),
+    );
+
+    return DecoratedBox(
+      decoration: const BoxDecoration(
+        borderRadius: BorderRadius.all(Radius.circular(16)),
+        boxShadow: AppColors.softCardShadows,
+      ),
+      child: Card(
+        elevation: 0,
+        surfaceTintColor: Colors.transparent,
+        color: AppColors.cardSurface,
+        margin: EdgeInsets.zero,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+          side: const BorderSide(color: AppColors.dividerBorder),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.all(18),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  ExcludeSemantics(
+                    child: Container(
+                      width: 32,
+                      height: 32,
+                      decoration: BoxDecoration(
+                        color: AppColors.accentSkySurface,
+                        borderRadius: BorderRadius.circular(9),
+                        border: Border.all(color: const Color(0xFFBAE6FD)),
+                      ),
+                      alignment: Alignment.center,
+                      child: const Icon(
+                        Icons.science_outlined,
+                        size: 17,
+                        color: AppColors.accentSky,
+                      ),
                     ),
-              icon: const Icon(Icons.picture_as_pdf_outlined),
-              label: const Text('Test Sample 1: Valid English Lecture PDF'),
-            ),
-            const SizedBox(height: 12),
-            OutlinedButton.icon(
-              onPressed: disabled
-                  ? null
-                  : () => _selectDemoSample(
-                      isEnglishSample: false,
-                      isPdfSample: false,
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      'Offline Evaluation Samples',
+                      style: textTheme.titleSmall?.copyWith(
+                        color: AppColors.textPrimary,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: -0.2,
+                      ),
                     ),
-              icon: const Icon(Icons.image_outlined),
-              label: const Text(
-                'Test Sample 2: Non-English (Turkish) Note '
-                '(Triggers Rule 3 Block)',
+                  ),
+                ],
               ),
-            ),
-          ],
+              const SizedBox(height: 8),
+              Text(
+                'Test the English-valid and non-English-blocked '
+                'flows using simulated OCR samples.',
+                style: textTheme.bodySmall?.copyWith(
+                  color: AppColors.textSecondary,
+                  height: 1.45,
+                ),
+              ),
+              const SizedBox(height: 14),
+              OutlinedButton.icon(
+                style: sampleButtonStyle,
+                onPressed: disabled
+                    ? null
+                    : () => _selectDemoSample(
+                        isEnglishSample: true,
+                        isPdfSample: true,
+                      ),
+                icon: const Icon(
+                  Icons.picture_as_pdf_outlined,
+                  size: 18,
+                  color: Color(0xFF065F46),
+                ),
+                label: const Text('Test Sample 1: Valid English Lecture PDF'),
+              ),
+              const SizedBox(height: 10),
+              OutlinedButton.icon(
+                style: sampleButtonStyle,
+                onPressed: disabled
+                    ? null
+                    : () => _selectDemoSample(
+                        isEnglishSample: false,
+                        isPdfSample: false,
+                      ),
+                icon: const Icon(
+                  Icons.image_outlined,
+                  size: 18,
+                  color: Color(0xFF991B1B),
+                ),
+                label: const Text(
+                  'Test Sample 2: Non-English (Turkish) Note '
+                  '(Triggers Rule 3 Block)',
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -611,33 +778,64 @@ class _UploadNotePageState extends State<UploadNotePage> {
         authState.isLoading ||
         (user != null && _formUserId != user.id)) {
       return const Padding(
-        padding: EdgeInsets.all(32),
+        padding: EdgeInsets.all(40),
         child: Center(child: CircularProgressIndicator()),
       );
     }
 
     if (user == null) {
-      return const Padding(
-        padding: EdgeInsets.all(24),
-        child: Text('Please sign in to upload lecture notes.'),
+      return Padding(
+        padding: const EdgeInsets.all(AppDimensions.pageHorizontalPadding),
+        child: Card(
+          elevation: 0,
+          surfaceTintColor: Colors.transparent,
+          color: AppColors.cardSurface,
+          margin: EdgeInsets.zero,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+            side: const BorderSide(color: AppColors.dividerBorder),
+          ),
+          child: const Padding(
+            padding: EdgeInsets.all(24),
+            child: Text(
+              'Please sign in to upload lecture notes.',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: AppColors.textSecondary),
+            ),
+          ),
+        ),
       );
     }
 
     if (state.availableCourses.isEmpty) {
       return Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          children: [
-            Text(
-              state.errorMessage ?? 'No university courses available.',
-              textAlign: TextAlign.center,
+        padding: const EdgeInsets.all(AppDimensions.pageHorizontalPadding),
+        child: Card(
+          elevation: 0,
+          surfaceTintColor: Colors.transparent,
+          color: AppColors.cardSurface,
+          margin: EdgeInsets.zero,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+            side: const BorderSide(color: AppColors.dividerBorder),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              children: [
+                Text(
+                  state.errorMessage ?? 'No university courses available.',
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(color: AppColors.textSecondary),
+                ),
+                const SizedBox(height: 16),
+                RotaPrimaryButton(
+                  label: 'Retry',
+                  onPressed: _isBusy ? null : _initializeForm,
+                ),
+              ],
             ),
-            const SizedBox(height: 16),
-            RotaPrimaryButton(
-              label: 'Retry',
-              onPressed: _isBusy ? null : _initializeForm,
-            ),
-          ],
+          ),
         ),
       );
     }
@@ -646,7 +844,7 @@ class _UploadNotePageState extends State<UploadNotePage> {
 
     if (draft != null && draft.ownerId != user.id) {
       return Padding(
-        padding: const EdgeInsets.all(24),
+        padding: const EdgeInsets.all(AppDimensions.pageHorizontalPadding),
         child: RotaPrimaryButton(
           label: 'Reset Upload Form',
           onPressed: _isBusy ? null : _initializeForm,
@@ -665,50 +863,103 @@ class _UploadNotePageState extends State<UploadNotePage> {
         (state.status == NoteUploadStepStatus.fileSelected ||
             state.status == NoteUploadStepStatus.error);
 
-    return Padding(
-      padding: const EdgeInsets.all(16),
-      child: Form(
-        key: _formKey,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            if (busy) const LinearProgressIndicator(),
-            _buildSectionTitle('Lecture Note Details'),
-            _buildMetadataFields(state, locked),
-            _buildSectionTitle('Select File'),
-            AbsorbPointer(
-              absorbing: busy,
-              child: FileDropzonePicker(
-                selectedDraft: draft,
-                onPickCamera: () => _pickFile(FilePickSource.cameraImage),
-                onPickGallery: () => _pickFile(FilePickSource.galleryImage),
-                onPickDocument: () =>
-                    _pickFile(FilePickSource.documentOrImageFile),
-                onClearSelection: busy ? null : _clearSelection,
-              ),
-            ),
-            if (state.errorMessage != null) ...[
-              const SizedBox(height: 12),
-              Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  border: Border.all(color: AppColors.errorRed),
-                  borderRadius: BorderRadius.circular(12),
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 640),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(
+            AppDimensions.pageHorizontalPadding,
+            18,
+            AppDimensions.pageHorizontalPadding,
+            28,
+          ),
+          child: Form(
+            key: _formKey,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (busy) ...[
+                  const ClipRRect(
+                    borderRadius: BorderRadius.all(Radius.circular(2)),
+                    child: LinearProgressIndicator(
+                      minHeight: 3,
+                      color: AppColors.accentSky,
+                      backgroundColor: AppColors.elevatedSurface,
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                ],
+                _buildSectionTitle(
+                  'Lecture Note Details',
+                  Icons.tune_rounded,
                 ),
-                child: Text(
-                  state.errorMessage!,
-                  style: const TextStyle(color: AppColors.errorRed),
+                _buildMetadataFields(state, locked),
+                const SizedBox(height: 20),
+                _buildSectionTitle(
+                  'Select File',
+                  Icons.attach_file_rounded,
                 ),
-              ),
-            ],
-            const SizedBox(height: 20),
-            _buildDemoSamples(busy || draft != null),
-            const SizedBox(height: 24),
-            RotaPrimaryButton(
-              label: 'Run On-Device OCR & Language Check',
-              onPressed: canStart ? _startOcrPipeline : null,
+                AbsorbPointer(
+                  absorbing: busy,
+                  child: FileDropzonePicker(
+                    selectedDraft: draft,
+                    onPickCamera: () => _pickFile(FilePickSource.cameraImage),
+                    onPickGallery: () => _pickFile(FilePickSource.galleryImage),
+                    onPickDocument: () =>
+                        _pickFile(FilePickSource.documentOrImageFile),
+                    onClearSelection: busy ? null : _clearSelection,
+                  ),
+                ),
+                if (state.errorMessage != null) ...[
+                  const SizedBox(height: 12),
+                  DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: AppColors.errorSurface,
+                      border: Border.all(
+                        color: AppColors.errorRed.withValues(alpha: 0.28),
+                      ),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.all(13),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const ExcludeSemantics(
+                            child: Icon(
+                              Icons.error_outline_rounded,
+                              size: 18,
+                              color: Color(0xFF991B1B),
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Text(
+                              state.errorMessage!,
+                              style: const TextStyle(
+                                color: Color(0xFF991B1B),
+                                fontSize: 13.5,
+                                fontWeight: FontWeight.w500,
+                                height: 1.4,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 18),
+                _buildDemoSamples(busy || draft != null),
+                const SizedBox(height: 22),
+                RotaPrimaryButton(
+                  label: 'Run On-Device OCR & Language Check',
+                  icon: Icons.document_scanner_outlined,
+                  onPressed: canStart ? _startOcrPipeline : null,
+                ),
+              ],
             ),
-          ],
+          ),
         ),
       ),
     );
@@ -740,16 +991,13 @@ class _UploadNotePageState extends State<UploadNotePage> {
             child: Scaffold(
               backgroundColor: AppColors.scaffoldBackground,
               body: SafeArea(
-                child: SingleChildScrollView(
-                  child: Column(
-                    children: [
-                      const RotaWaveHeader(
-                        title: AppStrings.uploadHeader,
-                        subtitle: 'On-Device ML Kit OCR & English Filter Gate',
-                      ),
-                      _buildContent(state),
-                    ],
-                  ),
+                child: Column(
+                  children: [
+                    _buildHeader(context),
+                    Expanded(
+                      child: SingleChildScrollView(child: _buildContent(state)),
+                    ),
+                  ],
                 ),
               ),
             ),
@@ -759,4 +1007,3 @@ class _UploadNotePageState extends State<UploadNotePage> {
     );
   }
 }
-

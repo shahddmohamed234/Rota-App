@@ -47,12 +47,14 @@ class LoadingStateView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
     final description = message;
     final announcement = description?.trim() ?? '';
 
     return Center(
       child: SingleChildScrollView(
-        padding: const EdgeInsets.all(AppDimensions.spaceMD),
+        primary: false,
+        padding: const EdgeInsets.all(AppDimensions.spaceLG),
         child: Semantics(
           liveRegion: true,
           label: announcement.isEmpty ? 'Loading' : announcement,
@@ -60,13 +62,43 @@ class LoadingStateView extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const CircularProgressIndicator(color: _spinnerColor),
+              Container(
+                width: 64,
+                height: 64,
+                decoration: BoxDecoration(
+                  color: AppColors.accentTurquoiseSurface.withValues(
+                    alpha: 0.75,
+                  ),
+                  borderRadius: const BorderRadius.all(Radius.circular(20)),
+                  border: Border.all(
+                    color: AppColors.accentTurquoiseLight.withValues(
+                      alpha: 0.45,
+                    ),
+                  ),
+                ),
+                alignment: Alignment.center,
+                child: const SizedBox.square(
+                  dimension: 28,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2.8,
+                    strokeCap: StrokeCap.round,
+                    color: _spinnerColor,
+                  ),
+                ),
+              ),
               if (description != null) ...[
-                const SizedBox(height: AppDimensions.spaceSM),
-                Text(
-                  description,
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(color: AppColors.textSecondary),
+                const SizedBox(height: AppDimensions.spaceMD),
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 280),
+                  child: Text(
+                    description,
+                    textAlign: TextAlign.center,
+                    style: textTheme.bodyMedium?.copyWith(
+                      color: AppColors.textSecondary,
+                      fontWeight: FontWeight.w500,
+                      height: 1.4,
+                    ),
+                  ),
                 ),
               ],
             ],

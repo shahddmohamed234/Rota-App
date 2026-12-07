@@ -1,66 +1,11 @@
-/*
- * ============================================================================
- * FILE: lib/features/objections/presentation/pages/objections_hub_page.dart
- * OWNER: Developer 6 (Feature Screens & QA Lead)
- * PHASE: Phase 3 — Screens & App Wiring
- * ============================================================================
- *
- * PURPOSE:
- * Main Tab 3 screen (`Objections`) displaying all Human-in-the-Loop OCR
- * Objections across ROTA, with status filter chips (`All`, `In Review`,
- * `Resolved`, `Rejected`), role scope tabs (`All`, `On My Notes (Owner)`,
- * `Submitted By Me`), and `ObjectionListCard` items navigating to
- * `ObjectionReviewDetailPage`.
- *
- * DEPENDS ON (Must be ready before implementing):
- * - `lib/core/constants/app_colors.dart`
- * - `lib/core/constants/app_dimensions.dart`
- * - `lib/core/enums/objection_status.dart`
- * - `lib/core/router/route_names.dart`
- * - `lib/core/widgets/rota_wave_header.dart`
- * - `lib/core/widgets/state_views/empty_state_view.dart`
- * - `lib/core/widgets/state_views/error_state_view.dart`
- * - `lib/core/widgets/state_views/loading_state_view.dart`
- * - `lib/features/auth/presentation/cubit/auth_cubit.dart`
- * - `lib/features/auth/presentation/cubit/auth_state.dart`
- * - `lib/features/objections/presentation/cubit/objections_cubit.dart`
- * - `lib/features/objections/presentation/cubit/objections_state.dart`
- * - `lib/features/objections/presentation/widgets/objection_list_card.dart`
- *
- * BUSINESS RULES ENFORCED:
- * - Rule 4 (Human-in-the-Loop OCR Objections & Note Owner Approval):
- *   - Displays active student identity badge (`"Viewing as: ${user.fullName}"`).
- *   - Highlights objections awaiting the current Note Owner's approval under
- *     `On My Notes (Owner)`.
- *   - Automatically refreshes when the user switches between Student A and
- *     Student B via the Profile Demo Account Switcher.
- *
- * DETAILED IMPLEMENTATION SPECIFICATION:
- * 1. Create `class ObjectionsHubPage extends StatefulWidget`:
- *    - In `initState()`, calls `context.read<ObjectionsCubit>().loadObjections(currentUserId: currentUserId)`.
- *    - Includes a `BlocListener<AuthCubit, AuthState>` so switching demo accounts immediately reloads and re-evaluates Note Owner permissions.
- * 2. UI Sections:
- *    - `RotaWaveHeader(title: 'OCR Objections Hub', subtitle: 'Human-in-the-Loop OCR quality control & owner approvals')`
- *    - Role Scope Selector Bar (`All Objections`, `On My Notes (Owner)`, `Submitted By Me`) calling `cubit.setScopeFilter(...)`.
- *    - Status Filter Chips Row (`All`, `In Review`, `Resolved`, `Rejected`) calling `cubit.setStatusFilter(...)`.
- *    - `BlocBuilder<ObjectionsCubit, ObjectionsState>`:
- *      - Renders `LoadingStateView`, `ErrorStateView`, `EmptyStateView`, or `ListView.separated` of `ObjectionListCard` items.
- *      - Tapping an `ObjectionListCard` navigates to `/objections/detail/${objection.id}`.
- *
- * IMPLEMENTATION CHECKLIST (TODO):
- * - [ ] Implement `ObjectionsHubPage` with role scope tabs, status filter chips, and `ObjectionListCard` list.
- * - [ ] Listen to `AuthCubit` changes so Demo Account switches immediately refresh owner badges.
- * ============================================================================
- */
-
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/constants/app_colors.dart';
+import '../../../../core/constants/app_dimensions.dart';
 import '../../../../core/enums/objection_status.dart';
 import '../../../../core/router/route_names.dart';
-import '../../../../core/widgets/rota_wave_header.dart';
 import '../../../../core/widgets/state_views/empty_state_view.dart';
 import '../../../../core/widgets/state_views/error_state_view.dart';
 import '../../../../core/widgets/state_views/loading_state_view.dart';
@@ -168,24 +113,37 @@ class _ObjectionsHubPageState extends State<ObjectionsHubPage> {
     };
   }
 
-  Widget _buildIdentityBadge(String userName) {
+  Widget _buildIdentityBadge(BuildContext context, String userName) {
+    final textTheme = Theme.of(context).textTheme;
+
     return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(12),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
       decoration: BoxDecoration(
-        color: AppColors.accentTurquoiseSurface,
-        borderRadius: BorderRadius.circular(12),
+        color: AppColors.accentSkySurface,
+        borderRadius: const BorderRadius.all(
+          Radius.circular(AppDimensions.radiusPill),
+        ),
+        border: Border.all(color: const Color(0xFFBAE6FD)),
       ),
       child: Row(
+        mainAxisSize: MainAxisSize.min,
         children: [
-          const Icon(Icons.person_outline, color: AppColors.primaryNavy),
-          const SizedBox(width: 8),
-          Expanded(
+          const ExcludeSemantics(
+            child: Icon(
+              Icons.person_outline_rounded,
+              size: 14,
+              color: AppColors.accentSky,
+            ),
+          ),
+          const SizedBox(width: 6),
+          Flexible(
             child: Text(
               'Viewing as: $userName',
-              style: const TextStyle(
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: textTheme.labelSmall?.copyWith(
                 color: AppColors.primaryNavy,
-                fontWeight: FontWeight.bold,
+                fontWeight: FontWeight.w600,
               ),
             ),
           ),
@@ -205,24 +163,34 @@ class _ObjectionsHubPageState extends State<ObjectionsHubPage> {
       ObjectionScopeFilter.submittedByMe: 'Submitted By Me',
     };
 
-    return Wrap(
-      spacing: 8,
-      runSpacing: 8,
-      children: scopes.entries.map((entry) {
-        return ChoiceChip(
-          label: Text(entry.value),
-          selected: state.scopeFilter == entry.key,
-          selectedColor: AppColors.accentTurquoiseSurface,
-          onSelected: disabled
-              ? null
-              : (_) {
-                  context.read<ObjectionsCubit>().setScopeFilter(
-                    entry.key,
-                    currentUserId: userId,
-                  );
-                },
-        );
-      }).toList(),
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppDimensions.pageHorizontalPadding,
+      ),
+      child: Row(
+        children: [
+          for (var i = 0; i < scopes.length; i++)
+            Padding(
+              padding: EdgeInsets.only(left: i == 0 ? 0 : 6),
+              child: ChoiceChip(
+                visualDensity: VisualDensity.compact,
+                materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                label: Text(scopes.values.elementAt(i)),
+                selected: state.scopeFilter == scopes.keys.elementAt(i),
+                selectedColor: AppColors.accentSkySurface,
+                onSelected: disabled
+                    ? null
+                    : (_) {
+                        context.read<ObjectionsCubit>().setScopeFilter(
+                          scopes.keys.elementAt(i),
+                          currentUserId: userId,
+                        );
+                      },
+              ),
+            ),
+        ],
+      ),
     );
   }
 
@@ -231,38 +199,49 @@ class _ObjectionsHubPageState extends State<ObjectionsHubPage> {
     String userId,
     bool disabled,
   ) {
-    return Wrap(
-      spacing: 8,
-      runSpacing: 8,
-      children: [
-        ChoiceChip(
-          label: const Text('All'),
-          selected: state.statusFilter == null,
-          onSelected: disabled
-              ? null
-              : (_) {
-                  context.read<ObjectionsCubit>().setStatusFilter(
-                    null,
-                    currentUserId: userId,
-                  );
-                },
-        ),
-        ...ObjectionStatus.values.map(
-          (status) => ChoiceChip(
-            label: Text(status.displayLabel),
-            selected: state.statusFilter == status,
-            selectedColor: _statusColor(status).withValues(alpha: 0.15),
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppDimensions.pageHorizontalPadding,
+      ),
+      child: Row(
+        children: [
+          ChoiceChip(
+            visualDensity: VisualDensity.compact,
+            materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            label: const Text('All'),
+            selected: state.statusFilter == null,
+            selectedColor: AppColors.accentSkySurface,
             onSelected: disabled
                 ? null
                 : (_) {
                     context.read<ObjectionsCubit>().setStatusFilter(
-                      status,
+                      null,
                       currentUserId: userId,
                     );
                   },
           ),
-        ),
-      ],
+          for (final status in ObjectionStatus.values)
+            Padding(
+              padding: const EdgeInsets.only(left: 6),
+              child: ChoiceChip(
+                visualDensity: VisualDensity.compact,
+                materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                label: Text(status.displayLabel),
+                selected: state.statusFilter == status,
+                selectedColor: _statusColor(status).withValues(alpha: 0.16),
+                onSelected: disabled
+                    ? null
+                    : (_) {
+                        context.read<ObjectionsCubit>().setStatusFilter(
+                          status,
+                          currentUserId: userId,
+                        );
+                      },
+              ),
+            ),
+        ],
+      ),
     );
   }
 
@@ -312,10 +291,16 @@ class _ObjectionsHubPageState extends State<ObjectionsHubPage> {
     }
 
     return RefreshIndicator(
+      color: AppColors.accentSky,
       onRefresh: _loadObjections,
       child: ListView.separated(
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+        padding: const EdgeInsets.fromLTRB(
+          AppDimensions.pageHorizontalPadding,
+          0,
+          AppDimensions.pageHorizontalPadding,
+          AppDimensions.spaceLG,
+        ),
         itemCount: objections.length,
         separatorBuilder: (_, _) => const SizedBox(height: 12),
         itemBuilder: (context, index) {
@@ -333,6 +318,8 @@ class _ObjectionsHubPageState extends State<ObjectionsHubPage> {
 
   @override
   Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+
     return BlocListener<AuthCubit, AuthState>(
       listenWhen: (previous, current) =>
           previous.currentUser?.id != current.currentUser?.id,
@@ -364,11 +351,66 @@ class _ObjectionsHubPageState extends State<ObjectionsHubPage> {
             body: SafeArea(
               child: Column(
                 children: [
-                  const RotaWaveHeader(
-                    title: 'OCR Objections Hub',
-                    subtitle:
-                        'Human-in-the-Loop OCR quality '
-                        'control & owner approvals',
+                  Container(
+                    decoration: const BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [Color(0xFFFFFFFF), Color(0xFFEAF4FC)],
+                      ),
+                      border: Border(
+                        bottom: BorderSide(color: AppColors.dividerBorder),
+                      ),
+                    ),
+                    padding: const EdgeInsets.only(top: 14, bottom: 12),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: AppDimensions.pageHorizontalPadding,
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Semantics(
+                                header: true,
+                                child: Text(
+                                  'OCR Objections Hub',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: textTheme.headlineSmall?.copyWith(
+                                    fontSize: 22,
+                                    fontWeight: FontWeight.w700,
+                                    letterSpacing: -0.45,
+                                    color: AppColors.textPrimary,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                'Human-in-the-Loop OCR quality control & owner approvals',
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: textTheme.bodySmall?.copyWith(
+                                  color: AppColors.textSecondary,
+                                ),
+                              ),
+                              if (user != null) ...[
+                                const SizedBox(height: 8),
+                                _buildIdentityBadge(context, user.fullName),
+                              ],
+                            ],
+                          ),
+                        ),
+                        if (user != null) ...[
+                          const SizedBox(height: 12),
+                          _buildScopeFilters(state, user.id, filtersDisabled),
+                          const SizedBox(height: 6),
+                          _buildStatusFilters(state, user.id, filtersDisabled),
+                        ],
+                      ],
+                    ),
                   ),
                   if (user == null)
                     const Expanded(
@@ -379,45 +421,28 @@ class _ObjectionsHubPageState extends State<ObjectionsHubPage> {
                       ),
                     )
                   else ...[
-                    Padding(
-                      padding: const EdgeInsets.all(16),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          _buildIdentityBadge(user.fullName),
-                          const SizedBox(height: 16),
-                          const Text(
-                            'Role Scope',
-                            style: TextStyle(
-                              fontWeight: FontWeight.bold,
-                              color: AppColors.primaryNavy,
-                            ),
-                          ),
-                          const SizedBox(height: 8),
-                          _buildScopeFilters(state, user.id, filtersDisabled),
-                          const SizedBox(height: 16),
-                          const Text(
-                            'Filter by Status',
-                            style: TextStyle(
-                              fontWeight: FontWeight.bold,
-                              color: AppColors.primaryNavy,
-                            ),
-                          ),
-                          const SizedBox(height: 8),
-                          _buildStatusFilters(state, user.id, filtersDisabled),
-                          const SizedBox(height: 12),
-                          if (!filtersDisabled)
+                    if (!filtersDisabled)
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(
+                          AppDimensions.pageHorizontalPadding,
+                          10,
+                          AppDimensions.pageHorizontalPadding,
+                          8,
+                        ),
+                        child: Row(
+                          children: [
                             Text(
                               '${state.filteredObjections.length} '
-                              'Objection(s)',
-                              style: const TextStyle(
-                                fontWeight: FontWeight.bold,
-                                color: AppColors.primaryNavy,
+                              '${state.filteredObjections.length == 1 ? 'Objection' : 'Objections'}',
+                              style: textTheme.labelLarge?.copyWith(
+                                fontSize: 13.5,
+                                fontWeight: FontWeight.w700,
+                                color: AppColors.textPrimary,
                               ),
                             ),
-                        ],
+                          ],
+                        ),
                       ),
-                    ),
                     Expanded(child: _buildObjectionsList(state, user.id)),
                   ],
                 ],

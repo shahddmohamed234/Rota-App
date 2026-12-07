@@ -57,20 +57,24 @@ class CourseTabSelector extends StatelessWidget {
   final int discussionsCount;
   final ValueChanged<CourseDetailTab> onTabSelected;
 
+  static const Color _accentTeal = Color(0xFF007A91);
+
   @override
   Widget build(BuildContext context) {
-    final textStyle = Theme.of(context).textTheme.labelLarge;
-    final fontSize = textStyle?.fontSize ?? 14;
+    final textStyle = Theme.of(context).textTheme.labelMedium;
+    final fontSize = textStyle?.fontSize ?? 12;
     final scaledFontSize = MediaQuery.textScalerOf(context).scale(fontSize);
     final tabs = [
       _segment(
+        context,
         CourseDetailTab.lectureNotes,
         'Lecture Notes',
         notesCount,
         'note',
       ),
-      _segment(CourseDetailTab.summary, 'Summary', null, null),
+      _segment(context, CourseDetailTab.summary, 'Summary', null, null),
       _segment(
+        context,
         CourseDetailTab.discussions,
         'Discussions',
         discussionsCount,
@@ -83,33 +87,36 @@ class CourseTabSelector extends StatelessWidget {
       container: true,
       explicitChildNodes: true,
       child: DecoratedBox(
-        decoration: BoxDecoration(
+        decoration: const BoxDecoration(
           color: AppColors.elevatedSurface,
-          borderRadius: BorderRadius.circular(AppDimensions.radiusMD),
+          borderRadius: BorderRadius.all(Radius.circular(12)),
+          border: Border.fromBorderSide(
+            BorderSide(color: AppColors.dividerBorder),
+          ),
         ),
         child: Padding(
-          padding: const EdgeInsets.all(AppDimensions.spaceXXS),
+          padding: const EdgeInsets.all(4),
           child: FocusTraversalGroup(
             child: LayoutBuilder(
               builder: (context, constraints) {
                 // Give each label and badge the full width when text needs it.
                 final horizontal =
                     constraints.hasBoundedWidth &&
-                    constraints.maxWidth >= 300 * scaledFontSize / fontSize;
+                    constraints.maxWidth >= 290 * scaledFontSize / fontSize;
                 if (!horizontal) {
                   return Column(
                     mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: constraints.hasBoundedWidth
                         ? CrossAxisAlignment.stretch
                         : CrossAxisAlignment.center,
-                    spacing: AppDimensions.spaceXXS,
+                    spacing: 4,
                     children: tabs,
                   );
                 }
                 return IntrinsicHeight(
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
-                    spacing: AppDimensions.spaceXXS,
+                    spacing: 4,
                     children: [for (final tab in tabs) Expanded(child: tab)],
                   ),
                 );
@@ -122,27 +129,38 @@ class CourseTabSelector extends StatelessWidget {
   }
 
   Widget _segment(
+    BuildContext context,
     CourseDetailTab tab,
     String label,
     int? count,
     String? countNoun,
   ) {
     final selected = activeTab == tab;
-    final foreground = selected ? AppColors.textOnNavy : AppColors.primaryNavy;
-    const shape = StadiumBorder();
+    final textTheme = Theme.of(context).textTheme;
+    final foreground = selected
+        ? AppColors.primaryNavy
+        : AppColors.textSecondary;
+    const shape = RoundedRectangleBorder(
+      borderRadius: BorderRadius.all(Radius.circular(9)),
+    );
 
     return MergeSemantics(
       child: AnimatedContainer(
         duration: kThemeChangeDuration,
+        curve: Curves.easeOutCubic,
         decoration: ShapeDecoration(
-          color: selected ? AppColors.primaryNavy : Colors.transparent,
-          shape: shape,
+          color: selected ? AppColors.cardSurface : Colors.transparent,
+          shape: RoundedRectangleBorder(
+            borderRadius: const BorderRadius.all(Radius.circular(9)),
+            side: selected
+                ? const BorderSide(color: AppColors.dividerBorder)
+                : BorderSide.none,
+          ),
         ),
         child: Material(
           type: MaterialType.transparency,
           child: InkWell(
             customBorder: shape,
-            focusColor: selected ? Colors.white24 : Colors.black12,
             onTap: () => onTabSelected(tab),
             child: Semantics(
               role: SemanticsRole.tab,
@@ -155,51 +173,56 @@ class CourseTabSelector extends StatelessWidget {
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(
                     minWidth: kMinInteractiveDimension,
-                    minHeight: kMinInteractiveDimension,
+                    minHeight: 40,
                   ),
                   child: Padding(
-                    padding: const EdgeInsets.all(AppDimensions.spaceXS),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppDimensions.spaceXS,
+                      vertical: 7,
+                    ),
                     child: Center(
                       child: Wrap(
-                        spacing: AppDimensions.spaceXXS,
-                        runSpacing: AppDimensions.spaceXXS,
+                        spacing: 5,
+                        runSpacing: 2,
                         alignment: WrapAlignment.center,
                         crossAxisAlignment: WrapCrossAlignment.center,
                         children: [
-                          if (selected)
-                            Icon(
-                              Icons.check_rounded,
-                              size: AppDimensions.iconSM,
-                              color: foreground,
-                            ),
                           Text(
                             label,
                             textAlign: TextAlign.center,
-                            style: TextStyle(
+                            style: textTheme.labelMedium?.copyWith(
+                              fontSize: 12.5,
                               color: foreground,
                               fontWeight: selected
-                                  ? FontWeight.bold
+                                  ? FontWeight.w700
                                   : FontWeight.w500,
                             ),
                           ),
                           if (count != null)
-                            DecoratedBox(
-                              decoration: const ShapeDecoration(
-                                color: AppColors.accentTurquoise,
-                                shape: StadiumBorder(),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 6,
+                                vertical: 1.5,
                               ),
-                              child: Padding(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: AppDimensions.spaceXS,
-                                  vertical: AppDimensions.spaceXXS,
+                              decoration: BoxDecoration(
+                                color: selected
+                                    ? AppColors.accentTurquoiseSurface
+                                    : AppColors.dividerBorder.withValues(
+                                        alpha: 0.7,
+                                      ),
+                                borderRadius: const BorderRadius.all(
+                                  Radius.circular(AppDimensions.radiusPill),
                                 ),
-                                child: Text(
-                                  count > 999 ? '999+' : '$count',
-                                  textAlign: TextAlign.center,
-                                  style: const TextStyle(
-                                    color: AppColors.primaryNavy,
-                                    fontWeight: FontWeight.bold,
-                                  ),
+                              ),
+                              child: Text(
+                                count > 999 ? '999+' : '$count',
+                                textAlign: TextAlign.center,
+                                style: textTheme.labelSmall?.copyWith(
+                                  fontSize: 11,
+                                  color: selected
+                                      ? _accentTeal
+                                      : AppColors.textSecondary,
+                                  fontWeight: FontWeight.w700,
                                 ),
                               ),
                             ),

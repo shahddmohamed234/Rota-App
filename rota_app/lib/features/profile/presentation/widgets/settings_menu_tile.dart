@@ -69,79 +69,87 @@ class SettingsMenuTile extends StatelessWidget {
     final description = subtitle;
     final actionColor = isDestructive
         ? colors.onErrorContainer
+        : AppColors.textPrimary;
+    final iconColor = isDestructive
+        ? colors.onErrorContainer
+        : count > 0
+        ? const Color(0xFF007A91)
         : AppColors.primaryNavy;
     const shape = RoundedRectangleBorder(
-      borderRadius: BorderRadius.all(Radius.circular(AppDimensions.radiusMD)),
+      borderRadius: BorderRadius.all(Radius.circular(14)),
       side: BorderSide(color: AppColors.dividerBorder),
     );
 
     return Card(
       margin: EdgeInsets.zero,
+      color: AppColors.cardSurface,
+      surfaceTintColor: Colors.transparent,
       shape: shape,
       clipBehavior: Clip.antiAlias,
       child: ListTile(
         shape: shape,
         onTap: onTap,
-        minTileHeight: kMinInteractiveDimension,
+        minTileHeight: 58,
         minVerticalPadding: AppDimensions.spaceXS,
-        contentPadding: const EdgeInsets.symmetric(
-          horizontal: AppDimensions.spaceSM,
-        ),
-        horizontalTitleGap: AppDimensions.spaceXS,
+        contentPadding: const EdgeInsets.symmetric(horizontal: 14),
+        horizontalTitleGap: 12,
         leading: ExcludeSemantics(
-          child: DecoratedBox(
+          child: Container(
+            width: 38,
+            height: 38,
             decoration: BoxDecoration(
               color: isDestructive
                   ? colors.errorContainer
-                  : AppColors.accentTurquoiseSurface,
-              borderRadius: BorderRadius.circular(AppDimensions.radiusSM),
+                  : count > 0
+                  ? AppColors.accentTurquoiseSurface
+                  : AppColors.elevatedSurface,
+              borderRadius: const BorderRadius.all(Radius.circular(10)),
             ),
-            child: Padding(
-              padding: const EdgeInsets.all(AppDimensions.spaceXS),
-              child: Icon(icon, size: AppDimensions.iconMD, color: actionColor),
-            ),
+            child: Icon(icon, size: 19, color: iconColor),
           ),
         ),
-        title: Text(title),
-        titleTextStyle: theme.textTheme.titleMedium?.copyWith(
-          fontWeight: FontWeight.bold,
+        title: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis),
+        titleTextStyle: theme.textTheme.titleSmall?.copyWith(
+          fontSize: 14.5,
+          fontWeight: FontWeight.w600,
           color: actionColor,
         ),
-        subtitle: description == null ? null : Text(description),
-        subtitleTextStyle: theme.textTheme.bodyMedium?.copyWith(
+        subtitle: description == null
+            ? null
+            : Text(description, maxLines: 1, overflow: TextOverflow.ellipsis),
+        subtitleTextStyle: theme.textTheme.bodySmall?.copyWith(
           color: AppColors.textSecondary,
         ),
         trailing: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            if (count > 0)
-              DecoratedBox(
-                decoration: const ShapeDecoration(
-                  color: AppColors.accentTurquoise,
-                  shape: StadiumBorder(),
-                ),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppDimensions.spaceXS,
-                    vertical: AppDimensions.spaceXXS,
+            if (count > 0) ...[
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: const BoxDecoration(
+                  color: AppColors.primaryNavy,
+                  borderRadius: BorderRadius.all(
+                    Radius.circular(AppDimensions.radiusPill),
                   ),
-                  child: Text(
-                    count > 99 ? '99+' : '$count',
-                    semanticsLabel: count == 1
-                        ? '1 unread notification'
-                        : '$count unread notifications',
-                    style: theme.textTheme.labelMedium?.copyWith(
-                      color: AppColors.primaryNavy,
-                      fontWeight: FontWeight.bold,
-                    ),
+                ),
+                child: Text(
+                  count > 99 ? '99+' : '$count',
+                  semanticsLabel: count == 1
+                      ? '1 unread notification'
+                      : '$count unread notifications',
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: AppColors.textOnNavy,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
               ),
+              const SizedBox(width: 6),
+            ],
             const ExcludeSemantics(
               child: Icon(
-                Icons.chevron_right,
-                size: AppDimensions.iconMD,
-                color: AppColors.textSecondary,
+                Icons.chevron_right_rounded,
+                size: 20,
+                color: AppColors.textMuted,
               ),
             ),
           ],

@@ -72,6 +72,10 @@ class TextDiffPreviewBox extends StatelessWidget {
   final bool isAlreadyPatched;
   final TextDiffMatchingMode matchingMode;
 
+  static const Color _accentTeal = Color(0xFF007A91);
+  static const Color _removedText = Color(0xFF991B1B);
+  static const Color _addedText = Color(0xFF065F46);
+
   @override
   Widget build(BuildContext context) {
     final trimInputs =
@@ -82,83 +86,169 @@ class TextDiffPreviewBox extends StatelessWidget {
         : proposedCorrection;
     final textTheme = Theme.of(context).textTheme;
     final heading = textTheme.titleMedium?.copyWith(
+      fontSize: 15.5,
+      fontWeight: FontWeight.w700,
+      letterSpacing: -0.25,
       color: AppColors.textPrimary,
     );
-    final before = _SnippetPanel(
+    final before = _SnippetSection(
       label: 'Erroneous OCR Snippet — Before',
       snippet: beforeText,
       icon: Icons.remove_circle_outline,
-      background: AppColors.diffRemovedBg,
+      background: AppColors.diffRemovedBg.withValues(alpha: 0.55),
+      accentColor: _removedText,
       snippetStyle: const TextStyle(
         fontFamily: 'monospace',
         decoration: TextDecoration.lineThrough,
+        decorationColor: _removedText,
+        height: 1.42,
       ),
     );
-    final after = _SnippetPanel(
+    final after = _SnippetSection(
       label: isAlreadyPatched
           ? 'Submitted Correction — After'
           : 'Proposed Correction — After Patch',
       snippet: afterText,
       icon: Icons.add_circle_outline,
-      background: AppColors.diffAddedBg,
-      snippetStyle: const TextStyle(fontWeight: FontWeight.bold),
+      background: AppColors.diffAddedBg.withValues(alpha: 0.55),
+      accentColor: _addedText,
+      snippetStyle: const TextStyle(
+        fontWeight: FontWeight.w600,
+        height: 1.42,
+      ),
     );
 
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(AppDimensions.spaceMD),
-        child: SelectionArea(
-          child: DefaultTextStyle.merge(
-            style: textTheme.bodyMedium?.copyWith(color: AppColors.textPrimary),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: AppDimensions.spaceSM,
-              children: [
-                Semantics(
-                  header: true,
-                  child: Text('OCR Patch Diff Comparison', style: heading),
-                ),
-                LayoutBuilder(
-                  builder: (context, constraints) {
-                    final scale =
-                        MediaQuery.textScalerOf(context).scale(14) / 14;
-                    if (constraints.hasBoundedWidth &&
-                        constraints.maxWidth >= 480 * scale) {
-                      return Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        spacing: AppDimensions.spaceSM,
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            const ExcludeSemantics(
+              child: Icon(
+                Icons.compare_arrows_rounded,
+                size: 17,
+                color: _accentTeal,
+              ),
+            ),
+            const SizedBox(width: 7),
+            Expanded(
+              child: Semantics(
+                header: true,
+                child: Text('OCR Patch Diff Comparison', style: heading),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        Card(
+          margin: EdgeInsets.zero,
+          color: AppColors.cardSurface,
+          surfaceTintColor: Colors.transparent,
+          clipBehavior: Clip.antiAlias,
+          shape: const RoundedRectangleBorder(
+            borderRadius: BorderRadius.all(
+              Radius.circular(AppDimensions.radiusMD),
+            ),
+            side: BorderSide(color: AppColors.dividerBorder),
+          ),
+          child: SelectionArea(
+            child: DefaultTextStyle.merge(
+              style: textTheme.bodyMedium?.copyWith(
+                color: AppColors.textPrimary,
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  LayoutBuilder(
+                    builder: (context, constraints) {
+                      final scale =
+                          MediaQuery.textScalerOf(context).scale(14) / 14;
+                      if (constraints.hasBoundedWidth &&
+                          constraints.maxWidth >= 520 * scale) {
+                        return IntrinsicHeight(
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Expanded(child: before),
+                              const VerticalDivider(
+                                width: 1,
+                                thickness: 1,
+                                color: AppColors.dividerBorder,
+                              ),
+                              Expanded(child: after),
+                            ],
+                          ),
+                        );
+                      }
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          Expanded(child: before),
-                          Expanded(child: after),
+                          before,
+                          const Divider(
+                            height: 1,
+                            thickness: 1,
+                            color: AppColors.dividerBorder,
+                          ),
+                          after,
                         ],
                       );
-                    }
-                    return Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      spacing: AppDimensions.spaceSM,
-                      children: [before, after],
-                    );
-                  },
-                ),
-                Text('In-Context Note OCR Preview', style: heading),
-                _buildContextPreview(beforeText, afterText),
-              ],
+                    },
+                  ),
+                  const Divider(
+                    height: 1,
+                    thickness: 1,
+                    color: AppColors.dividerBorder,
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.all(13),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'In-Context Note OCR Preview',
+                          style: textTheme.labelMedium?.copyWith(
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.textSecondary,
+                            letterSpacing: 0.15,
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        _buildContextPreview(context, beforeText, afterText),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         ),
-      ),
+      ],
     );
   }
 
-  Widget _buildContextPreview(String beforeText, String afterText) {
+  Widget _buildContextPreview(
+    BuildContext context,
+    String beforeText,
+    String afterText,
+  ) {
+    final mutedStyle = Theme.of(context).textTheme.bodySmall?.copyWith(
+      color: AppColors.textSecondary,
+      height: 1.45,
+    );
+
     if (isAlreadyPatched) {
-      return const Text(
+      return Text(
         'This objection has been patched. Historical OCR context is unavailable.',
+        style: mutedStyle,
       );
     }
     if (beforeText.trim().isEmpty || afterText.trim().isEmpty) {
-      return const Text('Enter both snippets to preview the correction.');
+      return Text(
+        'Enter both snippets to preview the correction.',
+        style: mutedStyle,
+      );
     }
 
     final exact = matchingMode == TextDiffMatchingMode.exact;
@@ -172,7 +262,7 @@ class TextDiffPreviewBox extends StatelessWidget {
             afterText,
             erroneousSnippet: beforeText,
           );
-      if (error != null) return Text(error);
+      if (error != null) return Text(error, style: mutedStyle);
     }
 
     // Exact mode reaches the helper only after an exact match is confirmed.
@@ -187,8 +277,9 @@ class TextDiffPreviewBox extends StatelessWidget {
     if (preview.prefix.isEmpty &&
         preview.suffix.isEmpty &&
         preview.matchedErroneous != fullNoteOcrText) {
-      return const Text(
+      return Text(
         'The erroneous snippet was not found in the current OCR text.',
+        style: mutedStyle,
       );
     }
 
@@ -198,13 +289,21 @@ class TextDiffPreviewBox extends StatelessWidget {
     final truncated = replacement.length > _previewLimit;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
-      spacing: AppDimensions.spaceXS,
+      spacing: 5,
       children: [
         Text(
-          exact ? 'Preview shows the first exact match.' : 'One replacement is previewed. The first exact match takes priority.',
+          exact
+              ? 'Preview shows the first exact match.'
+              : 'One replacement is previewed. The first exact match takes priority.',
+          style: mutedStyle?.copyWith(color: AppColors.textMuted),
         ),
         Text.rich(
           TextSpan(
+            style: const TextStyle(
+              fontSize: 13.5,
+              height: 1.5,
+              color: AppColors.textPrimary,
+            ),
             children: [
               TextSpan(text: preview.prefix),
               TextSpan(
@@ -212,15 +311,20 @@ class TextDiffPreviewBox extends StatelessWidget {
                     ? '${replacement.take(_previewLimit)}…'
                     : replacement.toString(),
                 style: const TextStyle(
+                  color: _addedText,
                   backgroundColor: AppColors.diffAddedBg,
-                  fontWeight: FontWeight.bold,
+                  fontWeight: FontWeight.w700,
                 ),
               ),
               TextSpan(text: preview.suffix),
             ],
           ),
         ),
-        if (truncated) const Text('In-context preview truncated.'),
+        if (truncated)
+          Text(
+            'In-context preview truncated.',
+            style: mutedStyle?.copyWith(color: AppColors.textMuted),
+          ),
       ],
     );
   }
@@ -228,12 +332,13 @@ class TextDiffPreviewBox extends StatelessWidget {
 
 const _previewLimit = 240;
 
-class _SnippetPanel extends StatelessWidget {
-  const _SnippetPanel({
+class _SnippetSection extends StatelessWidget {
+  const _SnippetSection({
     required this.label,
     required this.snippet,
     required this.icon,
     required this.background,
+    required this.accentColor,
     required this.snippetStyle,
   });
 
@@ -241,50 +346,66 @@ class _SnippetPanel extends StatelessWidget {
   final String snippet;
   final IconData icon;
   final Color background;
+  final Color accentColor;
   final TextStyle snippetStyle;
 
   @override
   Widget build(BuildContext context) {
     final excerpt = snippet.characters.take(_previewLimit + 1);
     final truncated = excerpt.length > _previewLimit;
+    final textTheme = Theme.of(context).textTheme;
+
     return DecoratedBox(
       decoration: BoxDecoration(
         color: background,
-        borderRadius: BorderRadius.circular(AppDimensions.radiusSM),
+        border: Border(left: BorderSide(color: accentColor, width: 3)),
       ),
       child: Padding(
-        padding: const EdgeInsets.all(AppDimensions.spaceSM),
+        padding: const EdgeInsets.fromLTRB(12, 10, 12, 11),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: AppDimensions.spaceXS,
+          spacing: 5,
           children: [
             Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              spacing: AppDimensions.spaceXS,
+              crossAxisAlignment: CrossAxisAlignment.center,
+              spacing: 6,
               children: [
                 ExcludeSemantics(
-                  child: Icon(
-                    icon,
-                    size: AppDimensions.iconSM,
-                    color: AppColors.textPrimary,
-                  ),
+                  child: Icon(icon, size: 15, color: accentColor),
                 ),
                 Expanded(
                   child: Text(
                     label,
-                    style: const TextStyle(fontWeight: FontWeight.bold),
+                    style: textTheme.labelMedium?.copyWith(
+                      color: accentColor,
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
                 ),
               ],
             ),
             if (snippet.trim().isEmpty)
-              const Text('No snippet provided.')
+              Text(
+                'No snippet provided.',
+                style: textTheme.bodySmall?.copyWith(
+                  color: AppColors.textSecondary,
+                ),
+              )
             else
               Text(
                 truncated ? '${excerpt.take(_previewLimit)}…' : snippet,
-                style: snippetStyle,
+                style: snippetStyle.copyWith(
+                  fontSize: 13.5,
+                  color: AppColors.textPrimary,
+                ),
               ),
-            if (truncated) const Text('Snippet preview truncated.'),
+            if (truncated)
+              Text(
+                'Snippet preview truncated.',
+                style: textTheme.labelSmall?.copyWith(
+                  color: AppColors.textMuted,
+                ),
+              ),
           ],
         ),
       ),

@@ -47,10 +47,10 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/constants/app_colors.dart';
+import '../../../../core/constants/app_dimensions.dart';
 import '../../../../core/router/route_names.dart';
 import '../../../../core/utils/validators.dart';
 import '../../../../core/widgets/rota_primary_button.dart';
-import '../../../../core/widgets/rota_wave_header.dart';
 import '../../../../core/widgets/state_views/empty_state_view.dart';
 import '../../../auth/presentation/cubit/auth_cubit.dart';
 import '../../../auth/presentation/widgets/auth_text_field.dart';
@@ -185,112 +185,156 @@ class _ChangePasswordPageState extends State<ChangePasswordPage> {
     }
   }
 
-  Widget _buildSecurityNotice() {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: AppColors.accentTurquoiseSurface,
-        borderRadius: BorderRadius.circular(12),
+  Widget _buildSecurityNotice(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+
+    return Card(
+      margin: EdgeInsets.zero,
+      color: AppColors.cardSurface,
+      surfaceTintColor: Colors.transparent,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.all(Radius.circular(14)),
+        side: BorderSide(color: AppColors.dividerBorder),
       ),
-      child: const Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(Icons.security_outlined, color: AppColors.primaryNavy),
-          SizedBox(width: 12),
-          Expanded(
-            child: Text(
-              'Your new password must contain at least '
-              '8 characters. Password verification and '
-              'local SHA-256 hashing are handled by '
-              'the business logic layer.',
-              style: TextStyle(color: AppColors.primaryNavy),
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(
+              width: 34,
+              height: 34,
+              decoration: const BoxDecoration(
+                color: AppColors.accentTurquoiseSurface,
+                borderRadius: BorderRadius.all(Radius.circular(9)),
+              ),
+              child: const Icon(
+                Icons.security_outlined,
+                size: 18,
+                color: Color(0xFF007A91),
+              ),
             ),
-          ),
-        ],
+            const SizedBox(width: AppDimensions.spaceSM),
+            Expanded(
+              child: Text(
+                'Your new password must contain at least 8 characters. '
+                'Password verification and local SHA-256 hashing are handled '
+                'by the business logic layer.',
+                style: textTheme.bodySmall?.copyWith(
+                  color: AppColors.textSecondary,
+                  height: 1.45,
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
 
-  Widget _buildForm(bool busy) {
-    return Form(
-      key: _formKey,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          _buildSecurityNotice(),
-          const SizedBox(height: 24),
-          AuthTextField(
-            controller: _currentPasswordController,
-            label: 'Current Password',
-            hintText: 'Enter your current password',
-            prefixIcon: Icons.lock_outline,
-            isPassword: true,
-            obscureText: _hideCurrentPassword,
-            readOnly: busy,
-            validator: Validators.validatePassword,
-            textInputAction: TextInputAction.next,
-            onObscureTextChanged: busy
-                ? null
-                : (value) {
-                    setState(() {
-                      _hideCurrentPassword = value;
-                    });
-                  },
-          ),
-          const SizedBox(height: 16),
-          AuthTextField(
-            controller: _newPasswordController,
-            label: 'New Password',
-            hintText: 'Enter your new password',
-            prefixIcon: Icons.lock_outline,
-            isPassword: true,
-            obscureText: _hideNewPassword,
-            readOnly: busy,
-            validator: Validators.validatePassword,
-            textInputAction: TextInputAction.next,
-            onObscureTextChanged: busy
-                ? null
-                : (value) {
-                    setState(() {
-                      _hideNewPassword = value;
-                    });
-                  },
-          ),
-          const SizedBox(height: 16),
-          AuthTextField(
-            controller: _confirmPasswordController,
-            label: 'Confirm New Password',
-            hintText: 'Confirm your new password',
-            prefixIcon: Icons.lock_outline,
-            isPassword: true,
-            obscureText: _hideConfirmPassword,
-            readOnly: busy,
-            validator: (value) => Validators.validateConfirmPassword(
-              value,
-              _newPasswordController.text,
+  Widget _buildForm(BuildContext context, bool busy) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _buildSecurityNotice(context),
+        const SizedBox(height: 14),
+        Card(
+          margin: EdgeInsets.zero,
+          color: AppColors.cardSurface,
+          surfaceTintColor: Colors.transparent,
+          shape: const RoundedRectangleBorder(
+            borderRadius: BorderRadius.all(
+              Radius.circular(AppDimensions.radiusMD),
             ),
-            onObscureTextChanged: busy
-                ? null
-                : (value) {
-                    setState(() {
-                      _hideConfirmPassword = value;
-                    });
-                  },
+            side: BorderSide(color: AppColors.dividerBorder),
           ),
-          const SizedBox(height: 24),
-          RotaPrimaryButton(
-            label: 'Update Password',
-            icon: Icons.lock_reset,
-            isLoading: _isSubmitting,
-            onPressed: busy ? null : _submitPasswordChange,
+          child: Padding(
+            padding: const EdgeInsets.all(AppDimensions.pageHorizontalPadding),
+            child: Form(
+              key: _formKey,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  AuthTextField(
+                    controller: _currentPasswordController,
+                    label: 'Current Password',
+                    hintText: 'Enter your current password',
+                    prefixIcon: Icons.lock_outline,
+                    isPassword: true,
+                    obscureText: _hideCurrentPassword,
+                    readOnly: busy,
+                    validator: Validators.validatePassword,
+                    textInputAction: TextInputAction.next,
+                    onObscureTextChanged: busy
+                        ? null
+                        : (value) {
+                            setState(() {
+                              _hideCurrentPassword = value;
+                            });
+                          },
+                  ),
+                  const SizedBox(height: AppDimensions.spaceMD),
+                  AuthTextField(
+                    controller: _newPasswordController,
+                    label: 'New Password',
+                    hintText: 'Enter your new password',
+                    prefixIcon: Icons.lock_outline,
+                    isPassword: true,
+                    obscureText: _hideNewPassword,
+                    readOnly: busy,
+                    validator: Validators.validatePassword,
+                    textInputAction: TextInputAction.next,
+                    onObscureTextChanged: busy
+                        ? null
+                        : (value) {
+                            setState(() {
+                              _hideNewPassword = value;
+                            });
+                          },
+                  ),
+                  const SizedBox(height: AppDimensions.spaceMD),
+                  AuthTextField(
+                    controller: _confirmPasswordController,
+                    label: 'Confirm New Password',
+                    hintText: 'Confirm your new password',
+                    prefixIcon: Icons.lock_outline,
+                    isPassword: true,
+                    obscureText: _hideConfirmPassword,
+                    readOnly: busy,
+                    validator: (value) => Validators.validateConfirmPassword(
+                      value,
+                      _newPasswordController.text,
+                    ),
+                    onObscureTextChanged: busy
+                        ? null
+                        : (value) {
+                            setState(() {
+                              _hideConfirmPassword = value;
+                            });
+                          },
+                  ),
+                  const SizedBox(height: AppDimensions.spaceLG),
+                  RotaPrimaryButton(
+                    label: 'Update Password',
+                    icon: Icons.lock_reset,
+                    isLoading: _isSubmitting,
+                    onPressed: busy ? null : _submitPasswordChange,
+                  ),
+                ],
+              ),
+            ),
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 
   @override
   Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+    final navigator = Navigator.maybeOf(context);
+    final canPop =
+        ModalRoute.of(context)?.canPop ?? navigator?.canPop() ?? false;
     final user = context.watch<AuthCubit>().state.currentUser;
 
     return BlocConsumer<ProfileCubit, ProfileState>(
@@ -305,33 +349,107 @@ class _ChangePasswordPageState extends State<ChangePasswordPage> {
           child: Scaffold(
             backgroundColor: AppColors.scaffoldBackground,
             body: SafeArea(
-              child: SingleChildScrollView(
-                child: Column(
-                  children: [
-                    RotaWaveHeader(
-                      title: 'Change Password',
-                      subtitle: 'Local SHA-256 password hashing',
-                      showBackButton: !busy,
+              child: Column(
+                children: [
+                  Container(
+                    decoration: const BoxDecoration(
+                      color: AppColors.cardSurface,
+                      border: Border(
+                        bottom: BorderSide(color: AppColors.dividerBorder),
+                      ),
                     ),
-                    Padding(
-                      padding: const EdgeInsets.all(16),
-                      child: validAccount
-                          ? _buildForm(busy)
-                          : EmptyStateView(
-                              icon: Icons.lock_outline,
-                              title: 'Account Unavailable',
-                              message:
-                                  'The active account has '
-                                  'changed. Reopen Change '
-                                  'Password to continue.',
-                              actionLabel: 'Back to Profile',
-                              onActionPressed: busy
-                                  ? null
-                                  : () => context.go(RouteNames.profilePath),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppDimensions.pageHorizontalPadding,
+                      vertical: AppDimensions.spaceSM,
+                    ),
+                    child: Row(
+                      children: [
+                        if (!busy) ...[
+                          IconButton(
+                            tooltip: MaterialLocalizations.of(
+                              context,
+                            ).backButtonTooltip,
+                            onPressed: canPop
+                                ? () => navigator?.maybePop()
+                                : null,
+                            style: IconButton.styleFrom(
+                              backgroundColor: AppColors.scaffoldBackground,
+                              foregroundColor: AppColors.textPrimary,
+                              side: const BorderSide(
+                                color: AppColors.dividerBorder,
+                              ),
+                              shape: const RoundedRectangleBorder(
+                                borderRadius: BorderRadius.all(
+                                  Radius.circular(11),
+                                ),
+                              ),
+                              minimumSize: const Size(40, 40),
+                              tapTargetSize: MaterialTapTargetSize.padded,
                             ),
+                            icon: const BackButtonIcon(),
+                          ),
+                          const SizedBox(width: AppDimensions.spaceSM),
+                        ],
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Semantics(
+                                header: true,
+                                child: Text(
+                                  'Change Password',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: textTheme.titleLarge?.copyWith(
+                                    fontWeight: FontWeight.w700,
+                                    letterSpacing: -0.35,
+                                    color: AppColors.textPrimary,
+                                  ),
+                                ),
+                              ),
+                              Text(
+                                'Local SHA-256 password hashing',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: textTheme.bodySmall?.copyWith(
+                                  color: AppColors.textSecondary,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
                     ),
-                  ],
-                ),
+                  ),
+                  Expanded(
+                    child: SingleChildScrollView(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppDimensions.pageHorizontalPadding,
+                        vertical: AppDimensions.spaceLG,
+                      ),
+                      child: Center(
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 520),
+                          child: validAccount
+                              ? _buildForm(context, busy)
+                              : EmptyStateView(
+                                  icon: Icons.lock_outline,
+                                  title: 'Account Unavailable',
+                                  message:
+                                      'The active account has '
+                                      'changed. Reopen Change '
+                                      'Password to continue.',
+                                  actionLabel: 'Back to Profile',
+                                  onActionPressed: busy
+                                      ? null
+                                      : () =>
+                                            context.go(RouteNames.profilePath),
+                                ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
           ),

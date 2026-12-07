@@ -82,4 +82,13 @@ abstract class CoursesRepository {
     required String authorEmail,
     required String content,
   });
+
+  Future<Either<Failure, CourseEntity>> addCourse({
+    required String code,
+    required String title,
+    required String department,
+    required String instructorName,
+    required int semester,
+    String summaryDescription = '',
+  });
 }

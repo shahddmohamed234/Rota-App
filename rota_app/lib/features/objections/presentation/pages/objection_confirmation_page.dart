@@ -48,10 +48,10 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/constants/app_colors.dart';
+import '../../../../core/constants/app_dimensions.dart';
 import '../../../../core/enums/objection_status.dart';
 import '../../../../core/router/route_names.dart';
 import '../../../../core/widgets/rota_primary_button.dart';
-import '../../../../core/widgets/rota_wave_header.dart';
 import '../../../auth/presentation/cubit/auth_cubit.dart';
 import '../../domain/entities/objection_entity.dart';
 import '../cubit/objections_cubit.dart';
@@ -86,35 +86,51 @@ class ObjectionConfirmationPage extends StatelessWidget {
     context.push(RouteNames.objectionDetail(state.selectedObjection!.id));
   }
 
-  Widget _buildDiffBlock({
-    required String label,
-    required String value,
-    required bool isRemoved,
+  static const Color _accentTeal = Color(0xFF007A91);
+  static const Color _removedText = Color(0xFF991B1B);
+  static const Color _addedText = Color(0xFF065F46);
+
+  Widget _buildTopBar(
+    BuildContext context, {
+    required String title,
+    required String subtitle,
   }) {
-    final color = isRemoved ? AppColors.errorRed : AppColors.successGreen;
+    final textTheme = Theme.of(context).textTheme;
 
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: isRemoved ? AppColors.diffRemovedBg : AppColors.diffAddedBg,
-        borderRadius: BorderRadius.circular(10),
+      decoration: const BoxDecoration(
+        color: AppColors.cardSurface,
+        border: Border(bottom: BorderSide(color: AppColors.dividerBorder)),
+      ),
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppDimensions.pageHorizontalPadding,
+        vertical: AppDimensions.spaceMD,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            label,
-            style: TextStyle(color: color, fontWeight: FontWeight.bold),
+          Semantics(
+            header: true,
+            child: Text(
+              title,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: textTheme.titleLarge?.copyWith(
+                fontSize: 20,
+                fontWeight: FontWeight.w700,
+                letterSpacing: -0.35,
+                color: AppColors.textPrimary,
+              ),
+            ),
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 2),
           Text(
-            value,
-            style: TextStyle(
-              color: color,
-              decoration: isRemoved
-                  ? TextDecoration.lineThrough
-                  : TextDecoration.none,
+            subtitle,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: textTheme.bodySmall?.copyWith(
+              color: AppColors.textSecondary,
             ),
           ),
         ],
@@ -122,67 +138,186 @@ class ObjectionConfirmationPage extends StatelessWidget {
     );
   }
 
-  Widget _buildConfirmationCard(ObjectionEntity objection) {
+  Widget _summaryRow(BuildContext context, String label, String value) {
+    final textTheme = Theme.of(context).textTheme;
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 5),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            width: 92,
+            child: Text(
+              label,
+              style: textTheme.bodySmall?.copyWith(
+                color: AppColors.textMuted,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+          ),
+          const SizedBox(width: AppDimensions.spaceXS),
+          Expanded(
+            child: Text(
+              value,
+              style: textTheme.bodySmall?.copyWith(
+                color: AppColors.textPrimary,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildDiffBlock(
+    BuildContext context, {
+    required String label,
+    required String value,
+    required bool isRemoved,
+  }) {
+    final accent = isRemoved ? _removedText : _addedText;
+    final borderColor = isRemoved
+        ? AppColors.errorRed.withValues(alpha: 0.24)
+        : AppColors.successGreen.withValues(alpha: 0.28);
+    final textTheme = Theme.of(context).textTheme;
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(AppDimensions.spaceSM),
+      decoration: BoxDecoration(
+        color: (isRemoved ? AppColors.diffRemovedBg : AppColors.diffAddedBg)
+            .withValues(alpha: 0.72),
+        borderRadius: const BorderRadius.all(Radius.circular(11)),
+        border: Border.all(color: borderColor),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            label,
+            style: textTheme.labelMedium?.copyWith(
+              color: accent,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            value,
+            style: textTheme.bodyMedium?.copyWith(
+              color: AppColors.textPrimary,
+              fontWeight: isRemoved ? FontWeight.w400 : FontWeight.w600,
+              decoration: isRemoved
+                  ? TextDecoration.lineThrough
+                  : TextDecoration.none,
+              decorationColor: accent,
+              height: 1.4,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildConfirmationCard(
+    BuildContext context,
+    ObjectionEntity objection,
+  ) {
+    final textTheme = Theme.of(context).textTheme;
     final explanation = objection.explanation?.trim();
 
     return Card(
+      margin: EdgeInsets.zero,
       color: AppColors.cardSurface,
+      surfaceTintColor: Colors.transparent,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.all(Radius.circular(AppDimensions.radiusMD)),
+        side: BorderSide(color: AppColors.dividerBorder),
+      ),
       child: Padding(
-        padding: const EdgeInsets.all(20),
+        padding: const EdgeInsets.all(AppDimensions.pageHorizontalPadding),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Center(child: ObjectionStatusBadge(status: objection.status)),
-            const SizedBox(height: 16),
-            const Text(
-              'Objection Summary',
-              style: TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.bold,
-                color: AppColors.primaryNavy,
-              ),
+            Row(
+              children: [
+                Text(
+                  'Objection Summary',
+                  style: textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: -0.25,
+                    color: AppColors.textPrimary,
+                  ),
+                ),
+                const Spacer(),
+                ObjectionStatusBadge(status: objection.status),
+              ],
             ),
             const SizedBox(height: 12),
-            Text('Course: ${objection.courseCode}'),
-            const SizedBox(height: 8),
-            Text('Note: ${objection.noteTitle}'),
-            const SizedBox(height: 8),
-            Text('Note Owner: ${objection.noteOwnerName}'),
-            const SizedBox(height: 16),
+            _summaryRow(context, 'Course', objection.courseCode),
+            _summaryRow(context, 'Note', objection.noteTitle),
+            _summaryRow(context, 'Note Owner', objection.noteOwnerName),
+            const Divider(height: 22, color: AppColors.dividerBorder),
             _buildDiffBlock(
+              context,
               label: 'Erroneous OCR Snippet',
               value: objection.erroneousSnippet,
               isRemoved: true,
             ),
             const Padding(
-              padding: EdgeInsets.symmetric(vertical: 8),
-              child: Icon(Icons.arrow_downward, color: AppColors.textSecondary),
+              padding: EdgeInsets.symmetric(vertical: 6),
+              child: Icon(
+                Icons.arrow_downward_rounded,
+                size: 18,
+                color: AppColors.textMuted,
+              ),
             ),
             _buildDiffBlock(
+              context,
               label: 'Proposed Correction',
               value: objection.proposedCorrection,
               isRemoved: false,
             ),
             if (explanation != null && explanation.isNotEmpty) ...[
-              const SizedBox(height: 16),
-              const Text(
+              const SizedBox(height: AppDimensions.spaceMD),
+              Text(
                 'Your Explanation',
-                style: TextStyle(
-                  fontWeight: FontWeight.bold,
-                  color: AppColors.primaryNavy,
+                style: textTheme.titleSmall?.copyWith(
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.textPrimary,
                 ),
               ),
-              const SizedBox(height: 8),
-              Text(explanation),
+              const SizedBox(height: 6),
+              Container(
+                padding: const EdgeInsets.all(AppDimensions.spaceSM),
+                decoration: const BoxDecoration(
+                  color: AppColors.scaffoldBackground,
+                  borderRadius: BorderRadius.all(Radius.circular(10)),
+                  border: Border.fromBorderSide(
+                    BorderSide(color: AppColors.dividerBorder),
+                  ),
+                ),
+                child: Text(
+                  explanation,
+                  style: textTheme.bodyMedium?.copyWith(
+                    color: AppColors.textSecondary,
+                    height: 1.45,
+                  ),
+                ),
+              ),
             ],
-            const SizedBox(height: 16),
-            const Text(
+            const SizedBox(height: AppDimensions.spaceMD),
+            Text(
               'Your objection is now In Review. '
               'Only the Note Owner, excluding the '
               'submitter, can approve or reject '
               'the proposed correction. The OCR text '
               'has not been patched yet.',
-              style: TextStyle(color: AppColors.textSecondary),
+              style: textTheme.bodySmall?.copyWith(
+                color: AppColors.textSecondary,
+                height: 1.45,
+              ),
             ),
           ],
         ),
@@ -191,105 +326,168 @@ class ObjectionConfirmationPage extends StatelessWidget {
   }
 
   Widget _buildDemoTip(BuildContext context, ObjectionEntity objection) {
+    final textTheme = Theme.of(context).textTheme;
     final ownerSubmittedObjection =
         objection.noteOwnerId == objection.submitterId;
 
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: AppColors.accentTurquoiseSurface,
-        borderRadius: BorderRadius.circular(12),
+    return Card(
+      margin: EdgeInsets.zero,
+      color: AppColors.cardSurface,
+      surfaceTintColor: Colors.transparent,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.all(Radius.circular(14)),
+        side: BorderSide(color: AppColors.dividerBorder),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Row(
-            children: [
-              Icon(Icons.lightbulb_outline, color: AppColors.primaryNavy),
-              SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  'Demo Evaluation Tip',
-                  style: TextStyle(
-                    fontWeight: FontWeight.bold,
-                    color: AppColors.primaryNavy,
+      child: Padding(
+        padding: const EdgeInsets.all(AppDimensions.spaceMD),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Container(
+                  width: 30,
+                  height: 30,
+                  decoration: const BoxDecoration(
+                    color: AppColors.accentTurquoiseSurface,
+                    borderRadius: BorderRadius.all(Radius.circular(8)),
+                  ),
+                  child: const Icon(
+                    Icons.lightbulb_outline_rounded,
+                    size: 17,
+                    color: _accentTeal,
                   ),
                 ),
+                const SizedBox(width: AppDimensions.spaceXS),
+                Expanded(
+                  child: Text(
+                    'Demo Evaluation Tip',
+                    style: textTheme.titleSmall?.copyWith(
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.textPrimary,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            Text(
+              ownerSubmittedObjection
+                  ? 'Submitters cannot review their '
+                        'own objections, even when they '
+                        'are the Note Owner.'
+                  : 'Want to test approving this '
+                        'objection right now? Switch to '
+                        '${objection.noteOwnerName} '
+                        'using the Demo Account Switcher '
+                        'in Profile.',
+              style: textTheme.bodySmall?.copyWith(
+                color: AppColors.textSecondary,
+                height: 1.45,
+              ),
+            ),
+            if (!ownerSubmittedObjection) ...[
+              const SizedBox(height: AppDimensions.spaceSM),
+              RotaPrimaryButton(
+                label: 'Open Profile Demo Switcher',
+                isOutlined: true,
+                icon: Icons.switch_account_outlined,
+                onPressed: () {
+                  context.go(RouteNames.profilePath);
+                },
               ),
             ],
-          ),
-          const SizedBox(height: 12),
-          Text(
-            ownerSubmittedObjection
-                ? 'Submitters cannot review their '
-                      'own objections, even when they '
-                      'are the Note Owner.'
-                : 'Want to test approving this '
-                      'objection right now? Switch to '
-                      '${objection.noteOwnerName} '
-                      'using the Demo Account Switcher '
-                      'in Profile.',
-            style: const TextStyle(color: AppColors.primaryNavy),
-          ),
-          if (!ownerSubmittedObjection) ...[
-            const SizedBox(height: 12),
-            RotaPrimaryButton(
-              label: 'Open Profile Demo Switcher',
-              isOutlined: true,
-              icon: Icons.switch_account_outlined,
-              onPressed: () {
-                context.go(RouteNames.profilePath);
-              },
-            ),
           ],
-        ],
+        ),
       ),
     );
   }
 
   Widget _buildUnavailableView(BuildContext context, ObjectionsState state) {
+    final textTheme = Theme.of(context).textTheme;
     final busy =
         state.status == ObjectionsCubitStatus.submitting ||
         state.status == ObjectionsCubitStatus.reviewing;
 
     return Column(
       children: [
-        const RotaWaveHeader(
+        _buildTopBar(
+          context,
           title: 'Confirmation Unavailable',
           subtitle: 'Objection submission status',
         ),
         Padding(
-          padding: const EdgeInsets.all(20),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              if (busy)
-                const Center(child: CircularProgressIndicator())
-              else
-                const Icon(
-                  Icons.info_outline,
-                  size: 60,
-                  color: AppColors.warningAmber,
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppDimensions.pageHorizontalPadding,
+            vertical: AppDimensions.spaceXL,
+          ),
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 420),
+              child: Card(
+                margin: EdgeInsets.zero,
+                color: AppColors.cardSurface,
+                surfaceTintColor: Colors.transparent,
+                shape: const RoundedRectangleBorder(
+                  borderRadius: BorderRadius.all(
+                    Radius.circular(AppDimensions.radiusMD),
+                  ),
+                  side: BorderSide(color: AppColors.dividerBorder),
                 ),
-              const SizedBox(height: 16),
-              Text(
-                busy
-                    ? 'An objection operation '
-                          'is currently in progress.'
-                    : 'No confirmed objection '
-                          'submission is available '
-                          'for the active account.',
-                textAlign: TextAlign.center,
-                style: const TextStyle(color: AppColors.textSecondary),
+                child: Padding(
+                  padding: const EdgeInsets.all(AppDimensions.spaceLG),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (busy)
+                        const Center(child: CircularProgressIndicator())
+                      else
+                        Center(
+                          child: Container(
+                            width: 68,
+                            height: 68,
+                            decoration: BoxDecoration(
+                              color: AppColors.warningSurface,
+                              borderRadius: const BorderRadius.all(
+                                Radius.circular(20),
+                              ),
+                              border: Border.all(
+                                color: AppColors.warningAmber.withValues(
+                                  alpha: 0.35,
+                                ),
+                              ),
+                            ),
+                            child: const Icon(
+                              Icons.info_outline_rounded,
+                              size: 32,
+                              color: Color(0xFF92400E),
+                            ),
+                          ),
+                        ),
+                      const SizedBox(height: AppDimensions.spaceMD),
+                      Text(
+                        busy
+                            ? 'An objection operation is currently in progress.'
+                            : 'No confirmed objection submission is available for the active account.',
+                        textAlign: TextAlign.center,
+                        style: textTheme.bodyMedium?.copyWith(
+                          color: AppColors.textSecondary,
+                          height: 1.45,
+                        ),
+                      ),
+                      const SizedBox(height: AppDimensions.spaceLG),
+                      RotaPrimaryButton(
+                        label: 'Back to Objections Hub',
+                        isOutlined: true,
+                        onPressed: busy
+                            ? null
+                            : () => _goToObjectionsHub(context),
+                      ),
+                    ],
+                  ),
+                ),
               ),
-              const SizedBox(height: 24),
-              RotaPrimaryButton(
-                label: 'Back to Objections Hub',
-                isOutlined: true,
-                onPressed: busy ? null : () => _goToObjectionsHub(context),
-              ),
-            ],
+            ),
           ),
         ),
       ],
@@ -297,67 +495,85 @@ class ObjectionConfirmationPage extends StatelessWidget {
   }
 
   Widget _buildSuccessView(BuildContext context, ObjectionEntity objection) {
+    final textTheme = Theme.of(context).textTheme;
+
     return Column(
       children: [
-        const RotaWaveHeader(
+        _buildTopBar(
+          context,
           title: 'Objection Submitted',
           subtitle: 'Queued for Note Owner review',
         ),
         Padding(
-          padding: const EdgeInsets.all(20),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Center(
-                child: Container(
-                  width: 100,
-                  height: 100,
-                  decoration: const BoxDecoration(
-                    color: AppColors.successSurface,
-                    shape: BoxShape.circle,
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppDimensions.pageHorizontalPadding,
+            vertical: AppDimensions.spaceLG,
+          ),
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 520),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Center(
+                    child: Container(
+                      width: 76,
+                      height: 76,
+                      decoration: BoxDecoration(
+                        color: AppColors.successSurface,
+                        borderRadius: const BorderRadius.all(
+                          Radius.circular(22),
+                        ),
+                        border: Border.all(
+                          color: AppColors.successGreen.withValues(alpha: 0.3),
+                        ),
+                      ),
+                      child: const Icon(
+                        Icons.check_circle_outline_rounded,
+                        color: _addedText,
+                        size: 38,
+                      ),
+                    ),
                   ),
-                  child: const Icon(
-                    Icons.check_circle_outline,
-                    color: AppColors.successGreen,
-                    size: 60,
+                  const SizedBox(height: AppDimensions.spaceMD),
+                  Text(
+                    'Objection Successfully Submitted',
+                    textAlign: TextAlign.center,
+                    style: textTheme.headlineSmall?.copyWith(
+                      fontSize: 22,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: -0.4,
+                      color: AppColors.textPrimary,
+                    ),
                   ),
-                ),
+                  const SizedBox(height: 6),
+                  Text(
+                    'Your proposed correction has been sent to ${objection.noteOwnerName} for review.',
+                    textAlign: TextAlign.center,
+                    style: textTheme.bodyMedium?.copyWith(
+                      color: AppColors.textSecondary,
+                      height: 1.45,
+                    ),
+                  ),
+                  const SizedBox(height: AppDimensions.spaceLG),
+                  _buildConfirmationCard(context, objection),
+                  const SizedBox(height: 14),
+                  _buildDemoTip(context, objection),
+                  const SizedBox(height: AppDimensions.spaceLG),
+                  RotaPrimaryButton(
+                    label: 'View Objection Detail',
+                    icon: Icons.fact_check_outlined,
+                    onPressed: () => _openObjectionDetail(context),
+                  ),
+                  const SizedBox(height: 10),
+                  RotaPrimaryButton(
+                    label: 'Back to Objections Hub',
+                    isOutlined: true,
+                    onPressed: () => _goToObjectionsHub(context),
+                  ),
+                ],
               ),
-              const SizedBox(height: 16),
-              const Text(
-                'Objection Successfully Submitted',
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 22,
-                  fontWeight: FontWeight.bold,
-                  color: AppColors.primaryNavy,
-                ),
-              ),
-              const SizedBox(height: 12),
-              Text(
-                'Your proposed correction has been '
-                'sent to ${objection.noteOwnerName} '
-                'for review.',
-                textAlign: TextAlign.center,
-                style: const TextStyle(color: AppColors.textSecondary),
-              ),
-              const SizedBox(height: 24),
-              _buildConfirmationCard(objection),
-              const SizedBox(height: 16),
-              _buildDemoTip(context, objection),
-              const SizedBox(height: 24),
-              RotaPrimaryButton(
-                label: 'View Objection Detail',
-                icon: Icons.fact_check_outlined,
-                onPressed: () => _openObjectionDetail(context),
-              ),
-              const SizedBox(height: 12),
-              RotaPrimaryButton(
-                label: 'Back to Objections Hub',
-                isOutlined: true,
-                onPressed: () => _goToObjectionsHub(context),
-              ),
-            ],
+            ),
           ),
         ),
       ],

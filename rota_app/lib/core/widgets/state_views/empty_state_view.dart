@@ -60,6 +60,8 @@ class EmptyStateView extends StatelessWidget {
   final String? actionLabel;
   final VoidCallback? onActionPressed;
 
+  static const Color _iconAccent = Color(0xFF007A91);
+
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
@@ -69,59 +71,76 @@ class EmptyStateView extends StatelessWidget {
     return Center(
       child: SingleChildScrollView(
         primary: false,
-        padding: const EdgeInsets.all(AppDimensions.spaceMD),
-        child: Card(
-          margin: EdgeInsets.zero,
-          child: Padding(
-            padding: const EdgeInsets.all(AppDimensions.spaceXL),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                ExcludeSemantics(
-                  child: DecoratedBox(
-                    decoration: const BoxDecoration(
-                      color: AppColors.accentTurquoiseSurface,
-                      shape: BoxShape.circle,
-                    ),
-                    child: Padding(
-                      padding: const EdgeInsets.all(AppDimensions.spaceSM),
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppDimensions.pageHorizontalPadding,
+          vertical: AppDimensions.spaceLG,
+        ),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 400),
+          child: Card(
+            margin: EdgeInsets.zero,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppDimensions.spaceLG,
+                vertical: AppDimensions.spaceXL,
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  ExcludeSemantics(
+                    child: Container(
+                      width: 68,
+                      height: 68,
+                      decoration: BoxDecoration(
+                        color: AppColors.accentTurquoiseSurface,
+                        borderRadius: const BorderRadius.all(
+                          Radius.circular(20),
+                        ),
+                        border: Border.all(
+                          color: AppColors.accentTurquoiseLight.withValues(
+                            alpha: 0.45,
+                          ),
+                        ),
+                      ),
                       child: Icon(
                         icon,
-                        size: 40,
-                        color: AppColors.accentTurquoise,
+                        size: AppDimensions.iconLG,
+                        color: _iconAccent,
                       ),
                     ),
                   ),
-                ),
-                const SizedBox(height: AppDimensions.spaceMD),
-                Semantics(
-                  header: true,
-                  child: Text(
-                    title,
-                    textAlign: TextAlign.center,
-                    style: textTheme.titleLarge?.copyWith(
-                      color: AppColors.primaryNavy,
-                      fontWeight: FontWeight.bold,
+                  const SizedBox(height: 20),
+                  Semantics(
+                    header: true,
+                    child: Text(
+                      title,
+                      textAlign: TextAlign.center,
+                      style: textTheme.titleLarge?.copyWith(
+                        color: AppColors.textPrimary,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: -0.2,
+                      ),
                     ),
                   ),
-                ),
-                const SizedBox(height: AppDimensions.spaceXS),
-                Semantics(
-                  container: true,
-                  liveRegion: true,
-                  child: Text(
-                    message,
-                    textAlign: TextAlign.center,
-                    style: textTheme.bodyMedium?.copyWith(
-                      color: AppColors.textSecondary,
+                  const SizedBox(height: AppDimensions.spaceXS),
+                  Semantics(
+                    container: true,
+                    liveRegion: true,
+                    child: Text(
+                      message,
+                      textAlign: TextAlign.center,
+                      style: textTheme.bodyMedium?.copyWith(
+                        color: AppColors.textSecondary,
+                        height: 1.45,
+                      ),
                     ),
                   ),
-                ),
-                if (label != null && action != null) ...[
-                  const SizedBox(height: AppDimensions.spaceLG),
-                  RotaPrimaryButton(label: label, onPressed: action),
+                  if (label != null && action != null) ...[
+                    const SizedBox(height: AppDimensions.spaceLG),
+                    RotaPrimaryButton(label: label, onPressed: action),
+                  ],
                 ],
-              ],
+              ),
             ),
           ),
         ),

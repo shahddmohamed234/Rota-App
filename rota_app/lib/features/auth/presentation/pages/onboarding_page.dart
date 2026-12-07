@@ -49,11 +49,11 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/constants/app_colors.dart';
+import '../../../../core/constants/app_dimensions.dart';
 import '../../../../core/di/injection_container.dart';
 import '../../../../core/router/route_names.dart';
 import '../../../../core/services/local_perferences_service.dart';
 import '../../../../core/widgets/rota_primary_button.dart';
-import '../../../../core/widgets/rota_wave_header.dart';
 import '../widgets/onboarding_slide_card.dart';
 
 class OnboardingPage extends StatefulWidget {
@@ -155,6 +155,7 @@ class _OnboardingPageState extends State<OnboardingPage> {
 
   @override
   Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
     final isLastSlide = _currentIndex == _slides.length - 1;
 
     return Scaffold(
@@ -162,15 +163,66 @@ class _OnboardingPageState extends State<OnboardingPage> {
       body: SafeArea(
         child: Column(
           children: [
-            RotaWaveHeader(
-              title: 'Welcome to ROTA',
-              subtitle: 'Student Notes System',
-              trailing: TextButton(
-                onPressed: _isCompleting ? null : _completeOnboarding,
-                child: const Text(
-                  'Skip',
-                  style: TextStyle(color: AppColors.textOnNavy),
+            Container(
+              decoration: const BoxDecoration(
+                color: AppColors.cardSurface,
+                border: Border(
+                  bottom: BorderSide(color: AppColors.dividerBorder),
                 ),
+              ),
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppDimensions.pageHorizontalPadding,
+                vertical: AppDimensions.spaceSM,
+              ),
+              child: Row(
+                children: [
+                  Container(
+                    width: 34,
+                    height: 34,
+                    decoration: const BoxDecoration(
+                      color: AppColors.primaryNavy,
+                      borderRadius: BorderRadius.all(Radius.circular(10)),
+                    ),
+                    child: const Icon(
+                      Icons.explore_outlined,
+                      size: 18,
+                      color: AppColors.accentTurquoise,
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Welcome to ROTA',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: textTheme.titleMedium?.copyWith(
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: -0.25,
+                            color: AppColors.textPrimary,
+                          ),
+                        ),
+                        Text(
+                          'Student Notes System',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: textTheme.bodySmall?.copyWith(
+                            color: AppColors.textSecondary,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  TextButton(
+                    onPressed: _isCompleting ? null : _completeOnboarding,
+                    style: TextButton.styleFrom(
+                      foregroundColor: AppColors.textSecondary,
+                    ),
+                    child: const Text('Skip'),
+                  ),
+                ],
               ),
             ),
             Expanded(
@@ -184,7 +236,18 @@ class _OnboardingPageState extends State<OnboardingPage> {
                   setState(() => _currentIndex = index);
                 },
                 itemBuilder: (context, index) {
-                  return OnboardingSlideCard(slide: _slides[index]);
+                  return Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppDimensions.pageHorizontalPadding,
+                      vertical: AppDimensions.spaceLG,
+                    ),
+                    child: Center(
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 440),
+                        child: OnboardingSlideCard(slide: _slides[index]),
+                      ),
+                    ),
+                  );
                 },
               ),
             ),
@@ -193,25 +256,36 @@ class _OnboardingPageState extends State<OnboardingPage> {
               children: List.generate(
                 _slides.length,
                 (index) => AnimatedContainer(
-                  duration: const Duration(milliseconds: 200),
+                  duration: const Duration(milliseconds: 220),
+                  curve: Curves.easeOutCubic,
                   margin: const EdgeInsets.symmetric(horizontal: 4),
-                  width: _currentIndex == index ? 24 : 8,
-                  height: 8,
+                  width: _currentIndex == index ? 24 : 7,
+                  height: 7,
                   decoration: BoxDecoration(
                     color: _currentIndex == index
-                        ? AppColors.accentTurquoise
+                        ? AppColors.primaryNavy
                         : AppColors.dividerBorder,
-                    borderRadius: BorderRadius.circular(8),
+                    borderRadius: const BorderRadius.all(
+                      Radius.circular(AppDimensions.radiusPill),
+                    ),
                   ),
                 ),
               ),
             ),
             Padding(
-              padding: const EdgeInsets.all(24),
-              child: RotaPrimaryButton(
-                label: isLastSlide ? 'Get Started with .edu Email' : 'Next',
-                isLoading: _isCompleting,
-                onPressed: _isCompleting ? null : _nextSlide,
+              padding: const EdgeInsets.fromLTRB(
+                AppDimensions.pageHorizontalPadding,
+                AppDimensions.spaceMD,
+                AppDimensions.pageHorizontalPadding,
+                AppDimensions.spaceLG,
+              ),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 440),
+                child: RotaPrimaryButton(
+                  label: isLastSlide ? 'Get Started with .edu Email' : 'Next',
+                  isLoading: _isCompleting,
+                  onPressed: _isCompleting ? null : _nextSlide,
+                ),
               ),
             ),
           ],

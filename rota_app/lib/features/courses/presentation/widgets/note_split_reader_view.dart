@@ -64,6 +64,7 @@ class NoteSplitReaderView extends StatefulWidget {
     required this.note,
     this.highlightQuery,
     required this.onSubmitObjectionWithSnippet,
+    this.canSubmitObjection = true,
   });
 
   final NoteEntity note;
@@ -72,12 +73,16 @@ class NoteSplitReaderView extends StatefulWidget {
   /// Receives the exact selected OCR substring, or null without a selection.
   final ValueChanged<String?> onSubmitObjectionWithSnippet;
 
+  /// Whether the current viewer is allowed to submit an OCR objection.
+  final bool canSubmitObjection;
+
   @override
   State<NoteSplitReaderView> createState() => _NoteSplitReaderViewState();
 }
 
 class _NoteSplitReaderViewState extends State<NoteSplitReaderView> {
   static const _maxZoom = 5.0;
+  static const Color _accentTeal = Color(0xFF007A91);
   final _zoom = TransformationController();
   var _mode = ReaderViewMode.splitView;
   var _page = 0;
@@ -200,8 +205,8 @@ class _NoteSplitReaderViewState extends State<NoteSplitReaderView> {
 
   @override
   Widget build(BuildContext context) {
-    final modeLabelStyle = Theme.of(context).textTheme.labelLarge
-        ?.copyWith(color: AppColors.primaryNavy);
+    final textTheme = Theme.of(context).textTheme;
+
     return LayoutBuilder(
       builder: (context, constraints) {
         final wide =
@@ -214,40 +219,31 @@ class _NoteSplitReaderViewState extends State<NoteSplitReaderView> {
         ];
         final content = Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: AppDimensions.spaceSM,
+          spacing: 8,
           children: [
-            Wrap(
-              spacing: AppDimensions.spaceXS,
-              runSpacing: AppDimensions.spaceXXS,
-              children: [
-                for (final mode in ReaderViewMode.values)
-                  ChoiceChip(
-                    selected: _mode == mode,
-                    selectedColor: AppColors.accentTurquoiseSurface,
-                    checkmarkColor: AppColors.primaryNavy,
-                    labelStyle: modeLabelStyle,
-                    visualDensity: VisualDensity.standard,
-                    materialTapTargetSize: MaterialTapTargetSize.padded,
-                    label: Text(switch (mode) {
-                      ReaderViewMode.splitView => 'Split View',
-                      ReaderViewMode.originalFileOnly => 'Original Source',
-                      ReaderViewMode.ocrTextOnly => 'OCR Text',
-                    }),
-                    onSelected: (_) {
-                      if (mode == _mode) return;
-                      if (mode == ReaderViewMode.originalFileOnly) {
-                        _selection = null;
-                      }
-                      if (mode == ReaderViewMode.ocrTextOnly) _resetZoom();
-                      setState(() => _mode = mode);
-                    },
-                  ),
-              ],
+            Container(
+              padding: const EdgeInsets.all(3),
+              decoration: const BoxDecoration(
+                color: AppColors.elevatedSurface,
+                borderRadius: BorderRadius.all(Radius.circular(11)),
+                border: Border.fromBorderSide(
+                  BorderSide(color: AppColors.dividerBorder),
+                ),
+              ),
+              child: Row(
+                spacing: 3,
+                children: [
+                  for (final mode in ReaderViewMode.values)
+                    Expanded(
+                      child: _modeSegment(context, textTheme, mode),
+                    ),
+                ],
+              ),
             ),
             if (wide && panes.length == 2)
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
-                spacing: AppDimensions.spaceSM,
+                spacing: 10,
                 children: [for (final pane in panes) Expanded(child: pane)],
               )
             else
@@ -258,65 +254,156 @@ class _NoteSplitReaderViewState extends State<NoteSplitReaderView> {
         return SingleChildScrollView(
           key: ValueKey(widget.note.id),
           primary: false,
+          padding: const EdgeInsets.only(bottom: AppDimensions.spaceSM),
           child: content,
         );
       },
     );
   }
 
-  Widget _sourcePane(BuildContext context) {
-    final path = _paths.isEmpty ? '' : _paths[_page];
-    return _panel(context, 'Original Source Document', [
-      if (widget.note.fileType.requiresPdfRendering && _paths.length > 1)
-        Row(
-          children: [
-            IconButton(
-              style: _iconStyle,
-              tooltip: 'Previous page',
-              onPressed: _page == 0 ? null : () => _changePage(-1),
-              icon: const Icon(Icons.chevron_left),
-            ),
-            Expanded(
-              child: Semantics(
-                liveRegion: true,
-                child: Text(
-                  'Page image ${_page + 1} of ${_paths.length}',
-                  textAlign: TextAlign.center,
+  Widget _modeSegment(
+    BuildContext context,
+    TextTheme textTheme,
+    ReaderViewMode mode,
+  ) {
+    final selected = _mode == mode;
+    final label = switch (mode) {
+      ReaderViewMode.splitView => 'Split View',
+      ReaderViewMode.originalFileOnly => 'Original Source',
+      ReaderViewMode.ocrTextOnly => 'OCR Text',
+    };
+    const shape = RoundedRectangleBorder(
+      borderRadius: BorderRadius.all(Radius.circular(9)),
+    );
+
+    return Semantics(
+      button: true,
+      selected: selected,
+      child: AnimatedContainer(
+        duration: kThemeChangeDuration,
+        curve: Curves.easeOutCubic,
+        decoration: ShapeDecoration(
+          color: selected ? AppColors.cardSurface : Colors.transparent,
+          shape: RoundedRectangleBorder(
+            borderRadius: const BorderRadius.all(Radius.circular(9)),
+            side: selected
+                ? const BorderSide(color: AppColors.dividerBorder)
+                : BorderSide.none,
+          ),
+        ),
+        child: Material(
+          type: MaterialType.transparency,
+          child: InkWell(
+            customBorder: shape,
+            onTap: () {
+              if (mode == _mode) return;
+              if (mode == ReaderViewMode.originalFileOnly) {
+                _selection = null;
+              }
+              if (mode == ReaderViewMode.ocrTextOnly) _resetZoom();
+              setState(() => _mode = mode);
+            },
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 34),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 5),
+                child: Center(
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.center,
+                    style: textTheme.labelMedium?.copyWith(
+                      fontSize: 12.5,
+                      color: selected
+                          ? AppColors.primaryNavy
+                          : AppColors.textSecondary,
+                      fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                    ),
+                  ),
                 ),
               ),
             ),
-            IconButton(
-              style: _iconStyle,
-              tooltip: 'Next page',
-              onPressed: _page + 1 == _paths.length
-                  ? null
-                  : () => _changePage(1),
-              icon: const Icon(Icons.chevron_right),
-            ),
-          ],
+          ),
         ),
-      _image(
-        path,
-        fallbackPath:
-            !widget.note.fileType.requiresPdfRendering && _paths.length > 1
-            ? _paths[1]
-            : null,
       ),
-    ]);
+    );
+  }
+
+  Widget _sourcePane(BuildContext context) {
+    final path = _paths.isEmpty ? '' : _paths[_page];
+    return _panel(
+      context,
+      'Original Source Document',
+      Icons.article_outlined,
+      [
+        if (widget.note.fileType.requiresPdfRendering && _paths.length > 1)
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+            decoration: const BoxDecoration(
+              color: AppColors.scaffoldBackground,
+              borderRadius: BorderRadius.all(Radius.circular(10)),
+              border: Border.fromBorderSide(
+                BorderSide(color: AppColors.dividerBorder),
+              ),
+            ),
+            child: Row(
+              children: [
+                IconButton(
+                  style: _iconStyle,
+                  tooltip: 'Previous page',
+                  onPressed: _page == 0 ? null : () => _changePage(-1),
+                  icon: const Icon(Icons.chevron_left_rounded),
+                ),
+                Expanded(
+                  child: Semantics(
+                    liveRegion: true,
+                    child: Text(
+                      'Page image ${_page + 1} of ${_paths.length}',
+                      textAlign: TextAlign.center,
+                      style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                        color: AppColors.textPrimary,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ),
+                IconButton(
+                  style: _iconStyle,
+                  tooltip: 'Next page',
+                  onPressed: _page + 1 == _paths.length
+                      ? null
+                      : () => _changePage(1),
+                  icon: const Icon(Icons.chevron_right_rounded),
+                ),
+              ],
+            ),
+          ),
+        _image(
+          path,
+          fallbackPath:
+              !widget.note.fileType.requiresPdfRendering && _paths.length > 1
+              ? _paths[1]
+              : null,
+        ),
+      ],
+    );
   }
 
   ButtonStyle get _iconStyle => IconButton.styleFrom(
     foregroundColor: AppColors.primaryNavy,
-    minimumSize: const Size.square(kMinInteractiveDimension),
+    minimumSize: const Size.square(40),
     tapTargetSize: MaterialTapTargetSize.padded,
     visualDensity: VisualDensity.standard,
   );
 
   ButtonStyle get _textButtonStyle => TextButton.styleFrom(
-    foregroundColor: AppColors.primaryNavy,
-    minimumSize: const Size.square(kMinInteractiveDimension),
+    foregroundColor: _accentTeal,
+    minimumSize: const Size(0, 38),
+    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
     tapTargetSize: MaterialTapTargetSize.padded,
     visualDensity: VisualDensity.standard,
+    textStyle: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
   );
 
   ImageProvider? _imageProvider(String path) {
@@ -358,10 +445,17 @@ class _NoteSplitReaderViewState extends State<NoteSplitReaderView> {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            SizedBox(
-              height: AppDimensions.splitViewPaneMinHeight,
-              child: ColoredBox(
-                color: AppColors.elevatedSurface,
+            ClipRRect(
+              borderRadius: const BorderRadius.all(Radius.circular(12)),
+              child: Container(
+                height: AppDimensions.splitViewPaneMinHeight,
+                alignment: Alignment.center,
+                decoration: const BoxDecoration(
+                  color: AppColors.scaffoldBackground,
+                  border: Border.fromBorderSide(
+                    BorderSide(color: AppColors.dividerBorder),
+                  ),
+                ),
                 child: ValueListenableBuilder(
                   valueListenable: _zoom,
                   child: image,
@@ -370,15 +464,22 @@ class _NoteSplitReaderViewState extends State<NoteSplitReaderView> {
                     minScale: 1,
                     maxScale: _maxZoom,
                     panEnabled: matrix.getMaxScaleOnAxis() > 1,
-                    child: Center(child: child),
+                    child: Center(
+                      child: Padding(
+                        padding: const EdgeInsets.all(12),
+                        child: child,
+                      ),
+                    ),
                   ),
                 ),
               ),
             ),
+            const SizedBox(height: 4),
             Wrap(
+              alignment: WrapAlignment.center,
               spacing: AppDimensions.spaceXS,
               children: [
-                TextButton(
+                TextButton.icon(
                   style: _textButtonStyle,
                   onPressed: () {
                     final scale = math.min(
@@ -387,12 +488,14 @@ class _NoteSplitReaderViewState extends State<NoteSplitReaderView> {
                     );
                     _zoom.value = Matrix4.diagonal3Values(scale, scale, 1);
                   },
-                  child: const Text('Zoom in'),
+                  icon: const Icon(Icons.zoom_in_rounded, size: 16),
+                  label: const Text('Zoom in'),
                 ),
-                TextButton(
+                TextButton.icon(
                   style: _textButtonStyle,
                   onPressed: _resetZoom,
-                  child: const Text('Reset zoom'),
+                  icon: const Icon(Icons.restart_alt_rounded, size: 16),
+                  label: const Text('Reset zoom'),
                 ),
               ],
             ),
@@ -404,107 +507,203 @@ class _NoteSplitReaderViewState extends State<NoteSplitReaderView> {
 
   Widget _sourceUnavailable() {
     final note = widget.note;
-    return ColoredBox(
-      color: AppColors.elevatedSurface,
-      child: Padding(
-        padding: const EdgeInsets.all(AppDimensions.spaceMD),
-        child: Text(
-          [
-            'Source image unavailable',
-            if (note.title.trim().isNotEmpty) note.title,
-            note.fileType.label,
-            if (note.fileType.requiresPdfRendering && _paths.isNotEmpty)
-              'Page ${_page + 1}',
-          ].join('\n'),
-          style: const TextStyle(color: AppColors.textPrimary),
+    final textTheme = Theme.of(context).textTheme;
+
+    return Container(
+      width: double.infinity,
+      constraints: const BoxConstraints(minHeight: 168),
+      alignment: Alignment.center,
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+      decoration: const BoxDecoration(
+        color: AppColors.scaffoldBackground,
+        borderRadius: BorderRadius.all(Radius.circular(12)),
+        border: Border.fromBorderSide(
+          BorderSide(color: AppColors.dividerBorder),
         ),
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          Container(
+            width: 48,
+            height: 48,
+            decoration: const BoxDecoration(
+              color: AppColors.elevatedSurface,
+              borderRadius: BorderRadius.all(Radius.circular(13)),
+            ),
+            child: Icon(
+              note.fileType.requiresPdfRendering
+                  ? Icons.picture_as_pdf_outlined
+                  : Icons.image_not_supported_outlined,
+              size: 24,
+              color: AppColors.textSecondary,
+            ),
+          ),
+          const SizedBox(height: 10),
+          Text(
+            'Source image unavailable',
+            textAlign: TextAlign.center,
+            style: textTheme.titleSmall?.copyWith(
+              color: AppColors.textPrimary,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            [
+              if (note.title.trim().isNotEmpty) note.title,
+              note.fileType.label,
+              if (note.fileType.requiresPdfRendering && _paths.isNotEmpty)
+                'Page ${_page + 1}',
+            ].join(' • '),
+            textAlign: TextAlign.center,
+            style: textTheme.bodySmall?.copyWith(
+              color: AppColors.textSecondary,
+              height: 1.4,
+            ),
+          ),
+        ],
       ),
     );
   }
 
   Widget _ocrPane(BuildContext context) {
     final note = widget.note;
+    final textTheme = Theme.of(context).textTheme;
     final verified =
         note.languageStatus.isAllowedToPublish &&
         note.detectedLanguageCode == AppConfig.requiredLanguageCode;
     final selectionKey = _ocrKey;
     final patches = math.max(0, note.appliedObjectionPatchesCount);
+
     return _panel(
       context,
       verified ? 'Extracted English OCR Text' : 'Extracted OCR Text',
+      Icons.text_snippet_outlined,
       [
-        Text(
-          '$_characters ${_characters == 1 ? 'character' : 'characters'}',
-          style: const TextStyle(color: AppColors.textSecondary),
-        ),
-        Align(
-          alignment: AlignmentDirectional.centerStart,
-          child: DecoratedBox(
-            decoration: const ShapeDecoration(
-              color: AppColors.accentTurquoiseSurface,
-              shape: StadiumBorder(),
+        Wrap(
+          spacing: 6,
+          runSpacing: 4,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            Text(
+              '$_characters ${_characters == 1 ? 'character' : 'characters'}',
+              style: textTheme.bodySmall?.copyWith(color: AppColors.textMuted),
             ),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppDimensions.spaceSM,
-                vertical: AppDimensions.spaceXXS,
+            Text(
+              '•',
+              style: textTheme.bodySmall?.copyWith(color: AppColors.textMuted),
+            ),
+            Text(
+              '$patches Owner-Approved ${patches == 1 ? 'Patch' : 'Patches'}',
+              style: textTheme.bodySmall?.copyWith(
+                color: patches > 0 ? _accentTeal : AppColors.textMuted,
+                fontWeight: patches > 0 ? FontWeight.w600 : FontWeight.w500,
               ),
-              child: Text(
-                '$patches Owner-Approved ${patches == 1 ? 'Patch' : 'Patches'}',
-                style: const TextStyle(color: AppColors.primaryNavy),
+            ),
+          ],
+        ),
+        if (widget.canSubmitObjection)
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: TextFieldTapRegion(
+              child: OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: AppColors.primaryNavy,
+                  backgroundColor: AppColors.scaffoldBackground,
+                  side: const BorderSide(color: AppColors.dividerBorder),
+                  minimumSize: const Size(0, 36),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 5,
+                  ),
+                  shape: const RoundedRectangleBorder(
+                    borderRadius: BorderRadius.all(Radius.circular(10)),
+                  ),
+                  textStyle: const TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                onPressed: _submitObjection,
+                icon: const Icon(Icons.flag_outlined, size: 15),
+                label: const Text('Submit OCR Objection'),
               ),
             ),
           ),
-        ),
-        Align(
-          alignment: AlignmentDirectional.centerStart,
-          child: TextFieldTapRegion(
-            child: TextButton(
-              style: _textButtonStyle,
-              onPressed: _submitObjection,
-              child: const Text('Submit OCR Objection'),
-            ),
-          ),
-        ),
+        const Divider(height: 1, color: AppColors.dividerBorder),
         if (note.ocrText.isEmpty)
-          const Text('No OCR text available.')
+          Text(
+            'No OCR text available.',
+            style: textTheme.bodyMedium?.copyWith(color: AppColors.textMuted),
+          )
         else
-          SelectableText.rich(
-            _ocr,
-            key: selectionKey,
-            focusNode: _ocrFocus,
-            style: const TextStyle(color: AppColors.textPrimary),
-            onSelectionChanged: (selection, _) {
-              if (selectionKey == _ocrKey &&
-                  _mode != ReaderViewMode.originalFileOnly) {
-                _selection = selection;
-              }
-            },
+          Padding(
+            padding: const EdgeInsets.only(top: 2),
+            child: SelectableText.rich(
+              _ocr,
+              key: selectionKey,
+              focusNode: _ocrFocus,
+              style: textTheme.bodyMedium?.copyWith(
+                fontSize: 14.5,
+                height: 1.62,
+                color: AppColors.textPrimary,
+              ),
+              onSelectionChanged: (selection, _) {
+                if (selectionKey == _ocrKey &&
+                    _mode != ReaderViewMode.originalFileOnly) {
+                  _selection = selection;
+                }
+              },
+            ),
           ),
       ],
     );
   }
 
-  Widget _panel(BuildContext context, String title, List<Widget> children) {
+  Widget _panel(
+    BuildContext context,
+    String title,
+    IconData icon,
+    List<Widget> children,
+  ) {
+    final textTheme = Theme.of(context).textTheme;
+
     return Card(
       margin: EdgeInsets.zero,
       color: AppColors.cardSurface,
+      surfaceTintColor: Colors.transparent,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.all(Radius.circular(AppDimensions.radiusMD)),
+        side: BorderSide(color: AppColors.dividerBorder),
+      ),
       child: Padding(
-        padding: const EdgeInsets.all(AppDimensions.spaceSM),
+        padding: const EdgeInsets.all(12),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: AppDimensions.spaceXS,
+          spacing: 8,
           children: [
-            Semantics(
-              header: true,
-              container: true,
-              child: Text(
-                title,
-                style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                  color: AppColors.primaryNavy,
-                  fontWeight: FontWeight.bold,
+            Row(
+              children: [
+                Icon(icon, size: 17, color: _accentTeal),
+                const SizedBox(width: AppDimensions.spaceXS),
+                Expanded(
+                  child: Semantics(
+                    header: true,
+                    container: true,
+                    child: Text(
+                      title,
+                      style: textTheme.titleMedium?.copyWith(
+                        fontSize: 15,
+                        color: AppColors.textPrimary,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: -0.2,
+                      ),
+                    ),
+                  ),
                 ),
-              ),
+              ],
             ),
             ...children,
           ],
