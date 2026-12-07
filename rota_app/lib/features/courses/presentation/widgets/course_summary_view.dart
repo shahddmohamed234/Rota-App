@@ -121,14 +121,16 @@ class CourseSummaryView extends StatelessWidget {
         _section(
           context,
           'Course Syllabus Overview',
+          Icons.menu_book_outlined,
           Text(
             summary.isEmpty ? 'No syllabus overview available.' : summary,
-            style: bodyStyle,
+            style: bodyStyle?.copyWith(height: 1.5),
           ),
         ),
         _section(
           context,
           'Key Topics Covered',
+          Icons.label_outline_rounded,
           topics.isEmpty
               ? Text('No key topics listed.', style: bodyStyle)
               : Wrap(
@@ -136,23 +138,23 @@ class CourseSummaryView extends StatelessWidget {
                   runSpacing: AppDimensions.spaceXS,
                   children: [
                     for (final topic in topics)
-                      DecoratedBox(
-                        decoration: const ShapeDecoration(
-                          color: AppColors.accentTurquoiseSurface,
-                          shape: StadiumBorder(
-                            side: BorderSide(color: AppColors.accentTurquoise),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 11,
+                          vertical: 6,
+                        ),
+                        decoration: const BoxDecoration(
+                          color: AppColors.scaffoldBackground,
+                          borderRadius: BorderRadius.all(Radius.circular(8)),
+                          border: Border.fromBorderSide(
+                            BorderSide(color: AppColors.dividerBorder),
                           ),
                         ),
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: AppDimensions.spaceSM,
-                            vertical: AppDimensions.spaceXXS,
-                          ),
-                          child: Text(
-                            topic,
-                            style: textTheme.labelLarge?.copyWith(
-                              color: AppColors.primaryNavy,
-                            ),
+                        child: Text(
+                          topic,
+                          style: textTheme.labelMedium?.copyWith(
+                            color: AppColors.textPrimary,
+                            fontWeight: FontWeight.w500,
                           ),
                         ),
                       ),
@@ -162,26 +164,47 @@ class CourseSummaryView extends StatelessWidget {
         _section(
           context,
           'ROTA Library Coverage',
+          Icons.analytics_outlined,
           Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            spacing: AppDimensions.spaceXS,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              for (final (label, count) in statistics)
-                Text.rich(
-                  TextSpan(
-                    text: '$label: ',
+              for (var i = 0; i < statistics.length; i++) ...[
+                if (i > 0)
+                  const Divider(height: 1, color: AppColors.dividerBorder),
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 10),
+                  child: Row(
                     children: [
-                      TextSpan(
-                        text: '$count',
-                        style: const TextStyle(
-                          color: AppColors.primaryNavy,
-                          fontWeight: FontWeight.bold,
+                      Expanded(
+                        child: Text(
+                          statistics[i].$1,
+                          style: bodyStyle?.copyWith(
+                            color: AppColors.textSecondary,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: AppDimensions.spaceSM),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 9,
+                          vertical: 3,
+                        ),
+                        decoration: const BoxDecoration(
+                          color: AppColors.elevatedSurface,
+                          borderRadius: BorderRadius.all(Radius.circular(7)),
+                        ),
+                        child: Text(
+                          '${statistics[i].$2}',
+                          style: textTheme.labelMedium?.copyWith(
+                            color: AppColors.primaryNavy,
+                            fontWeight: FontWeight.w700,
+                          ),
                         ),
                       ),
                     ],
                   ),
-                  style: bodyStyle,
                 ),
+              ],
             ],
           ),
         ),
@@ -189,27 +212,49 @@ class CourseSummaryView extends StatelessWidget {
     );
   }
 
-  Widget _section(BuildContext context, String title, Widget content) {
+  Widget _section(
+    BuildContext context,
+    String title,
+    IconData icon,
+    Widget content,
+  ) {
+    final textTheme = Theme.of(context).textTheme;
+
     return Card(
       color: AppColors.cardSurface,
+      surfaceTintColor: Colors.transparent,
       margin: EdgeInsets.zero,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.all(Radius.circular(AppDimensions.radiusMD)),
+        side: BorderSide(color: AppColors.dividerBorder),
+      ),
       child: Padding(
         padding: const EdgeInsets.all(AppDimensions.spaceMD),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
-          spacing: AppDimensions.spaceXS,
           children: [
-            Semantics(
-              container: true,
-              header: true,
-              child: Text(
-                title,
-                style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                  color: AppColors.primaryNavy,
-                  fontWeight: FontWeight.bold,
+            Row(
+              children: [
+                Icon(icon, size: 17, color: const Color(0xFF007A91)),
+                const SizedBox(width: AppDimensions.spaceXS),
+                Expanded(
+                  child: Semantics(
+                    container: true,
+                    header: true,
+                    child: Text(
+                      title,
+                      style: textTheme.titleMedium?.copyWith(
+                        fontSize: 15.5,
+                        color: AppColors.textPrimary,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: -0.25,
+                      ),
+                    ),
+                  ),
                 ),
-              ),
+              ],
             ),
+            const SizedBox(height: AppDimensions.spaceSM),
             content,
           ],
         ),

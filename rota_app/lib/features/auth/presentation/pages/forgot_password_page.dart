@@ -55,15 +55,14 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/constants/app_colors.dart';
+import '../../../../core/constants/app_dimensions.dart';
 import '../../../../core/constants/app_strings.dart';
+import '../../../../core/router/route_names.dart';
 import '../../../../core/utils/validators.dart';
 import '../../../../core/widgets/rota_primary_button.dart';
-import '../../../../core/widgets/rota_wave_header.dart';
-import '../widgets/auth_text_field.dart';
-
-import '../../../../core/router/route_names.dart';
 import '../cubit/auth_cubit.dart';
 import '../cubit/auth_state.dart';
+import '../widgets/auth_text_field.dart';
 
 class ForgotPasswordPage extends StatefulWidget {
   const ForgotPasswordPage({super.key});
@@ -117,26 +116,99 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
     );
   }
 
-  Widget _buildEmailStep(AuthState state) {
+  static const Color _accentTeal = Color(0xFF007A91);
+
+  Widget _buildStepIndicator(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+    final activeStep = _showOtpStep ? 2 : 1;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Text(
+              'STEP $activeStep OF 2',
+              style: textTheme.labelSmall?.copyWith(
+                color: _accentTeal,
+                fontWeight: FontWeight.w700,
+                letterSpacing: 0.7,
+              ),
+            ),
+            Text(
+              _showOtpStep ? 'OTP & New Password' : 'Email Verification',
+              style: textTheme.labelSmall?.copyWith(
+                color: AppColors.textMuted,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: AppDimensions.spaceXS),
+        Row(
+          children: [
+            Expanded(
+              child: Container(
+                height: 4,
+                decoration: const BoxDecoration(
+                  color: AppColors.primaryNavy,
+                  borderRadius: BorderRadius.all(
+                    Radius.circular(AppDimensions.radiusPill),
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(width: 6),
+            Expanded(
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 220),
+                height: 4,
+                decoration: BoxDecoration(
+                  color: _showOtpStep
+                      ? AppColors.primaryNavy
+                      : AppColors.dividerBorder,
+                  borderRadius: const BorderRadius.all(
+                    Radius.circular(AppDimensions.radiusPill),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  Widget _buildEmailStep(BuildContext context, AuthState state) {
+    final textTheme = Theme.of(context).textTheme;
+    final isLoading = state.status == AuthStatus.loading;
+
     return Form(
       key: _emailFormKey,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Text(
+          _buildStepIndicator(context),
+          const SizedBox(height: AppDimensions.pageHorizontalPadding),
+          Text(
             'Step 1: Verify University Email',
-            style: TextStyle(
-              fontSize: 20,
-              fontWeight: FontWeight.bold,
-              color: AppColors.primaryNavy,
+            style: textTheme.titleLarge?.copyWith(
+              fontSize: 19,
+              fontWeight: FontWeight.w700,
+              letterSpacing: -0.35,
+              color: AppColors.textPrimary,
             ),
           ),
-          const SizedBox(height: 12),
-          const Text(
+          const SizedBox(height: 6),
+          Text(
             'Enter your registered university email address.',
-            style: TextStyle(color: AppColors.textSecondary),
+            style: textTheme.bodyMedium?.copyWith(
+              color: AppColors.textSecondary,
+              height: 1.4,
+            ),
           ),
-          const SizedBox(height: 24),
+          const SizedBox(height: AppDimensions.spaceLG),
           AuthTextField(
             controller: _emailController,
             label: 'University Email',
@@ -146,11 +218,11 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
             keyboardType: TextInputType.emailAddress,
             validator: Validators.validateEduEmail,
           ),
-          const SizedBox(height: 24),
+          const SizedBox(height: AppDimensions.spaceLG),
           RotaPrimaryButton(
             label: 'Send 6-Digit Mock OTP',
-            isLoading: state.status == AuthStatus.loading,
-            onPressed: state.status == AuthStatus.loading ? null : _requestOtp,
+            isLoading: isLoading,
+            onPressed: isLoading ? null : _requestOtp,
           ),
         ],
       ),
@@ -176,50 +248,86 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
     );
   }
 
-  Widget _buildOtpStep(AuthState state) {
+  Widget _buildOtpStep(BuildContext context, AuthState state) {
+    final textTheme = Theme.of(context).textTheme;
+    final isLoading = state.status == AuthStatus.loading;
+
     return Form(
       key: _resetFormKey,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Text(
+          _buildStepIndicator(context),
+          const SizedBox(height: AppDimensions.pageHorizontalPadding),
+          Text(
             'Step 2: Reset Password',
-            style: TextStyle(
-              fontSize: 20,
-              fontWeight: FontWeight.bold,
-              color: AppColors.primaryNavy,
+            style: textTheme.titleLarge?.copyWith(
+              fontSize: 19,
+              fontWeight: FontWeight.w700,
+              letterSpacing: -0.35,
+              color: AppColors.textPrimary,
             ),
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: AppDimensions.spaceMD),
           Container(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.all(AppDimensions.spaceMD),
             decoration: BoxDecoration(
-              color: AppColors.accentTurquoiseSurface,
-              borderRadius: BorderRadius.circular(12),
+              color: AppColors.accentTurquoiseSurface.withValues(alpha: 0.7),
+              borderRadius: const BorderRadius.all(Radius.circular(14)),
+              border: Border.all(
+                color: AppColors.accentTurquoiseLight.withValues(alpha: 0.6),
+              ),
             ),
             child: Column(
               children: [
-                const Icon(Icons.info_outline, color: AppColors.primaryNavy),
-                const SizedBox(height: 8),
-                const Text(
-                  AppStrings.mockOtpBanner,
-                  textAlign: TextAlign.center,
-                  style: TextStyle(color: AppColors.primaryNavy),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    const Icon(
+                      Icons.key_outlined,
+                      size: 16,
+                      color: _accentTeal,
+                    ),
+                    const SizedBox(width: 6),
+                    Flexible(
+                      child: Text(
+                        AppStrings.mockOtpBanner,
+                        textAlign: TextAlign.center,
+                        style: textTheme.bodySmall?.copyWith(
+                          color: AppColors.primaryNavy,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
-                const SizedBox(height: 8),
-                Text(
-                  state.activeMockOtp ?? '',
-                  style: const TextStyle(
-                    fontSize: 26,
-                    fontWeight: FontWeight.bold,
-                    letterSpacing: 4,
-                    color: AppColors.primaryNavy,
+                const SizedBox(height: 10),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppDimensions.spaceMD,
+                    vertical: AppDimensions.spaceXS,
+                  ),
+                  decoration: const BoxDecoration(
+                    color: AppColors.cardSurface,
+                    borderRadius: BorderRadius.all(Radius.circular(10)),
+                    border: Border.fromBorderSide(
+                      BorderSide(color: AppColors.dividerBorder),
+                    ),
+                  ),
+                  child: Text(
+                    state.activeMockOtp ?? '',
+                    style: textTheme.headlineSmall?.copyWith(
+                      fontSize: 24,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: 6,
+                      color: AppColors.primaryNavy,
+                    ),
                   ),
                 ),
               ],
             ),
           ),
-          const SizedBox(height: 24),
+          const SizedBox(height: AppDimensions.spaceLG),
           AuthTextField(
             controller: _otpController,
             label: '6-Digit OTP Code',
@@ -229,7 +337,7 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
             maxLength: 6,
             validator: Validators.validateOtpCode,
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: AppDimensions.spaceMD),
           _buildPasswordField(
             controller: _newPasswordController,
             label: 'New Password',
@@ -241,7 +349,7 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
               });
             },
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: AppDimensions.spaceMD),
           _buildPasswordField(
             controller: _confirmPasswordController,
             label: 'Confirm Password',
@@ -256,17 +364,15 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
               });
             },
           ),
-          const SizedBox(height: 24),
+          const SizedBox(height: AppDimensions.spaceLG),
           RotaPrimaryButton(
             label: 'Verify OTP & Reset Password',
-            isLoading: state.status == AuthStatus.loading,
-            onPressed: state.status == AuthStatus.loading
-                ? null
-                : _resetPassword,
+            isLoading: isLoading,
+            onPressed: isLoading ? null : _resetPassword,
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: AppDimensions.spaceXS),
           TextButton(
-            onPressed: state.status == AuthStatus.loading
+            onPressed: isLoading
                 ? null
                 : () {
                     setState(() {
@@ -276,6 +382,7 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
                       _confirmPasswordController.clear();
                     });
                   },
+            style: TextButton.styleFrom(foregroundColor: AppColors.textSecondary),
             child: const Text('Change Email'),
           ),
         ],
@@ -294,6 +401,11 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
 
   @override
   Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+    final navigator = Navigator.maybeOf(context);
+    final canPop =
+        ModalRoute.of(context)?.canPop ?? navigator?.canPop() ?? false;
+
     return BlocConsumer<AuthCubit, AuthState>(
       listener: (context, state) {
         if (ModalRoute.of(context)?.isCurrent != true) return;
@@ -306,7 +418,7 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(
               content: Text('Password reset successfully.'),
-              backgroundColor: Colors.green,
+              backgroundColor: AppColors.successGreen,
             ),
           );
 
@@ -323,31 +435,105 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
         return Scaffold(
           backgroundColor: AppColors.scaffoldBackground,
           body: SafeArea(
-            child: SingleChildScrollView(
-              child: Column(
-                children: [
-                  const RotaWaveHeader(
-                    title: 'Forgot Password',
-                    subtitle: 'Recover your university account',
-                    showBackButton: true,
+            child: Column(
+              children: [
+                Container(
+                  decoration: const BoxDecoration(
+                    color: AppColors.cardSurface,
+                    border: Border(
+                      bottom: BorderSide(color: AppColors.dividerBorder),
+                    ),
                   ),
-                  Padding(
-                    padding: const EdgeInsets.all(24),
-                    child: Card(
-                      color: AppColors.cardSurface,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(20),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppDimensions.pageHorizontalPadding,
+                    vertical: AppDimensions.spaceSM,
+                  ),
+                  child: Row(
+                    children: [
+                      IconButton(
+                        tooltip: MaterialLocalizations.of(
+                          context,
+                        ).backButtonTooltip,
+                        onPressed: canPop ? () => navigator?.maybePop() : null,
+                        style: IconButton.styleFrom(
+                          backgroundColor: AppColors.scaffoldBackground,
+                          foregroundColor: AppColors.textPrimary,
+                          side: const BorderSide(
+                            color: AppColors.dividerBorder,
+                          ),
+                          shape: const RoundedRectangleBorder(
+                            borderRadius: BorderRadius.all(Radius.circular(11)),
+                          ),
+                          minimumSize: const Size(40, 40),
+                          tapTargetSize: MaterialTapTargetSize.padded,
+                        ),
+                        icon: const BackButtonIcon(),
                       ),
-                      child: Padding(
-                        padding: const EdgeInsets.all(20),
-                        child: _showOtpStep
-                            ? _buildOtpStep(state)
-                            : _buildEmailStep(state),
+                      const SizedBox(width: AppDimensions.spaceSM),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Semantics(
+                              header: true,
+                              child: Text(
+                                'Forgot Password',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: textTheme.titleLarge?.copyWith(
+                                  fontWeight: FontWeight.w700,
+                                  letterSpacing: -0.35,
+                                  color: AppColors.textPrimary,
+                                ),
+                              ),
+                            ),
+                            Text(
+                              'Recover your university account',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: textTheme.bodySmall?.copyWith(
+                                color: AppColors.textSecondary,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Expanded(
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppDimensions.pageHorizontalPadding,
+                      vertical: AppDimensions.spaceLG,
+                    ),
+                    child: Center(
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 460),
+                        child: Card(
+                          margin: EdgeInsets.zero,
+                          color: AppColors.cardSurface,
+                          surfaceTintColor: Colors.transparent,
+                          shape: const RoundedRectangleBorder(
+                            borderRadius: BorderRadius.all(
+                              Radius.circular(AppDimensions.radiusMD),
+                            ),
+                            side: BorderSide(color: AppColors.dividerBorder),
+                          ),
+                          child: Padding(
+                            padding: const EdgeInsets.all(
+                              AppDimensions.pageHorizontalPadding,
+                            ),
+                            child: _showOtpStep
+                                ? _buildOtpStep(context, state)
+                                : _buildEmailStep(context, state),
+                          ),
+                        ),
                       ),
                     ),
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
           ),
         );

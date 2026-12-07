@@ -66,7 +66,10 @@ class RotaPrimaryButton extends StatelessWidget {
     this.height = AppDimensions.primaryButtonHeight,
   });
 
-  static const double _spinnerSize = 22;
+  static const double _spinnerSize = 20;
+  static const RoundedRectangleBorder _buttonShape = RoundedRectangleBorder(
+    borderRadius: BorderRadius.all(Radius.circular(12)),
+  );
 
   final String label;
   final VoidCallback? onPressed;
@@ -84,13 +87,17 @@ class RotaPrimaryButton extends StatelessWidget {
     final color = backgroundColor ?? AppColors.primaryNavy;
     final foreground =
         foregroundColor ??
-        (isOutlined ? AppColors.primaryNavy : _foregroundOn(color, theme));
+        (isOutlined
+            ? _outlinedForegroundFor(color, theme)
+            : _foregroundOn(color, theme));
     final minimumSize = Size(
       0,
       math.max(height, AppDimensions.primaryButtonHeight),
     );
     final callback = isLoading ? null : onPressed;
     final prefixIcon = icon;
+    final buttonShape =
+        theme.elevatedButtonTheme.style?.shape?.resolve({}) ?? _buttonShape;
     final content = ConstrainedBox(
       constraints: const BoxConstraints(
         minWidth: _spinnerSize,
@@ -106,7 +113,16 @@ class RotaPrimaryButton extends StatelessWidget {
             ),
             const SizedBox(width: AppDimensions.spaceXS),
           ],
-          Flexible(child: Text(label, textAlign: TextAlign.center)),
+          Flexible(
+            child: Text(
+              label,
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                fontWeight: FontWeight.w600,
+                letterSpacing: 0.1,
+              ),
+            ),
+          ),
         ],
       ),
     );
@@ -121,11 +137,12 @@ class RotaPrimaryButton extends StatelessWidget {
                 label: label,
                 value: 'Loading',
                 excludeSemantics: true,
-                child: SizedBox.square(
+                child: const SizedBox.square(
                   dimension: _spinnerSize,
                   child: CircularProgressIndicator(
-                    strokeWidth: 2.5,
-                    color: theme.colorScheme.onSurface,
+                    strokeWidth: 2.2,
+                    strokeCap: StrokeCap.round,
+                    color: AppColors.primaryNavy,
                   ),
                 ),
               ),
@@ -140,12 +157,22 @@ class RotaPrimaryButton extends StatelessWidget {
         style:
             OutlinedButton.styleFrom(
               foregroundColor: foreground,
+              disabledForegroundColor: AppColors.textMuted,
               minimumSize: minimumSize,
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppDimensions.pageHorizontalPadding,
+                vertical: AppDimensions.spaceSM,
+              ),
               tapTargetSize: MaterialTapTargetSize.padded,
-              shape: theme.elevatedButtonTheme.style?.shape?.resolve({}),
+              shape: buttonShape,
             ).copyWith(
               side: WidgetStateProperty.resolveWith((states) {
-                if (states.contains(WidgetState.disabled)) return null;
+                if (states.contains(WidgetState.disabled)) {
+                  return const BorderSide(
+                    color: AppColors.dividerBorder,
+                    width: 1.25,
+                  );
+                }
                 return BorderSide(color: color, width: 1.5);
               }),
             ),
@@ -157,8 +184,19 @@ class RotaPrimaryButton extends StatelessWidget {
         style: ElevatedButton.styleFrom(
           backgroundColor: color,
           foregroundColor: foreground,
+          disabledBackgroundColor: isLoading
+              ? color.withValues(alpha: 0.14)
+              : AppColors.elevatedSurface,
+          disabledForegroundColor: AppColors.textMuted,
+          elevation: 0,
+          shadowColor: Colors.transparent,
           minimumSize: minimumSize,
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppDimensions.pageHorizontalPadding,
+            vertical: AppDimensions.spaceSM,
+          ),
           tapTargetSize: MaterialTapTargetSize.padded,
+          shape: buttonShape,
         ),
         child: child,
       );
@@ -169,6 +207,16 @@ class RotaPrimaryButton extends StatelessWidget {
       return SizedBox(width: explicitWidth, child: button);
     }
     return _FillAvailableWidth(child: button);
+  }
+
+  Color _outlinedForegroundFor(Color accent, ThemeData theme) {
+    final surface = theme.colorScheme.surface;
+    final surfaceLuminance = surface.computeLuminance();
+    final accentLuminance = Color.alphaBlend(accent, surface).computeLuminance();
+    final lighter = math.max(surfaceLuminance, accentLuminance);
+    final darker = math.min(surfaceLuminance, accentLuminance);
+    if ((lighter + 0.05) / (darker + 0.05) >= 4.5) return accent;
+    return AppColors.primaryNavy;
   }
 
   Color _foregroundOn(Color fill, ThemeData theme) {

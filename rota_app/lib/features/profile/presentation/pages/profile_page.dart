@@ -62,7 +62,6 @@ import '../../../../core/config/app_config.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/constants/app_dimensions.dart';
 import '../../../../core/router/route_names.dart';
-import '../../../../core/widgets/rota_wave_header.dart';
 import '../../../auth/presentation/cubit/auth_cubit.dart';
 import '../../../auth/presentation/cubit/auth_state.dart';
 import '../cubit/profile_cubit.dart';
@@ -261,15 +260,24 @@ class _ProfilePageState extends State<ProfilePage> {
     required int? unreadCount,
     required bool notificationLoadFailed,
   }) {
+    final textTheme = Theme.of(context).textTheme;
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: AppDimensions.spaceSM,
+      spacing: 10,
       children: [
-        Text(
-          'Account Settings',
-          style: Theme.of(context).textTheme.titleLarge?.copyWith(
-            color: AppColors.primaryNavy,
-            fontWeight: FontWeight.bold,
+        Padding(
+          padding: const EdgeInsets.only(top: 4),
+          child: Semantics(
+            header: true,
+            child: Text(
+              'ACCOUNT SETTINGS',
+              style: textTheme.labelSmall?.copyWith(
+                color: AppColors.textMuted,
+                fontWeight: FontWeight.w700,
+                letterSpacing: 0.7,
+              ),
+            ),
           ),
         ),
         SettingsMenuTile(
@@ -301,8 +309,9 @@ class _ProfilePageState extends State<ProfilePage> {
           title: 'About ROTA System',
           onTap: () => _openSettings(RouteNames.aboutRotaPath),
         ),
+        const SizedBox(height: 2),
         SettingsMenuTile(
-          icon: Icons.logout,
+          icon: Icons.logout_rounded,
           title: 'Log Out',
           isDestructive: true,
           onTap: _logout,
@@ -312,6 +321,7 @@ class _ProfilePageState extends State<ProfilePage> {
   }
 
   Widget _buildProfile(AuthState authState, ProfileState profileState) {
+    final textTheme = Theme.of(context).textTheme;
     final currentUser = authState.currentUser;
 
     if (authState.isLoading || _isAuthActionInProgress) {
@@ -351,60 +361,128 @@ class _ProfilePageState extends State<ProfilePage> {
         .toList();
 
     return RefreshIndicator(
+      color: AppColors.accentTurquoise,
       onRefresh: _loadProfile,
       child: SingleChildScrollView(
         physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.only(bottom: AppDimensions.spaceLG),
         child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const RotaWaveHeader(
-              title: 'Student Profile',
-              subtitle: 'Manage your .edu account & offline demo session',
+            Container(
+              decoration: const BoxDecoration(
+                color: AppColors.cardSurface,
+                border: Border(
+                  bottom: BorderSide(color: AppColors.dividerBorder),
+                ),
+              ),
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppDimensions.pageHorizontalPadding,
+                vertical: AppDimensions.spaceMD,
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Semantics(
+                    header: true,
+                    child: Text(
+                      'Student Profile',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: textTheme.headlineSmall?.copyWith(
+                        fontSize: 22,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: -0.45,
+                        color: AppColors.textPrimary,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    'Manage your .edu account & offline demo session',
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: textTheme.bodySmall?.copyWith(
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
+                ],
+              ),
             ),
             if (_isLoadingProfile || profileBusy)
               const LinearProgressIndicator(),
             Padding(
-              padding: const EdgeInsets.all(AppDimensions.spaceMD),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                spacing: AppDimensions.spaceMD,
-                children: [
-                  AbsorbPointer(
-                    absorbing: isBusy,
-                    child: ProfileInfoCard(
-                      user: currentUser,
-                      onEditTap: () =>
-                          _openSettings(RouteNames.editProfilePath),
-                    ),
-                  ),
-                  if (demoAccounts.isNotEmpty)
-                    DemoAccountSwitcherCard(
-                      currentUser: currentUser,
-                      availableDemoAccounts: demoAccounts,
-                      onSwitchAccount: _switchAccount,
-                    ),
-                  AbsorbPointer(
-                    absorbing: isBusy,
-                    child: _buildSettingsMenu(
-                      unreadCount: unreadCount,
-                      notificationLoadFailed: notificationLoadFailed,
-                    ),
-                  ),
-                  if (notificationLoadFailed && !isBusy)
-                    Column(
-                      children: [
-                        Text(
-                          profileState.errorMessage ??
-                              'Unable to load profile notifications.',
-                          textAlign: TextAlign.center,
-                          style: const TextStyle(color: AppColors.errorRed),
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppDimensions.pageHorizontalPadding,
+                vertical: AppDimensions.spaceMD,
+              ),
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 640),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    spacing: 14,
+                    children: [
+                      AbsorbPointer(
+                        absorbing: isBusy,
+                        child: ProfileInfoCard(
+                          user: currentUser,
+                          onEditTap: () =>
+                              _openSettings(RouteNames.editProfilePath),
                         ),
-                        TextButton(
-                          onPressed: _loadProfile,
-                          child: const Text('Retry'),
+                      ),
+                      if (demoAccounts.isNotEmpty)
+                        DemoAccountSwitcherCard(
+                          currentUser: currentUser,
+                          availableDemoAccounts: demoAccounts,
+                          onSwitchAccount: _switchAccount,
                         ),
-                      ],
-                    ),
-                ],
+                      AbsorbPointer(
+                        absorbing: isBusy,
+                        child: _buildSettingsMenu(
+                          unreadCount: unreadCount,
+                          notificationLoadFailed: notificationLoadFailed,
+                        ),
+                      ),
+                      if (notificationLoadFailed && !isBusy)
+                        Card(
+                          margin: EdgeInsets.zero,
+                          color: AppColors.cardSurface,
+                          surfaceTintColor: Colors.transparent,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: const BorderRadius.all(
+                              Radius.circular(14),
+                            ),
+                            side: BorderSide(
+                              color: AppColors.errorRed.withValues(alpha: 0.3),
+                            ),
+                          ),
+                          child: Padding(
+                            padding: const EdgeInsets.all(
+                              AppDimensions.spaceSM,
+                            ),
+                            child: Column(
+                              children: [
+                                Text(
+                                  profileState.errorMessage ??
+                                      'Unable to load profile notifications.',
+                                  textAlign: TextAlign.center,
+                                  style: textTheme.bodySmall?.copyWith(
+                                    color: const Color(0xFFB91C1C),
+                                    fontWeight: FontWeight.w500,
+                                  ),
+                                ),
+                                TextButton(
+                                  onPressed: _loadProfile,
+                                  child: const Text('Retry'),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
               ),
             ),
           ],

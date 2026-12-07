@@ -54,6 +54,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/constants/app_colors.dart';
+import '../../../../core/constants/app_dimensions.dart';
 import '../../../../core/router/route_names.dart';
 import '../../../../core/widgets/state_views/empty_state_view.dart';
 import '../../../../core/widgets/state_views/error_state_view.dart';
@@ -149,16 +150,58 @@ class _HomeDashboardPageState extends State<HomeDashboardPage> {
     );
   }
 
-  Widget _buildSectionTitle(String title) {
+  Widget _buildSectionTitle(
+    BuildContext context,
+    String title, {
+    int? count,
+  }) {
+    final textTheme = Theme.of(context).textTheme;
+
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 16),
-      child: Text(
-        title,
-        style: const TextStyle(
-          fontSize: 19,
-          fontWeight: FontWeight.bold,
-          color: AppColors.primaryNavy,
-        ),
+      padding: const EdgeInsets.fromLTRB(
+        AppDimensions.pageHorizontalPadding,
+        AppDimensions.spaceLG,
+        AppDimensions.pageHorizontalPadding,
+        AppDimensions.spaceSM,
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Semantics(
+              header: true,
+              child: Text(
+                title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: textTheme.titleLarge?.copyWith(
+                  fontSize: 17,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: -0.3,
+                  color: AppColors.textPrimary,
+                ),
+              ),
+            ),
+          ),
+          if (count != null) ...[
+            const SizedBox(width: AppDimensions.spaceXS),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+              decoration: const BoxDecoration(
+                color: AppColors.elevatedSurface,
+                borderRadius: BorderRadius.all(
+                  Radius.circular(AppDimensions.radiusPill),
+                ),
+              ),
+              child: Text(
+                '$count',
+                style: textTheme.labelSmall?.copyWith(
+                  color: AppColors.textSecondary,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ],
+        ],
       ),
     );
   }
@@ -219,82 +262,121 @@ class _HomeDashboardPageState extends State<HomeDashboardPage> {
               child: RefreshIndicator(
                 color: AppColors.accentTurquoise,
                 onRefresh: _loadDashboard,
-                child: SingleChildScrollView(
-                  physics: const AlwaysScrollableScrollPhysics(),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      _buildGreetingHeader(user, pendingCount),
-                      Padding(
-                        padding: const EdgeInsets.all(16),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            _buildSectionTitle('Quick Actions'),
-                            _buildQuickActions(pendingCount),
-                            if (isLoading)
-                              const LoadingStateView(
+                    child: SingleChildScrollView(
+                      physics: const AlwaysScrollableScrollPhysics(),
+                      padding: const EdgeInsets.only(
+                        bottom: AppDimensions.spaceLG,
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          _buildGreetingHeader(user, pendingCount),
+                          _buildSectionTitle(context, 'Quick Actions'),
+                          Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: AppDimensions.pageHorizontalPadding,
+                            ),
+                            child: _buildQuickActions(pendingCount),
+                          ),
+                          if (isLoading)
+                            const Padding(
+                              padding: EdgeInsets.only(
+                                top: AppDimensions.spaceMD,
+                              ),
+                              child: LoadingStateView(
                                 message: 'Loading your dashboard...',
-                              )
-                            else if (hasError)
-                              ErrorStateView(
+                              ),
+                            )
+                          else if (hasError)
+                            Padding(
+                              padding: const EdgeInsets.only(
+                                top: AppDimensions.spaceMD,
+                              ),
+                              child: ErrorStateView(
                                 message:
                                     state.errorMessage ??
                                     'Unable to load dashboard.',
                                 onRetry: _loadDashboard,
-                              )
-                            else if (summary == null)
-                              EmptyStateView(
+                              ),
+                            )
+                          else if (summary == null)
+                            Padding(
+                              padding: const EdgeInsets.only(
+                                top: AppDimensions.spaceMD,
+                              ),
+                              child: EmptyStateView(
                                 title: 'Dashboard Unavailable',
                                 message: 'Refresh to load your dashboard.',
                                 actionLabel: 'Refresh',
                                 onActionPressed: _loadDashboard,
-                              )
-                            else ...[
-                              _buildSectionTitle('Featured Courses'),
-                              if (summary.featuredCourses.isEmpty)
-                                const EmptyStateView(
-                                  icon: Icons.school_outlined,
-                                  title: 'No Featured Courses',
-                                  message:
-                                      'Available courses will appear here.',
-                                )
-                              else
-                                SizedBox(
-                                  height: 220,
-                                  child: ListView.separated(
-                                    scrollDirection: Axis.horizontal,
-                                    itemCount: summary.featuredCourses.length,
-                                    separatorBuilder: (context, index) =>
-                                        const SizedBox(width: 12),
-                                    itemBuilder: (context, index) =>
-                                        _buildCourseCard(
-                                          summary.featuredCourses[index],
-                                        ),
-                                  ),
-                                ),
-                              _buildSectionTitle(
-                                'Recently Verified English Notes',
                               ),
-                              if (summary.recentNotes.isEmpty)
-                                const EmptyStateView(
-                                  icon: Icons.description_outlined,
-                                  title: 'No Recent Notes',
-                                  message: 'Verified English notes will appear here.',
-                                )
-                              else
-                                for (final note in summary.recentNotes)
-                                  Padding(
-                                    padding: const EdgeInsets.only(bottom: 12),
-                                    child: _buildRecentNote(note),
+                            )
+                          else ...[
+                            _buildSectionTitle(
+                              context,
+                              'Featured Courses',
+                              count: summary.featuredCourses.length,
+                            ),
+                            if (summary.featuredCourses.isEmpty)
+                              const EmptyStateView(
+                                icon: Icons.school_outlined,
+                                title: 'No Featured Courses',
+                                message: 'Available courses will appear here.',
+                              )
+                            else
+                              SizedBox(
+                                height: 196,
+                                child: ListView.separated(
+                                  scrollDirection: Axis.horizontal,
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal:
+                                        AppDimensions.pageHorizontalPadding,
                                   ),
-                            ],
+                                  itemCount: summary.featuredCourses.length,
+                                  separatorBuilder: (context, index) =>
+                                      const SizedBox(
+                                        width: AppDimensions.spaceSM,
+                                      ),
+                                  itemBuilder: (context, index) =>
+                                      _buildCourseCard(
+                                        summary.featuredCourses[index],
+                                      ),
+                                ),
+                              ),
+                            _buildSectionTitle(
+                              context,
+                              'Recently Verified English Notes',
+                              count: summary.recentNotes.length,
+                            ),
+                            if (summary.recentNotes.isEmpty)
+                              const EmptyStateView(
+                                icon: Icons.description_outlined,
+                                title: 'No Recent Notes',
+                                message:
+                                    'Verified English notes will appear here.',
+                              )
+                            else
+                              Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal:
+                                      AppDimensions.pageHorizontalPadding,
+                                ),
+                                child: Column(
+                                  children: [
+                                    for (final note in summary.recentNotes)
+                                      Padding(
+                                        padding: const EdgeInsets.only(
+                                          bottom: 10,
+                                        ),
+                                        child: _buildRecentNote(note),
+                                      ),
+                                  ],
+                                ),
+                              ),
                           ],
-                        ),
+                        ],
                       ),
-                    ],
-                  ),
-                ),
+                    ),
               ),
             ),
           );

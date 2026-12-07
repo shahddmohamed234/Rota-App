@@ -44,8 +44,8 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/constants/app_colors.dart';
+import '../../../../core/constants/app_dimensions.dart';
 import '../../../../core/router/route_names.dart';
-import '../../../../core/widgets/rota_wave_header.dart';
 import '../cubit/note_upload_cubit.dart';
 import '../cubit/note_upload_state.dart';
 import '../widgets/ocr_progress_indicator_card.dart';
@@ -152,6 +152,48 @@ class _OcrProcessingPageState extends State<OcrProcessingPage> {
     }
   }
 
+  Widget _buildHeader(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+
+    return DecoratedBox(
+      decoration: const BoxDecoration(
+        color: AppColors.cardSurface,
+        border: Border(bottom: BorderSide(color: AppColors.dividerBorder)),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(
+          AppDimensions.pageHorizontalPadding,
+          18,
+          AppDimensions.pageHorizontalPadding,
+          16,
+        ),
+        child: SizedBox(
+          width: double.infinity,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Processing Lecture Note',
+                style: textTheme.headlineSmall?.copyWith(
+                  color: AppColors.textPrimary,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: -0.45,
+                ),
+              ),
+              const SizedBox(height: 3),
+              Text(
+                '100% On-Device Google ML Kit Pipeline',
+                style: textTheme.bodySmall?.copyWith(
+                  color: AppColors.textSecondary,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return BlocConsumer<NoteUploadCubit, NoteUploadState>(
@@ -168,33 +210,36 @@ class _OcrProcessingPageState extends State<OcrProcessingPage> {
             body: SafeArea(
               child: Column(
                 children: [
-                  const RotaWaveHeader(
-                    title: 'Processing Lecture Note',
-                    subtitle: '100% On-Device Google ML Kit Pipeline',
-                  ),
+                  _buildHeader(context),
                   Expanded(
                     child: Center(
                       child: SingleChildScrollView(
-                        padding: const EdgeInsets.all(20),
-                        child: Column(
-                          children: [
-                            OcrProgressIndicatorCard(
-                              stageLabel: state.processingStageLabel,
-                              progress: state.processingProgress,
-                              isPdfSource: state.currentDraft?.isPdf ?? false,
-                            ),
-                            const SizedBox(height: 20),
-                            const Text(
-                              'Please wait while your lecture '
-                              'note is processed and its '
-                              'language is verified.',
-                              textAlign: TextAlign.center,
-                              style: TextStyle(
-                                color: AppColors.textSecondary,
-                                fontSize: 13,
+                        padding: const EdgeInsets.all(
+                          AppDimensions.pageHorizontalPadding,
+                        ),
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 480),
+                          child: Column(
+                            children: [
+                              OcrProgressIndicatorCard(
+                                stageLabel: state.processingStageLabel,
+                                progress: state.processingProgress,
+                                isPdfSource: state.currentDraft?.isPdf ?? false,
                               ),
-                            ),
-                          ],
+                              const SizedBox(height: 18),
+                              const Text(
+                                'Please wait while your lecture '
+                                'note is processed and its '
+                                'language is verified.',
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  color: AppColors.textSecondary,
+                                  fontSize: 13,
+                                  height: 1.45,
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
                       ),
                     ),

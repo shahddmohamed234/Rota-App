@@ -1,39 +1,3 @@
-/*
- * ============================================================================
- * FILE: lib/features/home/presentation/widgets/quick_actions_row.dart
- * OWNER: Developer 2 (UI/UX & Design Lead)
- * PHASE: Phase 2 — Local Data Layer, Cubits, Feature Widgets
- * ============================================================================
- *
- * PURPOSE:
- * Renders the 4 quick-action shortcut tiles on `HomeDashboardPage`:
- * `Upload Note (OCR)`, `Full-Text Search`, `Saved Notes`, and `OCR Objections`.
- *
- * DEPENDS ON (Must be ready before implementing):
- * - `lib/core/constants/app_colors.dart`
- * - `lib/core/constants/app_dimensions.dart`
- *
- * BUSINESS RULES ENFORCED:
- * - UI Identity Constraint: Gives one-tap access to ROTA's core workflows with
- *   Dark Navy Blue and Turquoise icon badges and zero Karma counters.
- *
- * DETAILED IMPLEMENTATION SPECIFICATION:
- * 1. Create `class QuickActionsRow extends StatelessWidget`:
- *    - Callbacks:
- *      - `final VoidCallback onUploadTap;`
- *      - `final VoidCallback onSearchTap;`
- *      - `final VoidCallback onSavedNotesTap;`
- *      - `final VoidCallback onObjectionsTap;`
- *      - `final int pendingObjectionsCount;`
- * 2. Layout:
- *    - `Row` of 4 expanded rounded white action cards with Turquoise/Navy icons
- *      and concise labels (`"Upload Note"`, `"OCR Search"`, `"Saved Notes"`, `"Objections"`).
- *
- * IMPLEMENTATION CHECKLIST (TODO):
- * - [ ] Implement `QuickActionsRow` with 4 equal-width shortcut cards.
- * ============================================================================
- */
-
 import 'package:flutter/material.dart';
 
 import '../../../../core/constants/app_colors.dart';
@@ -55,32 +19,51 @@ class QuickActionsRow extends StatelessWidget {
   final VoidCallback onObjectionsTap;
   final int pendingObjectionsCount;
 
-  static const double _minFourColumnCardWidth = 76;
+  static const double _minFourColumnCardWidth = 78;
 
   @override
   Widget build(BuildContext context) {
-    final labelSize = Theme.of(context).textTheme.labelLarge?.fontSize ?? 14;
+    final labelSize = Theme.of(context).textTheme.labelMedium?.fontSize ?? 12;
     final labelScale =
         MediaQuery.textScalerOf(context).scale(labelSize) / labelSize;
+    final hasPending = pendingObjectionsCount > 0;
     final actions = [
       _QuickActionCard(
         label: 'Upload Note',
-        icon: Icons.upload_file_outlined,
+        icon: Icons.upload_file_rounded,
+        iconBackground: AppColors.accentSkySurface,
+        iconBorder: const Color(0xFFBAE6FD),
+        iconColor: AppColors.accentSky,
         onPressed: onUploadTap,
       ),
       _QuickActionCard(
         label: 'OCR Search',
-        icon: Icons.manage_search_outlined,
+        icon: Icons.manage_search_rounded,
+        iconBackground: const Color(0xFFCCFBF1),
+        iconBorder: const Color(0xFF99F6E4),
+        iconColor: const Color(0xFF0F766E),
         onPressed: onSearchTap,
       ),
       _QuickActionCard(
         label: 'Saved Notes',
-        icon: Icons.bookmark_border_rounded,
+        icon: Icons.bookmarks_outlined,
+        iconBackground: const Color(0xFFFEF3C7),
+        iconBorder: const Color(0xFFFDE68A),
+        iconColor: const Color(0xFFB45309),
         onPressed: onSavedNotesTap,
       ),
       _QuickActionCard(
         label: 'Objections',
         icon: Icons.rate_review_outlined,
+        iconBackground: hasPending
+            ? const Color(0xFFFEE2E2)
+            : const Color(0xFFE0E7FF),
+        iconBorder: hasPending
+            ? const Color(0xFFFECACA)
+            : const Color(0xFFC7D2FE),
+        iconColor: hasPending
+            ? const Color(0xFFDC2626)
+            : const Color(0xFF4338CA),
         onPressed: onObjectionsTap,
         pendingCount: pendingObjectionsCount,
       ),
@@ -88,7 +71,7 @@ class QuickActionsRow extends StatelessWidget {
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        const gap = AppDimensions.spaceXS;
+        const gap = 10.0;
         final columns =
             labelScale < 1.5 &&
                 constraints.maxWidth >=
@@ -123,12 +106,18 @@ class _QuickActionCard extends StatelessWidget {
   const _QuickActionCard({
     required this.label,
     required this.icon,
+    required this.iconBackground,
+    required this.iconBorder,
+    required this.iconColor,
     required this.onPressed,
     this.pendingCount = 0,
   });
 
   final String label;
   final IconData icon;
+  final Color iconBackground;
+  final Color iconBorder;
+  final Color iconColor;
   final VoidCallback onPressed;
   final int pendingCount;
 
@@ -137,70 +126,104 @@ class _QuickActionCard extends StatelessWidget {
     final hasPending = pendingCount > 0;
     final textTheme = Theme.of(context).textTheme;
 
-    return FilledButton(
-      onPressed: onPressed,
-      style: FilledButton.styleFrom(
-        backgroundColor: AppColors.cardSurface,
-        foregroundColor: AppColors.primaryNavy,
-        alignment: Alignment.topCenter,
-        minimumSize: const Size(0, AppDimensions.spaceXXL),
-        padding: const EdgeInsets.symmetric(
-          horizontal: AppDimensions.spaceXXS,
-          vertical: AppDimensions.spaceSM,
+    return Semantics(
+      button: true,
+      label: hasPending ? '$label, $pendingCount pending' : label,
+      excludeSemantics: true,
+      child: DecoratedBox(
+        decoration: const BoxDecoration(
+          borderRadius: BorderRadius.all(Radius.circular(15)),
+          boxShadow: AppColors.softCardShadows,
         ),
-        shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.all(
-            Radius.circular(AppDimensions.radiusMD),
+        child: Material(
+          color: AppColors.cardSurface,
+          shape: const RoundedRectangleBorder(
+            borderRadius: BorderRadius.all(Radius.circular(15)),
+            side: BorderSide(color: AppColors.dividerBorder),
           ),
-        ),
-        side: const BorderSide(color: AppColors.dividerBorder),
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          DecoratedBox(
-            decoration: const BoxDecoration(
-              color: AppColors.accentTurquoiseSurface,
-              shape: BoxShape.circle,
-            ),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: onPressed,
             child: Padding(
-              padding: const EdgeInsets.all(AppDimensions.spaceXS),
-              child: Icon(icon, size: AppDimensions.iconMD),
-            ),
-          ),
-          const SizedBox(height: AppDimensions.spaceXS),
-          Text(
-            label,
-            textAlign: TextAlign.center,
-            semanticsLabel: hasPending ? '$label, $pendingCount pending' : null,
-          ),
-          if (hasPending) ...[
-            const SizedBox(height: AppDimensions.spaceXXS),
-            ExcludeSemantics(
-              child: DecoratedBox(
-                decoration: const BoxDecoration(
-                  color: AppColors.primaryNavy,
-                  borderRadius: BorderRadius.all(
-                    Radius.circular(AppDimensions.radiusPill),
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppDimensions.spaceXS,
+                vertical: 14,
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Stack(
+                    clipBehavior: Clip.none,
+                    children: [
+                      Container(
+                        width: 44,
+                        height: 44,
+                        decoration: BoxDecoration(
+                          color: iconBackground,
+                          borderRadius: const BorderRadius.all(
+                            Radius.circular(13),
+                          ),
+                          border: Border.all(color: iconBorder),
+                        ),
+                        child: Icon(icon, size: 21, color: iconColor),
+                      ),
+                      if (hasPending)
+                        Positioned(
+                          top: -5,
+                          right: -7,
+                          child: Container(
+                            constraints: const BoxConstraints(
+                              minWidth: 20,
+                              minHeight: 20,
+                            ),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 5,
+                              vertical: 1,
+                            ),
+                            alignment: Alignment.center,
+                            decoration: const BoxDecoration(
+                              color: AppColors.errorRed,
+                              borderRadius: BorderRadius.all(
+                                Radius.circular(AppDimensions.radiusPill),
+                              ),
+                              border: Border.fromBorderSide(
+                                BorderSide(
+                                  color: AppColors.cardSurface,
+                                  width: 1.5,
+                                ),
+                              ),
+                            ),
+                            child: Text(
+                              pendingCount > 99 ? '99+' : '$pendingCount',
+                              style: textTheme.labelSmall?.copyWith(
+                                color: AppColors.textOnNavy,
+                                fontSize: 10,
+                                fontWeight: FontWeight.w700,
+                                height: 1.1,
+                              ),
+                            ),
+                          ),
+                        ),
+                    ],
                   ),
-                ),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppDimensions.spaceXXS,
-                    vertical: AppDimensions.spaceXXS,
-                  ),
-                  child: Text(
-                    pendingCount > 99 ? '99+' : '$pendingCount',
+                  const SizedBox(height: 10),
+                  Text(
+                    label,
                     textAlign: TextAlign.center,
-                    style: textTheme.labelSmall?.copyWith(
-                      color: AppColors.textOnNavy,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: textTheme.labelMedium?.copyWith(
+                      color: AppColors.textPrimary,
+                      fontWeight: FontWeight.w600,
+                      height: 1.2,
                     ),
                   ),
-                ),
+                ],
               ),
             ),
-          ],
-        ],
+          ),
+        ),
       ),
     );
   }

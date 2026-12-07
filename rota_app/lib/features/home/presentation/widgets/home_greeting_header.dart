@@ -1,56 +1,8 @@
-/*
- * ============================================================================
- * FILE: lib/features/home/presentation/widgets/home_greeting_header.dart
- * OWNER: Developer 2 (UI/UX & Design Lead)
- * PHASE: Phase 2 — Local Data Layer, Cubits, Feature Widgets
- * ============================================================================
- *
- * PURPOSE:
- * Renders the top Dark Navy Blue & Turquoise hero greeting header on
- * `HomeDashboardPage`, displaying the time-of-day greeting, student's full name,
- * verified `.edu` university badge, pending owner objection alert pill, and
- * embedded full-text OCR search bar trigger.
- *
- * DEPENDS ON (Must be ready before implementing):
- * - `lib/core/constants/app_colors.dart`
- * - `lib/core/constants/app_dimensions.dart`
- * - `lib/core/utils/date_time_helper.dart`
- * - `lib/features/auth/domain/entities/user_entity.dart`
- *
- * BUSINESS RULES ENFORCED:
- * - Rule 1 (.edu Domain Gate): Displays the student's verified `.edu` /
- *   `.edu.tr` campus badge.
- * - Rule 4 (Note Owner Objection Alert): Shows an interactive badge if the
- *   current user has pending `In Review` OCR objections on their uploaded notes.
- *
- * DETAILED IMPLEMENTATION SPECIFICATION:
- * 1. Create `class HomeGreetingHeader extends StatelessWidget`:
- *    - Properties:
- *      - `final UserEntity user;`
- *      - `final int pendingOwnerObjectionsCount;`
- *      - `final VoidCallback onSearchBarTap;`
- *      - `final ValueChanged<String>? onSearchSubmitted;`
- *      - `final VoidCallback onPendingObjectionsTap;`
- * 2. Layout:
- *    - Curved Dark Navy Blue wave container with:
- *      - Greeting line (`"${DateTimeHelper.getTimeOfDayGreeting()}, ${user.fullName}"`).
- *      - Subtitle pill (`"${user.department} • ${user.email}"`).
- *      - If `pendingOwnerObjectionsCount > 0`, an amber/turquoise alert chip:
- *        `"$pendingOwnerObjectionsCount OCR Objection(s) Awaiting Your Owner Approval"`.
- *      - Full-width white search bar (`"Search notes, courses, or inside OCR text..."`)
- *        that opens `GlobalSearchResultsPage`.
- *
- * IMPLEMENTATION CHECKLIST (TODO):
- * - [ ] Implement `HomeGreetingHeader` with student identity, owner objection alert, and OCR search bar.
- * ============================================================================
- */
-
 import 'package:flutter/material.dart';
 
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/constants/app_dimensions.dart';
 import '../../../../core/utils/date_time_helper.dart';
-import '../../../../core/widgets/rota_wave_header.dart';
 import '../../../auth/domain/entities/user_entity.dart';
 
 class HomeGreetingHeader extends StatelessWidget {
@@ -71,6 +23,19 @@ class HomeGreetingHeader extends StatelessWidget {
 
   static const String _searchHint =
       'Search notes, courses, or inside OCR text...';
+  static const Color _warningText = Color(0xFF92400E);
+
+  String _initials(String fullName) {
+    final parts = fullName
+        .trim()
+        .split(RegExp(r'\s+'))
+        .where((part) => part.isNotEmpty)
+        .toList();
+    if (parts.isEmpty) return 'R';
+    if (parts.length == 1) return parts.first.characters.first.toUpperCase();
+    return '${parts.first.characters.first}${parts.last.characters.first}'
+        .toUpperCase();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -78,85 +43,249 @@ class HomeGreetingHeader extends StatelessWidget {
     final count = pendingOwnerObjectionsCount;
     final objections = count == 1 ? 'Objection' : 'Objections';
     final submitSearch = onSearchSubmitted;
+    final greeting =
+        '${DateTimeHelper.getTimeOfDayGreeting()}, ${user.fullName}';
 
-    return RotaWaveHeader(
-      title: '${DateTimeHelper.getTimeOfDayGreeting()}, ${user.fullName}',
-      bottomChild: Column(
+    return Container(
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [Color(0xFFFFFFFF), Color(0xFFEAF4FC)],
+        ),
+        border: Border(bottom: BorderSide(color: AppColors.dividerBorder)),
+      ),
+      padding: const EdgeInsets.fromLTRB(
+        AppDimensions.pageHorizontalPadding,
+        AppDimensions.spaceMD,
+        AppDimensions.pageHorizontalPadding,
+        AppDimensions.pageHorizontalPadding,
+      ),
+      child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Align(
-            alignment: AlignmentDirectional.centerStart,
-            child: DecoratedBox(
-              decoration: const BoxDecoration(
-                color: AppColors.accentTurquoiseSurface,
-                borderRadius: BorderRadius.all(
-                  Radius.circular(AppDimensions.radiusMD),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 9,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AppColors.accentSkySurface,
+                        borderRadius: const BorderRadius.all(
+                          Radius.circular(AppDimensions.radiusPill),
+                        ),
+                        border: Border.all(
+                          color: const Color(0xFFBAE6FD),
+                        ),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(
+                            Icons.verified_rounded,
+                            size: 14,
+                            color: AppColors.accentSky,
+                          ),
+                          const SizedBox(width: 5),
+                          Flexible(
+                            child: Text(
+                              '${user.department} • ${user.email}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: textTheme.labelSmall?.copyWith(
+                                color: AppColors.primaryNavy,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    Semantics(
+                      header: true,
+                      child: Text(
+                        greeting,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: textTheme.headlineMedium?.copyWith(
+                          color: AppColors.textPrimary,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: -0.5,
+                          height: 1.18,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppDimensions.spaceSM,
-                  vertical: AppDimensions.spaceXS,
-                ),
-                child: Text(
-                  '${user.department} • ${user.email}',
-                  style: textTheme.bodyMedium?.copyWith(
+              const SizedBox(width: AppDimensions.spaceSM),
+              ExcludeSemantics(
+                child: Container(
+                  width: 46,
+                  height: 46,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
                     color: AppColors.primaryNavy,
+                    borderRadius: const BorderRadius.all(Radius.circular(14)),
+                    border: Border.all(
+                      color: AppColors.accentSky.withValues(alpha: 0.45),
+                      width: 1.5,
+                    ),
+                    boxShadow: AppColors.softCardShadows,
                   ),
-                ),
-              ),
-            ),
-          ),
-          if (count > 0) ...[
-            const SizedBox(height: AppDimensions.spaceSM),
-            Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: FilledButton(
-                onPressed: onPendingObjectionsTap,
-                style: FilledButton.styleFrom(
-                  backgroundColor: AppColors.warningSurface,
-                  foregroundColor: AppColors.primaryNavy,
-                  minimumSize: const Size(0, AppDimensions.spaceXXL),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppDimensions.spaceMD,
-                    vertical: AppDimensions.spaceXS,
-                  ),
-                  shape: const RoundedRectangleBorder(
-                    borderRadius: BorderRadius.all(
-                      Radius.circular(AppDimensions.radiusMD),
+                  child: Text(
+                    _initials(user.fullName),
+                    style: textTheme.labelLarge?.copyWith(
+                      color: AppColors.textOnNavy,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: 0.4,
                     ),
                   ),
                 ),
-                child: Text(
-                  '$count OCR $objections Awaiting Your Owner Approval',
+              ),
+            ],
+          ),
+          if (count > 0) ...[
+            const SizedBox(height: AppDimensions.spaceMD),
+            Material(
+              color: AppColors.warningSurface,
+              shape: RoundedRectangleBorder(
+                borderRadius: const BorderRadius.all(Radius.circular(14)),
+                side: BorderSide(
+                  color: AppColors.warningAmber.withValues(alpha: 0.45),
+                ),
+              ),
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
+                onTap: onPendingObjectionsTap,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppDimensions.spaceSM,
+                    vertical: 11,
+                  ),
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 34,
+                        height: 34,
+                        decoration: BoxDecoration(
+                          color: AppColors.cardSurface.withValues(alpha: 0.8),
+                          borderRadius: const BorderRadius.all(
+                            Radius.circular(10),
+                          ),
+                        ),
+                        child: const Icon(
+                          Icons.rate_review_outlined,
+                          size: 17,
+                          color: _warningText,
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          '$count OCR $objections Awaiting Your Owner Approval',
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: textTheme.labelMedium?.copyWith(
+                            color: _warningText,
+                            fontWeight: FontWeight.w600,
+                            height: 1.3,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: AppDimensions.spaceXS),
+                      const Icon(
+                        Icons.arrow_forward_ios_rounded,
+                        size: 13,
+                        color: _warningText,
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),
           ],
           const SizedBox(height: AppDimensions.spaceMD),
           if (submitSearch == null)
-            FilledButton(
-              onPressed: onSearchBarTap,
-              style: FilledButton.styleFrom(
-                backgroundColor: AppColors.cardSurface,
-                foregroundColor: AppColors.textSecondary,
-                minimumSize: const Size(0, AppDimensions.inputFieldHeight),
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppDimensions.spaceMD,
-                  vertical: AppDimensions.spaceSM,
+            Semantics(
+              button: true,
+              label: _searchHint,
+              child: DecoratedBox(
+                decoration: const BoxDecoration(
+                  borderRadius: BorderRadius.all(Radius.circular(14)),
+                  boxShadow: AppColors.softCardShadows,
                 ),
-                shape: const RoundedRectangleBorder(
-                  borderRadius: BorderRadius.all(
-                    Radius.circular(AppDimensions.radiusSM),
+                child: Material(
+                  color: AppColors.cardSurface,
+                  shape: const RoundedRectangleBorder(
+                    borderRadius: BorderRadius.all(Radius.circular(14)),
+                    side: BorderSide(color: AppColors.dividerBorder),
+                  ),
+                  clipBehavior: Clip.antiAlias,
+                  child: InkWell(
+                    onTap: onSearchBarTap,
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(minHeight: 50),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: AppDimensions.spaceSM,
+                        ),
+                        child: Row(
+                          children: [
+                            const Icon(
+                              Icons.search_rounded,
+                              size: 20,
+                              color: AppColors.accentSky,
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Text(
+                                _searchHint,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: textTheme.bodyMedium?.copyWith(
+                                  color: AppColors.textMuted,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: AppDimensions.spaceXS),
+                            ExcludeSemantics(
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                  vertical: 3,
+                                ),
+                                decoration: const BoxDecoration(
+                                  color: AppColors.accentSkySurface,
+                                  borderRadius: BorderRadius.all(
+                                    Radius.circular(7),
+                                  ),
+                                ),
+                                child: Text(
+                                  'OCR',
+                                  style: textTheme.labelSmall?.copyWith(
+                                    color: AppColors.accentSky,
+                                    fontWeight: FontWeight.w700,
+                                    letterSpacing: 0.4,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
                   ),
                 ),
-              ),
-              child: const Row(
-                children: [
-                  Icon(Icons.search, color: AppColors.primaryNavy),
-                  SizedBox(width: AppDimensions.spaceXS),
-                  Expanded(child: Text(_searchHint)),
-                ],
               ),
             )
           else
@@ -170,12 +299,15 @@ class HomeGreetingHeader extends StatelessWidget {
               },
               decoration: const InputDecoration(
                 labelText: 'Search the library',
-                floatingLabelStyle: TextStyle(color: AppColors.primaryNavy),
+                floatingLabelStyle: TextStyle(color: AppColors.accentSky),
                 hintText: _searchHint,
-                hintMaxLines: 4,
+                hintMaxLines: 2,
                 filled: true,
                 fillColor: AppColors.cardSurface,
-                prefixIcon: Icon(Icons.search, color: AppColors.primaryNavy),
+                prefixIcon: Icon(
+                  Icons.search_rounded,
+                  color: AppColors.accentSky,
+                ),
               ),
             ),
         ],

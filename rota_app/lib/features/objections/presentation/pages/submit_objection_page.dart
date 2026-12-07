@@ -1,75 +1,16 @@
-/*
- * ============================================================================
- * FILE: lib/features/objections/presentation/pages/submit_objection_page.dart
- * OWNER: Developer 6 (Feature Screens & QA Lead)
- * PHASE: Phase 3 — Screens & App Wiring
- * ============================================================================
- *
- * PURPOSE:
- * Form screen where a student selects or types an erroneous OCR snippet from a
- * published lecture note (`noteId`), enters the proposed text correction and an
- * optional explanation, previews the live before/after diff via
- * `TextDiffPreviewBox`, and submits the objection (`In Review`).
- *
- * DEPENDS ON (Must be ready before implementing):
- * - `lib/core/constants/app_colors.dart`
- * - `lib/core/constants/app_dimensions.dart`
- * - `lib/core/router/route_names.dart`
- * - `lib/core/utils/validators.dart`
- * - `lib/core/widgets/rota_primary_button.dart`
- * - `lib/core/widgets/rota_wave_header.dart`
- * - `lib/features/auth/presentation/cubit/auth_cubit.dart`
- * - `lib/features/objections/presentation/cubit/objections_cubit.dart`
- * - `lib/features/objections/presentation/cubit/objections_state.dart`
- * - `lib/features/objections/presentation/widgets/text_diff_previes_box.dart`
- *
- * BUSINESS RULES ENFORCED:
- * - Rule 4 (Human-in-the-Loop OCR Objections):
- *   - Verifies via `Validators.validateErroneousSnippet` that the flagged
- *     snippet actually exists inside `targetNote.ocrText`.
- *   - Verifies via `Validators.validateProposedCorrection` that the replacement
- *     text is non-empty and differs from the erroneous snippet.
- *   - Creates the objection with status `ObjectionStatus.inReview` awaiting
- *     approval by `targetNote.ownerName`.
- *
- * DETAILED IMPLEMENTATION SPECIFICATION:
- * 1. Create `class SubmitObjectionPage extends StatefulWidget`:
- *    - Properties:
- *      - `final String noteId;`
- *      - `final String? initialErroneousSnippet;` (passed when user highlights text in `NoteSplitReaderView`)
- *    - In `initState()`, calls `context.read<ObjectionsCubit>().loadNoteForNewObjection(widget.noteId)`.
- *    - Controllers: `_erroneousController`, `_correctionController`, `_explanationController`.
- * 2. UI Sections:
- *    - `RotaWaveHeader(title: 'Submit OCR Objection', subtitle: 'Propose a correction for an OCR recognition error', showBackButton: true)`
- *    - Reference Note Card: shows `targetNote.courseCode`, `targetNote.title`, `"Note Owner: ${targetNote.ownerName}"`, and a selectable box of `targetNote.ocrText` where tapping/selecting text populates `_erroneousController`.
- *    - Form Inputs:
- *      - Erroneous OCR Snippet (`TextFormField` validated with `Validators.validateErroneousSnippet(val, fullNoteOcrText: targetNote.ocrText)`).
- *      - Proposed Correction (`TextFormField` validated with `Validators.validateProposedCorrection(val, erroneousSnippet: _erroneousController.text)`).
- *      - Explanation (`TextFormField`, optional).
- *    - Live `TextDiffPreviewBox` updating as the student types.
- *    - `RotaPrimaryButton(label: 'Submit Objection (In Review)', onPressed: _onSubmit)` calling `objectionsCubit.submitObjection(...)`.
- * 3. `BlocListener<ObjectionsCubit, ObjectionsState>`:
- *    - When `state.status == ObjectionsCubitStatus.submitSuccess`, navigates to `RouteNames.objectionConfirmationPath`.
- *
- * IMPLEMENTATION CHECKLIST (TODO):
- * - [ ] Implement `SubmitObjectionPage` with snippet validation against `targetNote.ocrText` and live `TextDiffPreviewBox`.
- * - [ ] Navigate to `RouteNames.objectionConfirmationPath` on `submitSuccess`.
- * ============================================================================
- */
-
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/constants/app_colors.dart';
+import '../../../../core/constants/app_dimensions.dart';
 import '../../../../core/enums/objection_status.dart';
 import '../../../../core/router/route_names.dart';
 import '../../../../core/utils/validators.dart';
 import '../../../../core/widgets/rota_primary_button.dart';
-import '../../../../core/widgets/rota_wave_header.dart';
-import '../../../../core/widgets/state_views/loading_state_view.dart';
-import '../../../../core/widgets/state_views/error_state_view.dart';
 import '../../../../core/widgets/state_views/empty_state_view.dart';
+import '../../../../core/widgets/state_views/error_state_view.dart';
+import '../../../../core/widgets/state_views/loading_state_view.dart';
 import '../../../auth/presentation/cubit/auth_cubit.dart';
 import '../../../courses/domain/entities/note_entity.dart';
 import '../cubit/objections_cubit.dart';
@@ -248,127 +189,270 @@ class _SubmitObjectionPageState extends State<SubmitObjectionPage> {
     }
   }
 
-  Widget _buildReferenceNote(NoteEntity note, bool disabled) {
-    return Card(
-      color: AppColors.cardSurface,
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            const Text(
-              'Reference Note',
-              style: TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.bold,
-                color: AppColors.primaryNavy,
-              ),
+  Widget _buildSectionHeader(
+    BuildContext context, {
+    required IconData icon,
+    required String title,
+    Widget? trailing,
+  }) {
+    return Row(
+      children: [
+        ExcludeSemantics(
+          child: Icon(icon, size: 17, color: AppColors.accentSky),
+        ),
+        const SizedBox(width: 7),
+        Expanded(
+          child: Text(
+            title,
+            style: Theme.of(context).textTheme.titleMedium?.copyWith(
+              fontSize: 15,
+              fontWeight: FontWeight.w700,
+              letterSpacing: -0.25,
+              color: AppColors.textPrimary,
             ),
-            const SizedBox(height: 12),
-            Text('${note.courseCode} - ${note.title}'),
-            const SizedBox(height: 6),
-            Text('Note Owner: ${note.ownerName}'),
-            const SizedBox(height: 12),
-            const Text(
-              'Select the erroneous text below:',
-              style: TextStyle(color: AppColors.textSecondary),
-            ),
-            const SizedBox(height: 8),
-            Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: AppColors.elevatedSurface,
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: SelectableText(
-                note.ocrText,
-                onSelectionChanged: (selection, cause) {
-                  if (disabled || _isSubmitting || !mounted) {
-                    return;
-                  }
+          ),
+        ),
+        ?trailing,
+      ],
+    );
+  }
 
-                  if (selection.isValid &&
-                      !selection.isCollapsed &&
-                      selection.start >= 0 &&
-                      selection.end <= note.ocrText.length) {
-                    final selectedText = note.ocrText
-                        .substring(selection.start, selection.end)
-                        .trim();
-
-                    if (selectedText.isNotEmpty &&
-                        selectedText != _erroneousController.text) {
-                      setState(() {
-                        _erroneousController.text = selectedText;
-                      });
-                    }
-                  }
-                },
-              ),
-            ),
-          ],
+  Widget _buildFieldLabel(BuildContext context, String label) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 6),
+      child: Text(
+        label,
+        style: Theme.of(context).textTheme.labelLarge?.copyWith(
+          fontSize: 13,
+          fontWeight: FontWeight.w600,
+          color: AppColors.textPrimary,
         ),
       ),
     );
   }
 
-  Widget _buildForm(NoteEntity note, bool disabled) {
-    return Form(
-      key: _formKey,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          _buildReferenceNote(note, disabled),
-          const SizedBox(height: 16),
-          Card(
+  Widget _buildReferenceNote(
+    BuildContext context,
+    NoteEntity note,
+    bool disabled,
+  ) {
+    final textTheme = Theme.of(context).textTheme;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _buildSectionHeader(
+          context,
+          icon: Icons.description_outlined,
+          title: 'Reference Note',
+          trailing: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3.5),
+            decoration: BoxDecoration(
+              color: AppColors.accentSkySurface,
+              borderRadius: const BorderRadius.all(Radius.circular(7)),
+              border: Border.all(color: const Color(0xFFBAE6FD)),
+            ),
+            child: Text(
+              note.courseCode,
+              style: textTheme.labelSmall?.copyWith(
+                color: AppColors.accentSky,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(height: 8),
+        DecoratedBox(
+          decoration: const BoxDecoration(
+            borderRadius: BorderRadius.all(Radius.circular(16)),
+            boxShadow: AppColors.softCardShadows,
+          ),
+          child: Card(
+            margin: EdgeInsets.zero,
             color: AppColors.cardSurface,
+            surfaceTintColor: Colors.transparent,
+            elevation: 0,
+            shape: const RoundedRectangleBorder(
+              borderRadius: BorderRadius.all(Radius.circular(16)),
+              side: BorderSide(color: AppColors.dividerBorder),
+            ),
             child: Padding(
-              padding: const EdgeInsets.all(16),
+              padding: const EdgeInsets.all(14),
               child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  TextFormField(
-                    controller: _erroneousController,
-                    enabled: !disabled,
-                    maxLines: 3,
-                    decoration: const InputDecoration(
-                      labelText: 'Erroneous OCR Snippet',
-                      border: OutlineInputBorder(),
+                  Text(
+                    note.title,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: textTheme.titleSmall?.copyWith(
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.textPrimary,
                     ),
-                    validator: (value) => Validators.validateErroneousSnippet(
-                      value,
-                      fullNoteOcrText: note.ocrText,
-                    ),
-                    onChanged: (_) => setState(() {}),
                   ),
-                  const SizedBox(height: 16),
-                  TextFormField(
-                    controller: _correctionController,
-                    enabled: !disabled,
-                    maxLines: 3,
-                    decoration: const InputDecoration(
-                      labelText: 'Proposed Correction',
-                      border: OutlineInputBorder(),
+                  const SizedBox(height: 2),
+                  Text(
+                    'Note Owner: ${note.ownerName}',
+                    style: textTheme.bodySmall?.copyWith(
+                      color: AppColors.textSecondary,
                     ),
-                    validator: (value) => Validators.validateProposedCorrection(
-                      value,
-                      erroneousSnippet: _erroneousController.text,
-                    ),
-                    onChanged: (_) => setState(() {}),
                   ),
-                  const SizedBox(height: 16),
-                  TextFormField(
-                    controller: _explanationController,
-                    enabled: !disabled,
-                    maxLines: 4,
-                    decoration: const InputDecoration(
-                      labelText: 'Explanation (Optional)',
-                      border: OutlineInputBorder(),
+                  const Divider(height: 16, color: AppColors.dividerBorder),
+                  Text(
+                    'Select the erroneous text below:',
+                    style: textTheme.labelSmall?.copyWith(
+                      color: AppColors.textMuted,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(maxHeight: 132),
+                    child: Scrollbar(
+                      child: SingleChildScrollView(
+                        child: SelectableText(
+                          note.ocrText,
+                          style: textTheme.bodyMedium?.copyWith(
+                            fontSize: 13.5,
+                            color: AppColors.textPrimary,
+                            height: 1.5,
+                          ),
+                          onSelectionChanged: (selection, cause) {
+                            if (disabled || _isSubmitting || !mounted) {
+                              return;
+                            }
+
+                            if (selection.isValid &&
+                                !selection.isCollapsed &&
+                                selection.start >= 0 &&
+                                selection.end <= note.ocrText.length) {
+                              final selectedText = note.ocrText
+                                  .substring(selection.start, selection.end)
+                                  .trim();
+
+                              if (selectedText.isNotEmpty &&
+                                  selectedText != _erroneousController.text) {
+                                setState(() {
+                                  _erroneousController.text = selectedText;
+                                });
+                              }
+                            }
+                          },
+                        ),
+                      ),
                     ),
                   ),
                 ],
               ),
             ),
           ),
-          const SizedBox(height: 16),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildForm(BuildContext context, NoteEntity note, bool disabled) {
+    final textTheme = Theme.of(context).textTheme;
+
+    return Form(
+      key: _formKey,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _buildReferenceNote(context, note, disabled),
+          const SizedBox(height: 14),
+          _buildSectionHeader(
+            context,
+            icon: Icons.edit_note_rounded,
+            title: 'Correction Details',
+          ),
+          const SizedBox(height: 8),
+          DecoratedBox(
+            decoration: const BoxDecoration(
+              borderRadius: BorderRadius.all(Radius.circular(16)),
+              boxShadow: AppColors.softCardShadows,
+            ),
+            child: Card(
+              margin: EdgeInsets.zero,
+              color: AppColors.cardSurface,
+              surfaceTintColor: Colors.transparent,
+              elevation: 0,
+              shape: const RoundedRectangleBorder(
+                borderRadius: BorderRadius.all(Radius.circular(16)),
+                side: BorderSide(color: AppColors.dividerBorder),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.all(14),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _buildFieldLabel(context, 'Erroneous OCR Snippet'),
+                    TextFormField(
+                      controller: _erroneousController,
+                      enabled: !disabled,
+                      minLines: 2,
+                      maxLines: 3,
+                      decoration: const InputDecoration(
+                        hintText:
+                            'Select or paste the exact incorrect OCR text',
+                        alignLabelWithHint: true,
+                        contentPadding: EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 11,
+                        ),
+                      ),
+                      validator: (value) =>
+                          Validators.validateErroneousSnippet(
+                            value,
+                            fullNoteOcrText: note.ocrText,
+                          ),
+                      onChanged: (_) => setState(() {}),
+                    ),
+                    const SizedBox(height: 12),
+                    _buildFieldLabel(context, 'Proposed Correction'),
+                    TextFormField(
+                      controller: _correctionController,
+                      enabled: !disabled,
+                      minLines: 2,
+                      maxLines: 3,
+                      decoration: const InputDecoration(
+                        hintText: 'Enter the corrected text replacement',
+                        alignLabelWithHint: true,
+                        contentPadding: EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 11,
+                        ),
+                      ),
+                      validator: (value) =>
+                          Validators.validateProposedCorrection(
+                            value,
+                            erroneousSnippet: _erroneousController.text,
+                          ),
+                      onChanged: (_) => setState(() {}),
+                    ),
+                    const SizedBox(height: 12),
+                    _buildFieldLabel(context, 'Explanation (Optional)'),
+                    TextFormField(
+                      controller: _explanationController,
+                      enabled: !disabled,
+                      minLines: 2,
+                      maxLines: 3,
+                      decoration: const InputDecoration(
+                        hintText:
+                            'Briefly explain why this OCR text is wrong',
+                        alignLabelWithHint: true,
+                        contentPadding: EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 11,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 14),
           TextDiffPreviewBox(
             fullNoteOcrText: note.ocrText,
             erroneousSnippet: _erroneousController.text.trim(),
@@ -376,14 +460,31 @@ class _SubmitObjectionPageState extends State<SubmitObjectionPage> {
             isAlreadyPatched: false,
             matchingMode: TextDiffMatchingMode.exact,
           ),
-          const SizedBox(height: 16),
-          Text(
-            'The proposed correction requires approval '
-            'from ${note.ownerName}, the Note Owner.',
-            textAlign: TextAlign.center,
-            style: const TextStyle(color: AppColors.textSecondary),
+          const SizedBox(height: 12),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Padding(
+                padding: EdgeInsets.only(top: 1),
+                child: Icon(
+                  Icons.info_outline_rounded,
+                  size: 15,
+                  color: AppColors.accentSky,
+                ),
+              ),
+              const SizedBox(width: 7),
+              Expanded(
+                child: Text(
+                  'The proposed correction requires approval from ${note.ownerName}, the Note Owner.',
+                  style: textTheme.bodySmall?.copyWith(
+                    color: AppColors.textSecondary,
+                    height: 1.4,
+                  ),
+                ),
+              ),
+            ],
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 14),
           RotaPrimaryButton(
             label: 'Submit Objection (In Review)',
             icon: Icons.send_outlined,
@@ -395,7 +496,7 @@ class _SubmitObjectionPageState extends State<SubmitObjectionPage> {
     );
   }
 
-  Widget _buildContent(ObjectionsState state) {
+  Widget _buildContent(BuildContext context, ObjectionsState state) {
     final user = context.watch<AuthCubit>().state.currentUser;
 
     if (user == null || user.id != _formUserId) {
@@ -427,7 +528,8 @@ class _SubmitObjectionPageState extends State<SubmitObjectionPage> {
       return EmptyStateView(
         icon: Icons.lock_outline,
         title: 'Cannot Object to Your Own Note',
-        message: 'As the Note Owner, you cannot submit an OCR objection on your own note.',
+        message:
+            'As the Note Owner, you cannot submit an OCR objection on your own note.',
         actionLabel: 'Go Back',
         onActionPressed: () {
           if (context.canPop()) {
@@ -441,11 +543,16 @@ class _SubmitObjectionPageState extends State<SubmitObjectionPage> {
     final disabled =
         _isSubmitting || _hasNavigated || _isActionInProgress(state);
 
-    return _buildForm(note, disabled);
+    return _buildForm(context, note, disabled);
   }
 
   @override
   Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+    final navigator = Navigator.maybeOf(context);
+    final canPop =
+        ModalRoute.of(context)?.canPop ?? navigator?.canPop() ?? false;
+
     return BlocConsumer<ObjectionsCubit, ObjectionsState>(
       listener: (context, state) => _handleState(state),
       builder: (context, state) {
@@ -456,22 +563,99 @@ class _SubmitObjectionPageState extends State<SubmitObjectionPage> {
           child: Scaffold(
             backgroundColor: AppColors.scaffoldBackground,
             body: SafeArea(
-              child: SingleChildScrollView(
-                child: Column(
-                  children: [
-                    RotaWaveHeader(
-                      title: 'Submit OCR Objection',
-                      subtitle:
-                          'Propose a correction for an OCR '
-                          'recognition error',
-                      showBackButton: !busy,
+              child: Column(
+                children: [
+                  Container(
+                    decoration: const BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [Color(0xFFFFFFFF), Color(0xFFEAF4FC)],
+                      ),
+                      border: Border(
+                        bottom: BorderSide(color: AppColors.dividerBorder),
+                      ),
                     ),
-                    Padding(
-                      padding: const EdgeInsets.all(16),
-                      child: _buildContent(state),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppDimensions.pageHorizontalPadding,
+                      vertical: AppDimensions.spaceSM,
                     ),
-                  ],
-                ),
+                    child: Row(
+                      children: [
+                        if (!busy) ...[
+                          IconButton(
+                            tooltip: MaterialLocalizations.of(
+                              context,
+                            ).backButtonTooltip,
+                            onPressed: canPop
+                                ? () => navigator?.maybePop()
+                                : null,
+                            style: IconButton.styleFrom(
+                              backgroundColor: AppColors.cardSurface,
+                              foregroundColor: AppColors.textPrimary,
+                              side: const BorderSide(
+                                color: AppColors.dividerBorder,
+                              ),
+                              shape: const RoundedRectangleBorder(
+                                borderRadius: BorderRadius.all(
+                                  Radius.circular(11),
+                                ),
+                              ),
+                              minimumSize: const Size(40, 40),
+                              tapTargetSize: MaterialTapTargetSize.padded,
+                            ),
+                            icon: const BackButtonIcon(),
+                          ),
+                          const SizedBox(width: AppDimensions.spaceSM),
+                        ],
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Semantics(
+                                header: true,
+                                child: Text(
+                                  'Submit OCR Objection',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: textTheme.titleLarge?.copyWith(
+                                    fontWeight: FontWeight.w700,
+                                    letterSpacing: -0.35,
+                                    color: AppColors.textPrimary,
+                                  ),
+                                ),
+                              ),
+                              Text(
+                                'Propose a correction for an OCR recognition error',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: textTheme.bodySmall?.copyWith(
+                                  color: AppColors.textSecondary,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Expanded(
+                    child: SingleChildScrollView(
+                      padding: const EdgeInsets.fromLTRB(
+                        AppDimensions.spaceMD,
+                        12,
+                        AppDimensions.spaceMD,
+                        20,
+                      ),
+                      child: Center(
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 680),
+                          child: _buildContent(context, state),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
           ),

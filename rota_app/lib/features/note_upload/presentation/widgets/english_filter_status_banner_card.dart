@@ -58,27 +58,41 @@ class EnglishFilterStatusBannerCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
-    final (title, icon, headerColor) = switch (result.languageStatus) {
+    final (
+      title,
+      icon,
+      headerSurface,
+      accentColor,
+      headerBorder,
+    ) = switch (result.languageStatus) {
       LanguageFilterStatus.validEnglish when result.isEnglishValid => (
         AppStrings.languageValidTitle,
         Icons.verified_rounded,
-        AppColors.successGreen,
+        AppColors.successSurface,
+        const Color(0xFF065F46),
+        AppColors.successGreen.withValues(alpha: 0.25),
       ),
       LanguageFilterStatus.pending => (
         'Language Verification Pending',
         Icons.hourglass_top_rounded,
         AppColors.accentTurquoiseSurface,
+        const Color(0xFF007A91),
+        AppColors.accentTurquoise.withValues(alpha: 0.3),
       ),
       LanguageFilterStatus.insufficientText => (
         'Not Valid — Insufficient OCR Text',
         Icons.block_rounded,
-        AppColors.errorRed,
+        AppColors.errorSurface,
+        const Color(0xFF991B1B),
+        AppColors.errorRed.withValues(alpha: 0.25),
       ),
       LanguageFilterStatus.validEnglish ||
       LanguageFilterStatus.invalidNonEnglish => (
         AppStrings.languageInvalidTitle,
         Icons.g_translate_rounded,
-        AppColors.errorRed,
+        AppColors.errorSurface,
+        const Color(0xFF991B1B),
+        AppColors.errorRed.withValues(alpha: 0.25),
       ),
     };
 
@@ -93,33 +107,52 @@ class EnglishFilterStatusBannerCard extends StatelessWidget {
         : excerpt.toString();
 
     return Card(
+      elevation: 0,
+      surfaceTintColor: Colors.transparent,
+      color: AppColors.cardSurface,
+      margin: EdgeInsets.zero,
       clipBehavior: Clip.antiAlias,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: const BorderSide(color: AppColors.dividerBorder),
+      ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          ColoredBox(
-            color: headerColor,
+          DecoratedBox(
+            decoration: BoxDecoration(
+              color: headerSurface,
+              border: Border(bottom: BorderSide(color: headerBorder)),
+            ),
             child: Padding(
-              padding: const EdgeInsets.all(AppDimensions.spaceMD),
-              child: Wrap(
-                spacing: AppDimensions.spaceSM,
-                runSpacing: AppDimensions.spaceXS,
-                crossAxisAlignment: WrapCrossAlignment.center,
+              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
+              child: Row(
                 children: [
                   ExcludeSemantics(
-                    child: Icon(
-                      icon,
-                      size: AppDimensions.iconLG,
-                      color: AppColors.primaryNavy,
+                    child: Container(
+                      width: 42,
+                      height: 42,
+                      decoration: BoxDecoration(
+                        color: AppColors.cardSurface,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: headerBorder),
+                      ),
+                      alignment: Alignment.center,
+                      child: Icon(icon, size: 22, color: accentColor),
                     ),
                   ),
-                  Semantics(
-                    header: true,
-                    child: Text(
-                      title,
-                      style: textTheme.titleLarge?.copyWith(
-                        color: AppColors.primaryNavy,
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Semantics(
+                      header: true,
+                      child: Text(
+                        title,
+                        style: textTheme.titleMedium?.copyWith(
+                          color: accentColor,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: -0.25,
+                        ),
                       ),
                     ),
                   ),
@@ -128,7 +161,7 @@ class EnglishFilterStatusBannerCard extends StatelessWidget {
             ),
           ),
           Padding(
-            padding: const EdgeInsets.all(AppDimensions.spaceMD),
+            padding: const EdgeInsets.all(18),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -143,58 +176,68 @@ class EnglishFilterStatusBannerCard extends StatelessWidget {
                     ])
                       DecoratedBox(
                         decoration: BoxDecoration(
-                          color: AppColors.elevatedSurface,
-                          borderRadius: BorderRadius.circular(
-                            AppDimensions.radiusPill,
-                          ),
+                          color: AppColors.scaffoldBackground,
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(color: AppColors.dividerBorder),
                         ),
                         child: Padding(
                           padding: const EdgeInsets.symmetric(
-                            horizontal: AppDimensions.spaceSM,
-                            vertical: AppDimensions.spaceXXS,
+                            horizontal: 10,
+                            vertical: 5,
                           ),
                           child: Text(
                             label,
                             style: textTheme.labelMedium?.copyWith(
                               color: AppColors.textPrimary,
+                              fontWeight: FontWeight.w600,
                             ),
                           ),
                         ),
                       ),
                   ],
                 ),
-                const SizedBox(height: AppDimensions.spaceSM),
+                const SizedBox(height: 14),
                 Text(
                   result.verdictReasonMessage,
                   style: textTheme.bodyMedium?.copyWith(
                     color: AppColors.textPrimary,
+                    height: 1.48,
                   ),
                 ),
-                const SizedBox(height: AppDimensions.spaceMD),
+                const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 16),
+                  child: Divider(
+                    height: 1,
+                    thickness: 1,
+                    color: AppColors.dividerBorder,
+                  ),
+                ),
                 Text(
                   'OCR Text Preview',
-                  style: textTheme.titleSmall?.copyWith(
-                    color: AppColors.textPrimary,
+                  style: textTheme.labelMedium?.copyWith(
+                    color: AppColors.textSecondary,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 0.2,
                   ),
                 ),
-                const SizedBox(height: AppDimensions.spaceXS),
+                const SizedBox(height: 8),
                 SizedBox(
                   width: double.infinity,
                   child: DecoratedBox(
                     decoration: BoxDecoration(
-                      color: AppColors.elevatedSurface,
-                      borderRadius: BorderRadius.circular(
-                        AppDimensions.radiusSM,
-                      ),
+                      color: AppColors.scaffoldBackground,
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: AppColors.dividerBorder),
                     ),
                     child: Padding(
-                      padding: const EdgeInsets.all(AppDimensions.spaceSM),
+                      padding: const EdgeInsets.all(12),
                       child: Text(
                         preview,
                         maxLines: 4,
                         overflow: TextOverflow.ellipsis,
                         style: textTheme.bodyMedium?.copyWith(
                           color: AppColors.textPrimary,
+                          height: 1.5,
                         ),
                       ),
                     ),

@@ -41,7 +41,6 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/constants/app_dimensions.dart';
-import '../../../../core/widgets/rota_primary_button.dart';
 import '../../domain/entities/course_entity.dart';
 
 class CourseInfoHeader extends StatelessWidget {
@@ -56,6 +55,8 @@ class CourseInfoHeader extends StatelessWidget {
   final int actualNotesCount;
   final VoidCallback onUploadNoteTap;
 
+  static const Color _accentTeal = Color(0xFF007A91);
+
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
@@ -64,37 +65,63 @@ class CourseInfoHeader extends StatelessWidget {
     final title = course.title.trim();
     final instructor = course.instructorName.trim();
     final noteLabel = actualNotesCount == 1 ? 'Note' : 'Notes';
-    final badgeStyle = textTheme.labelLarge?.copyWith(
-      color: AppColors.primaryNavy,
-      fontWeight: FontWeight.w600,
-    );
-    final metadata = [
-      if (code.isNotEmpty) _badge(code, badgeStyle, AppColors.accentTurquoise),
-      if (department.isNotEmpty)
-        _badge(department, badgeStyle, AppColors.elevatedSurface),
-      if (course.semester > 0)
-        _badge(
-          'Semester ${course.semester}',
-          badgeStyle,
-          AppColors.elevatedSurface,
-        ),
-    ];
+    final inlineMetadata = [
+      if (department.isNotEmpty) department,
+      if (course.semester > 0) 'Semester ${course.semester}',
+    ].join(' • ');
 
     return Card(
       color: AppColors.cardSurface,
+      surfaceTintColor: Colors.transparent,
       margin: EdgeInsets.zero,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.all(Radius.circular(AppDimensions.radiusMD)),
+        side: BorderSide(color: AppColors.dividerBorder),
+      ),
       child: Padding(
-        padding: const EdgeInsets.all(AppDimensions.spaceMD),
+        padding: const EdgeInsets.all(14),
         child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            if (metadata.isNotEmpty) ...[
-              Wrap(
-                spacing: AppDimensions.spaceXS,
-                runSpacing: AppDimensions.spaceXS,
-                children: metadata,
+            if (code.isNotEmpty || inlineMetadata.isNotEmpty) ...[
+              Row(
+                children: [
+                  if (code.isNotEmpty)
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 9,
+                        vertical: 3.5,
+                      ),
+                      decoration: const BoxDecoration(
+                        color: AppColors.accentTurquoiseSurface,
+                        borderRadius: BorderRadius.all(Radius.circular(7)),
+                      ),
+                      child: Text(
+                        code,
+                        style: textTheme.labelSmall?.copyWith(
+                          color: _accentTeal,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: 0.3,
+                        ),
+                      ),
+                    ),
+                  if (code.isNotEmpty && inlineMetadata.isNotEmpty)
+                    const SizedBox(width: 10),
+                  if (inlineMetadata.isNotEmpty)
+                    Expanded(
+                      child: Text(
+                        inlineMetadata,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: textTheme.bodySmall?.copyWith(
+                          color: AppColors.textMuted,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                    ),
+                ],
               ),
-              const SizedBox(height: AppDimensions.spaceSM),
+              const SizedBox(height: 10),
             ],
             if (title.isNotEmpty) ...[
               Semantics(
@@ -102,60 +129,94 @@ class CourseInfoHeader extends StatelessWidget {
                 header: true,
                 child: Text(
                   title,
+                  maxLines: 3,
+                  overflow: TextOverflow.ellipsis,
                   style: textTheme.titleLarge?.copyWith(
-                    color: AppColors.primaryNavy,
-                    fontWeight: FontWeight.bold,
+                    fontSize: 18.5,
+                    color: AppColors.textPrimary,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: -0.35,
+                    height: 1.24,
                   ),
                 ),
               ),
-              const SizedBox(height: AppDimensions.spaceXS),
+              const SizedBox(height: 5),
             ],
             if (instructor.isNotEmpty) ...[
-              Text(
-                'Instructor: $instructor',
-                style: textTheme.bodyMedium?.copyWith(
-                  color: AppColors.textSecondary,
-                ),
+              Row(
+                children: [
+                  const Icon(
+                    Icons.person_outline_rounded,
+                    size: 15,
+                    color: AppColors.textMuted,
+                  ),
+                  const SizedBox(width: 5),
+                  Expanded(
+                    child: Text(
+                      'Instructor: $instructor',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: textTheme.bodySmall?.copyWith(
+                        fontSize: 13,
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                  ),
+                ],
               ),
-              const SizedBox(height: AppDimensions.spaceSM),
+              const SizedBox(height: 12),
             ],
+            const Divider(height: 1, color: AppColors.dividerBorder),
+            const SizedBox(height: 10),
             Wrap(
               spacing: AppDimensions.spaceSM,
               runSpacing: AppDimensions.spaceXS,
               crossAxisAlignment: WrapCrossAlignment.center,
+              alignment: WrapAlignment.spaceBetween,
               children: [
-                _badge(
-                  '$actualNotesCount Verified English $noteLabel',
-                  badgeStyle,
-                  AppColors.accentTurquoiseSurface,
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(
+                      Icons.description_outlined,
+                      size: 16,
+                      color: _accentTeal,
+                    ),
+                    const SizedBox(width: 6),
+                    Text(
+                      '$actualNotesCount Verified English $noteLabel',
+                      style: textTheme.labelMedium?.copyWith(
+                        color: AppColors.primaryNavy,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
                 ),
-                IntrinsicWidth(
-                  child: RotaPrimaryButton(
-                    label: 'Upload Note',
-                    icon: Icons.upload_rounded,
-                    onPressed: onUploadNoteTap,
+                FilledButton.icon(
+                  onPressed: onUploadNoteTap,
+                  style: FilledButton.styleFrom(
+                    backgroundColor: AppColors.primaryNavy,
+                    foregroundColor: AppColors.textOnNavy,
+                    minimumSize: const Size(0, 38),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 13,
+                      vertical: 6,
+                    ),
+                    shape: const RoundedRectangleBorder(
+                      borderRadius: BorderRadius.all(Radius.circular(10)),
+                    ),
+                    textStyle: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
+                  icon: const Icon(Icons.upload_rounded, size: 16),
+                  label: const Text('Upload Note'),
                 ),
               ],
             ),
           ],
         ),
-      ),
-    );
-  }
-
-  Widget _badge(String label, TextStyle? style, Color backgroundColor) {
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: backgroundColor,
-        borderRadius: BorderRadius.circular(AppDimensions.radiusMD),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(
-          horizontal: AppDimensions.spaceSM,
-          vertical: AppDimensions.spaceXXS,
-        ),
-        child: Text(label, style: style),
       ),
     );
   }

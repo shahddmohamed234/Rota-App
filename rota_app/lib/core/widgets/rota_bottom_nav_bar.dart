@@ -88,13 +88,7 @@ class RotaBottomNavBar extends StatelessWidget {
     return Container(
       decoration: const BoxDecoration(
         color: AppColors.cardSurface,
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black12,
-            blurRadius: 10,
-            offset: Offset(0, -2),
-          ),
-        ],
+        border: Border(top: BorderSide(color: AppColors.dividerBorder)),
       ),
       constraints: BoxConstraints(
         minHeight: AppDimensions.bottomNavBarHeight + bottomInset,
@@ -129,15 +123,28 @@ class RotaBottomNavBar extends StatelessWidget {
             for (final (label, icon) in _destinations)
               BottomNavigationBarItem(
                 label: label,
-                icon: icon == Icons.cloud_upload_rounded
-                    ? const _NavPill(
-                        icon: Icons.cloud_upload_rounded,
-                        isUpload: true,
-                      )
-                    : Icon(icon),
-                activeIcon: _NavPill(
-                  icon: icon,
-                  isUpload: icon == Icons.cloud_upload_rounded,
+                icon: Padding(
+                  padding: const EdgeInsets.only(bottom: 3),
+                  child: icon == Icons.cloud_upload_rounded
+                      ? const _NavPill(
+                          icon: Icons.cloud_upload_rounded,
+                          isUpload: true,
+                          isSelected: false,
+                        )
+                      : Padding(
+                          padding: const EdgeInsets.symmetric(
+                            vertical: AppDimensions.spaceXXS,
+                          ),
+                          child: Icon(icon),
+                        ),
+                ),
+                activeIcon: Padding(
+                  padding: const EdgeInsets.only(bottom: 3),
+                  child: _NavPill(
+                    icon: icon,
+                    isUpload: icon == Icons.cloud_upload_rounded,
+                    isSelected: true,
+                  ),
                 ),
               ),
           ],
@@ -148,29 +155,37 @@ class RotaBottomNavBar extends StatelessWidget {
 }
 
 class _NavPill extends StatelessWidget {
-  const _NavPill({required this.icon, required this.isUpload});
+  const _NavPill({
+    required this.icon,
+    required this.isUpload,
+    required this.isSelected,
+  });
 
   final IconData icon;
   final bool isUpload;
+  final bool isSelected;
 
   @override
   Widget build(BuildContext context) {
-    return DecoratedBox(
+    final backgroundColor = isUpload
+        ? (isSelected ? AppColors.accentTurquoise : AppColors.primaryNavy)
+        : AppColors.accentTurquoiseSurface;
+    final iconColor = isUpload && !isSelected
+        ? AppColors.textOnNavy
+        : AppColors.primaryNavy;
+
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 180),
+      curve: Curves.easeOutCubic,
       decoration: ShapeDecoration(
-        color: isUpload
-            ? AppColors.accentTurquoise
-            : AppColors.accentTurquoiseSurface,
-        shape: const StadiumBorder(
-          side: BorderSide(color: AppColors.primaryNavy),
-        ),
+        color: backgroundColor,
+        shape: const StadiumBorder(),
       ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(
-          horizontal: AppDimensions.spaceXS,
-          vertical: AppDimensions.spaceXXS,
-        ),
-        child: Icon(icon, color: AppColors.primaryNavy),
+      padding: const EdgeInsets.symmetric(
+        horizontal: 14,
+        vertical: AppDimensions.spaceXXS,
       ),
+      child: Icon(icon, color: iconColor),
     );
   }
 }

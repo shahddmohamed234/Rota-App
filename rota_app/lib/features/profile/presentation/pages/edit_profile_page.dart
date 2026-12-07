@@ -43,10 +43,10 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/constants/app_colors.dart';
+import '../../../../core/constants/app_dimensions.dart';
 import '../../../../core/router/route_names.dart';
 import '../../../../core/utils/validators.dart';
 import '../../../../core/widgets/rota_primary_button.dart';
-import '../../../../core/widgets/rota_wave_header.dart';
 import '../../../../core/widgets/state_views/empty_state_view.dart';
 import '../../../auth/presentation/cubit/auth_cubit.dart';
 import '../../../auth/presentation/widgets/auth_text_field.dart';
@@ -189,133 +189,207 @@ class _EditProfilePageState extends State<EditProfilePage> {
     }
   }
 
-  Widget _buildForm(bool busy) {
+  Widget _buildSectionLabel(BuildContext context, String label) {
+    return Text(
+      label.toUpperCase(),
+      style: Theme.of(context).textTheme.labelSmall?.copyWith(
+        color: AppColors.textMuted,
+        fontWeight: FontWeight.w700,
+        letterSpacing: 0.7,
+      ),
+    );
+  }
+
+  Widget _buildForm(BuildContext context, bool busy) {
+    final textTheme = Theme.of(context).textTheme;
     final semesters = <int>{
       ...List.generate(8, (index) => index + 1),
       _selectedSemester,
     }.toList()..sort();
 
-    return Form(
-      key: _formKey,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          AuthTextField(
-            controller: _fullNameController,
-            label: 'Full Name',
-            hintText: 'Enter your full name',
-            prefixIcon: Icons.person_outline,
-            validator: Validators.validateStudentName,
-            readOnly: busy,
-            textInputAction: TextInputAction.next,
-          ),
-          const SizedBox(height: 16),
-          AuthTextField(
-            controller: _emailController,
-            label: 'Verified University Email',
-            hintText: 'University email address',
-            prefixIcon: Icons.email_outlined,
-            showEduBadge: true,
-            readOnly: true,
-            validator: Validators.validateEduEmail,
-            keyboardType: TextInputType.emailAddress,
-          ),
-          const SizedBox(height: 8),
-          const Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
+    return Card(
+      margin: EdgeInsets.zero,
+      color: AppColors.cardSurface,
+      surfaceTintColor: Colors.transparent,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.all(Radius.circular(AppDimensions.radiusMD)),
+        side: BorderSide(color: AppColors.dividerBorder),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(AppDimensions.pageHorizontalPadding),
+        child: Form(
+          key: _formKey,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Icon(Icons.lock_outline, size: 16, color: AppColors.successGreen),
-              SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  'Your verified university email '
-                  'address cannot be changed.',
-                  style: TextStyle(color: AppColors.successGreen, fontSize: 12),
+              _buildSectionLabel(context, 'Student Identity'),
+              const SizedBox(height: AppDimensions.spaceSM),
+              AuthTextField(
+                controller: _fullNameController,
+                label: 'Full Name',
+                hintText: 'Enter your full name',
+                prefixIcon: Icons.person_outline,
+                validator: Validators.validateStudentName,
+                readOnly: busy,
+                textInputAction: TextInputAction.next,
+              ),
+              const SizedBox(height: AppDimensions.spaceMD),
+              AuthTextField(
+                controller: _emailController,
+                label: 'Verified University Email',
+                hintText: 'University email address',
+                prefixIcon: Icons.email_outlined,
+                showEduBadge: true,
+                readOnly: true,
+                validator: Validators.validateEduEmail,
+                keyboardType: TextInputType.emailAddress,
+              ),
+              const SizedBox(height: AppDimensions.spaceXS),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 8,
                 ),
+                decoration: BoxDecoration(
+                  color: AppColors.successSurface.withValues(alpha: 0.65),
+                  borderRadius: const BorderRadius.all(Radius.circular(9)),
+                  border: Border.all(
+                    color: AppColors.successGreen.withValues(alpha: 0.3),
+                  ),
+                ),
+                child: const Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Icon(
+                      Icons.lock_outline_rounded,
+                      size: 15,
+                      color: Color(0xFF065F46),
+                    ),
+                    SizedBox(width: 7),
+                    Expanded(
+                      child: Text(
+                        'Your verified university email address cannot be changed.',
+                        style: TextStyle(
+                          color: Color(0xFF065F46),
+                          fontSize: 12,
+                          fontWeight: FontWeight.w500,
+                          height: 1.35,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const Padding(
+                padding: EdgeInsets.symmetric(
+                  vertical: AppDimensions.pageHorizontalPadding,
+                ),
+                child: Divider(height: 1, color: AppColors.dividerBorder),
+              ),
+              _buildSectionLabel(context, 'Academic Details'),
+              const SizedBox(height: AppDimensions.spaceSM),
+              AuthTextField(
+                controller: _universityController,
+                label: 'University',
+                hintText: 'Enter your university',
+                prefixIcon: Icons.school_outlined,
+                validator: _validateRequired,
+                readOnly: busy,
+                textInputAction: TextInputAction.next,
+              ),
+              const SizedBox(height: AppDimensions.spaceMD),
+              AuthTextField(
+                controller: _departmentController,
+                label: 'Department',
+                hintText: 'Enter your department',
+                prefixIcon: Icons.account_balance_outlined,
+                validator: _validateRequired,
+                readOnly: busy,
+                textInputAction: TextInputAction.next,
+              ),
+              const SizedBox(height: AppDimensions.spaceMD),
+              ExcludeSemantics(
+                child: Text(
+                  'Current Semester',
+                  style: textTheme.labelLarge?.copyWith(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.textPrimary,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 7),
+              Semantics(
+                label: 'Current Semester',
+                child: DropdownButtonFormField<int>(
+                  initialValue: _selectedSemester,
+                  isExpanded: true,
+                  dropdownColor: AppColors.cardSurface,
+                  borderRadius: BorderRadius.circular(12),
+                  style: const TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w500,
+                    color: AppColors.textPrimary,
+                  ),
+                  decoration: const InputDecoration(
+                    prefixIcon: Icon(
+                      Icons.calendar_today_outlined,
+                      size: 19,
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
+                  items: semesters.map((semester) {
+                    return DropdownMenuItem<int>(
+                      value: semester,
+                      child: Text('Semester $semester'),
+                    );
+                  }).toList(),
+                  onChanged: busy
+                      ? null
+                      : (value) {
+                          if (value != null) {
+                            setState(() {
+                              _selectedSemester = value;
+                            });
+                          }
+                        },
+                  validator: (value) {
+                    if (value == null || value < 1 || value > 8) {
+                      return 'Select a semester from 1 to 8.';
+                    }
+
+                    return null;
+                  },
+                ),
+              ),
+              const SizedBox(height: AppDimensions.spaceMD),
+              AuthTextField(
+                controller: _studentNumberController,
+                label: 'Student Number (Optional)',
+                hintText: 'Enter your student number',
+                prefixIcon: Icons.badge_outlined,
+                readOnly: busy,
+              ),
+              const SizedBox(height: AppDimensions.spaceLG),
+              RotaPrimaryButton(
+                label: 'Save Changes',
+                icon: Icons.save_outlined,
+                isLoading: _isSaving,
+                onPressed: busy ? null : _saveProfile,
               ),
             ],
           ),
-          const SizedBox(height: 16),
-          AuthTextField(
-            controller: _universityController,
-            label: 'University',
-            hintText: 'Enter your university',
-            prefixIcon: Icons.school_outlined,
-            validator: _validateRequired,
-            readOnly: busy,
-            textInputAction: TextInputAction.next,
-          ),
-          const SizedBox(height: 16),
-          AuthTextField(
-            controller: _departmentController,
-            label: 'Department',
-            hintText: 'Enter your department',
-            prefixIcon: Icons.account_balance_outlined,
-            validator: _validateRequired,
-            readOnly: busy,
-            textInputAction: TextInputAction.next,
-          ),
-          const SizedBox(height: 16),
-          DropdownButtonFormField<int>(
-            initialValue: _selectedSemester,
-            isExpanded: true,
-            decoration: InputDecoration(
-              labelText: 'Current Semester',
-              prefixIcon: const Icon(
-                Icons.calendar_today_outlined,
-                color: AppColors.primaryNavy,
-              ),
-              filled: true,
-              fillColor: AppColors.cardSurface,
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
-              ),
-            ),
-            items: semesters.map((semester) {
-              return DropdownMenuItem<int>(
-                value: semester,
-                child: Text('Semester $semester'),
-              );
-            }).toList(),
-            onChanged: busy
-                ? null
-                : (value) {
-                    if (value != null) {
-                      setState(() {
-                        _selectedSemester = value;
-                      });
-                    }
-                  },
-            validator: (value) {
-              if (value == null || value < 1 || value > 8) {
-                return 'Select a semester from 1 to 8.';
-              }
-
-              return null;
-            },
-          ),
-          const SizedBox(height: 16),
-          AuthTextField(
-            controller: _studentNumberController,
-            label: 'Student Number (Optional)',
-            hintText: 'Enter your student number',
-            prefixIcon: Icons.badge_outlined,
-            readOnly: busy,
-          ),
-          const SizedBox(height: 24),
-          RotaPrimaryButton(
-            label: 'Save Changes',
-            icon: Icons.save_outlined,
-            isLoading: _isSaving,
-            onPressed: busy ? null : _saveProfile,
-          ),
-        ],
+        ),
       ),
     );
   }
 
   @override
   Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+    final navigator = Navigator.maybeOf(context);
+    final canPop =
+        ModalRoute.of(context)?.canPop ?? navigator?.canPop() ?? false;
     final user = context.watch<AuthCubit>().state.currentUser;
 
     return BlocConsumer<ProfileCubit, ProfileState>(
@@ -330,33 +404,107 @@ class _EditProfilePageState extends State<EditProfilePage> {
           child: Scaffold(
             backgroundColor: AppColors.scaffoldBackground,
             body: SafeArea(
-              child: SingleChildScrollView(
-                child: Column(
-                  children: [
-                    RotaWaveHeader(
-                      title: 'Edit Student Profile',
-                      subtitle: 'Update your academic information',
-                      showBackButton: !busy,
+              child: Column(
+                children: [
+                  Container(
+                    decoration: const BoxDecoration(
+                      color: AppColors.cardSurface,
+                      border: Border(
+                        bottom: BorderSide(color: AppColors.dividerBorder),
+                      ),
                     ),
-                    Padding(
-                      padding: const EdgeInsets.all(16),
-                      child: validAccount
-                          ? _buildForm(busy)
-                          : EmptyStateView(
-                              icon: Icons.person_outline,
-                              title: 'Account Unavailable',
-                              message:
-                                  'The active account has '
-                                  'changed. Reopen Edit '
-                                  'Profile to continue.',
-                              actionLabel: 'Back to Profile',
-                              onActionPressed: busy
-                                  ? null
-                                  : () => context.go(RouteNames.profilePath),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppDimensions.pageHorizontalPadding,
+                      vertical: AppDimensions.spaceSM,
+                    ),
+                    child: Row(
+                      children: [
+                        if (!busy) ...[
+                          IconButton(
+                            tooltip: MaterialLocalizations.of(
+                              context,
+                            ).backButtonTooltip,
+                            onPressed: canPop
+                                ? () => navigator?.maybePop()
+                                : null,
+                            style: IconButton.styleFrom(
+                              backgroundColor: AppColors.scaffoldBackground,
+                              foregroundColor: AppColors.textPrimary,
+                              side: const BorderSide(
+                                color: AppColors.dividerBorder,
+                              ),
+                              shape: const RoundedRectangleBorder(
+                                borderRadius: BorderRadius.all(
+                                  Radius.circular(11),
+                                ),
+                              ),
+                              minimumSize: const Size(40, 40),
+                              tapTargetSize: MaterialTapTargetSize.padded,
                             ),
+                            icon: const BackButtonIcon(),
+                          ),
+                          const SizedBox(width: AppDimensions.spaceSM),
+                        ],
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Semantics(
+                                header: true,
+                                child: Text(
+                                  'Edit Student Profile',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: textTheme.titleLarge?.copyWith(
+                                    fontWeight: FontWeight.w700,
+                                    letterSpacing: -0.35,
+                                    color: AppColors.textPrimary,
+                                  ),
+                                ),
+                              ),
+                              Text(
+                                'Update your academic information',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: textTheme.bodySmall?.copyWith(
+                                  color: AppColors.textSecondary,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
                     ),
-                  ],
-                ),
+                  ),
+                  Expanded(
+                    child: SingleChildScrollView(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppDimensions.pageHorizontalPadding,
+                        vertical: AppDimensions.spaceLG,
+                      ),
+                      child: Center(
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 520),
+                          child: validAccount
+                              ? _buildForm(context, busy)
+                              : EmptyStateView(
+                                  icon: Icons.person_outline,
+                                  title: 'Account Unavailable',
+                                  message:
+                                      'The active account has '
+                                      'changed. Reopen Edit '
+                                      'Profile to continue.',
+                                  actionLabel: 'Back to Profile',
+                                  onActionPressed: busy
+                                      ? null
+                                      : () =>
+                                            context.go(RouteNames.profilePath),
+                                ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
           ),

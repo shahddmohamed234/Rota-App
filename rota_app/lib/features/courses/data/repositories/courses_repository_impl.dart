@@ -58,9 +58,7 @@ class CoursesRepositoryImpl implements CoursesRepository {
         courseId,
         searchQuery: searchQuery,
       );
-      return models
-          .map((NoteModel m) => m.toEntity())
-          .toList(growable: false);
+      return models.map((NoteModel m) => m.toEntity()).toList(growable: false);
     });
   }
 
@@ -80,9 +78,7 @@ class CoursesRepositoryImpl implements CoursesRepository {
       final List<NoteModel> models = await localDataSource.getSavedNotes(
         userId: userId,
       );
-      return models
-          .map((NoteModel m) => m.toEntity())
-          .toList(growable: false);
+      return models.map((NoteModel m) => m.toEntity()).toList(growable: false);
     });
   }
 
@@ -108,8 +104,8 @@ class CoursesRepositoryImpl implements CoursesRepository {
     String courseId,
   ) async {
     return _guard(() async {
-      final List<DiscussionPostModel> models =
-          await localDataSource.getCourseDiscussions(courseId);
+      final List<DiscussionPostModel> models = await localDataSource
+          .getCourseDiscussions(courseId);
       return models
           .map((DiscussionPostModel m) => m.toEntity())
           .toList(growable: false);
@@ -125,13 +121,35 @@ class CoursesRepositoryImpl implements CoursesRepository {
     required String content,
   }) async {
     return _guard(() async {
-      final DiscussionPostModel model =
-          await localDataSource.addCourseDiscussionPost(
-        courseId: courseId,
-        authorId: authorId,
-        authorName: authorName,
-        authorEmail: authorEmail,
-        content: content,
+      final DiscussionPostModel model = await localDataSource
+          .addCourseDiscussionPost(
+            courseId: courseId,
+            authorId: authorId,
+            authorName: authorName,
+            authorEmail: authorEmail,
+            content: content,
+          );
+      return model.toEntity();
+    });
+  }
+
+  @override
+  Future<Either<Failure, CourseEntity>> addCourse({
+    required String code,
+    required String title,
+    required String department,
+    required String instructorName,
+    required int semester,
+    String summaryDescription = '',
+  }) async {
+    return _guard(() async {
+      final CourseModel model = await localDataSource.addCourse(
+        code: code,
+        title: title,
+        department: department,
+        instructorName: instructorName,
+        semester: semester,
+        summaryDescription: summaryDescription,
       );
       return model.toEntity();
     });

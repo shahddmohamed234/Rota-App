@@ -1,67 +1,14 @@
-/*
- * ============================================================================
- * FILE: lib/features/objections/presentation/pages/objection_review_detail_page.dart
- * OWNER: Developer 6 (Feature Screens & QA Lead)
- * PHASE: Phase 3 — Screens & App Wiring
- * ============================================================================
- *
- * PURPOSE:
- * Detailed inspection and Note Owner decision screen for a single
- * `ObjectionEntity` (`objectionId`), combining `ObjectionStatusBadge`,
- * `TextDiffPreviewBox`, a link to open the target lecture note, and
- * `OwnerApprovalActionBar` to enforce **Business Rule 4**.
- *
- * DEPENDS ON (Must be ready before implementing):
- * - `lib/core/constants/app_colors.dart`
- * - `lib/core/constants/app_dimensions.dart`
- * - `lib/core/router/route_names.dart`
- * - `lib/core/utils/date_time_helper.dart`
- * - `lib/core/widgets/rota_wave_header.dart`
- * - `lib/core/widgets/state_views/error_state_view.dart`
- * - `lib/core/widgets/state_views/loading_state_view.dart`
- * - `lib/features/auth/presentation/cubit/auth_cubit.dart`
- * - `lib/features/objections/presentation/cubit/objections_cubit.dart`
- * - `lib/features/objections/presentation/cubit/objections_state.dart`
- * - `lib/features/objections/presentation/widgets/objection_status_badge.dart`
- * - `lib/features/objections/presentation/widgets/owner_approval_action_bar.dart`
- * - `lib/features/objections/presentation/widgets/text_diff_previes_box.dart`
- *
- * BUSINESS RULES ENFORCED:
- * - Rule 4 (Human-in-the-Loop OCR Objections & Note Owner Approval):
- *   - Checks `currentUser.id` from `AuthCubit`.
- *   - Only when `objection.canBeReviewedBy(currentUser.id)` is `true` (`noteOwnerId == currentUser.id && submitterId != currentUser.id && status == ObjectionStatus.inReview`) does `OwnerApprovalActionBar` allow tapping **"Approve & Patch OCR"** or **"Reject"**.
- *   - When the Note Owner taps **"Approve & Patch OCR"**, `ObjectionsCubit.reviewObjectionAsOwner(..., approve: true)` automatically patches `targetNote.ocrText` in Hive, transitions the badge to `Resolved (Patched)`, and displays the updated note OCR text immediately.
- *
- * DETAILED IMPLEMENTATION SPECIFICATION:
- * 1. Create `class ObjectionReviewDetailPage extends StatefulWidget`:
- *    - Property: `final String objectionId;`
- *    - In `initState()`, calls `context.read<ObjectionsCubit>().loadObjectionDetail(widget.objectionId)`.
- * 2. UI Sections inside `BlocConsumer<ObjectionsCubit, ObjectionsState>`:
- *    - Listener: on `ObjectionsCubitStatus.reviewSuccess`, shows a green confirmation `SnackBar` (`"Objection updated and OCR text patched in Hive!"`).
- *    - Builder:
- *      - `RotaWaveHeader(title: 'Objection Review Detail', subtitle: '${objection.courseCode} • ${objection.noteTitle}', showBackButton: true)`
- *      - Metadata Card: `ObjectionStatusBadge`, Submitter (`objection.submitterName`, `objection.submitterEmail`), Note Owner (`objection.noteOwnerName`), Submitted timestamp, and Submitter's explanation (`objection.explanation`).
- *      - `TextDiffPreviewBox(fullNoteOcrText: targetNote.ocrText, erroneousSnippet: objection.erroneousSnippet, proposedCorrection: objection.proposedCorrection, isAlreadyPatched: objection.status == ObjectionStatus.resolved)`
- *      - `"Open Full Lecture Note in Split-View Reader"` action tile navigating to `/courses/note/${objection.noteId}`.
- *      - `OwnerApprovalActionBar` wired to `cubit.reviewObjectionAsOwner(objectionId: objection.id, actingUserId: currentUser.id, approve: true / false, ownerReviewComment: comment)` and `onGoToProfileSwitcher: () => context.go(RouteNames.profilePath)`.
- *
- * IMPLEMENTATION CHECKLIST (TODO):
- * - [ ] Implement `ObjectionReviewDetailPage` composing metadata card, `TextDiffPreviewBox`, and `OwnerApprovalActionBar`.
- * - [ ] Verify live UI refresh when Note Owner approves and patches `targetNote.ocrText`.
- * ============================================================================
- */
-
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/constants/app_colors.dart';
+import '../../../../core/constants/app_dimensions.dart';
 import '../../../../core/enums/objection_status.dart';
 import '../../../../core/router/route_names.dart';
-import '../../../../core/widgets/rota_wave_header.dart';
+import '../../../../core/widgets/state_views/empty_state_view.dart';
 import '../../../../core/widgets/state_views/error_state_view.dart';
 import '../../../../core/widgets/state_views/loading_state_view.dart';
-import '../../../../core/widgets/state_views/empty_state_view.dart';
 import '../../../auth/presentation/cubit/auth_cubit.dart';
 import '../../../courses/domain/entities/note_entity.dart';
 import '../../domain/entities/objection_entity.dart';
@@ -247,80 +194,190 @@ class _ObjectionReviewDetailPageState extends State<ObjectionReviewDetailPage> {
     return '$formattedDate - $formattedTime';
   }
 
-  Widget _buildMetadataCard(ObjectionEntity objection) {
-    final explanation = objection.explanation?.trim();
+  static const Color _resolvedText = Color(0xFF065F46);
 
-    return Card(
-      color: AppColors.cardSurface,
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            ObjectionStatusBadge(status: objection.status),
-            const SizedBox(height: 16),
-            Text('Submitter: ${objection.submitterName}'),
-            const SizedBox(height: 6),
-            Text(objection.submitterEmail),
-            const Divider(),
-            Text('Note Owner: ${objection.noteOwnerName}'),
-            const SizedBox(height: 8),
-            Text(
-              'Submitted: '
-              '${_formatSubmittedDate(objection.createdAt)}',
-            ),
-            const Divider(),
-            const Text(
-              'Submitter Explanation',
-              style: TextStyle(
-                fontWeight: FontWeight.bold,
-                color: AppColors.primaryNavy,
+  Widget _metaRow(BuildContext context, String label, String value) {
+    final textTheme = Theme.of(context).textTheme;
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            width: 88,
+            child: Text(
+              label,
+              style: textTheme.bodySmall?.copyWith(
+                color: AppColors.textMuted,
+                fontWeight: FontWeight.w500,
               ),
             ),
-            const SizedBox(height: 8),
-            Text(
-              explanation == null || explanation.isEmpty
-                  ? 'No explanation provided.'
-                  : explanation,
-              style: const TextStyle(color: AppColors.textSecondary),
+          ),
+          const SizedBox(width: AppDimensions.spaceXS),
+          Expanded(
+            child: Text(
+              value,
+              style: textTheme.bodySmall?.copyWith(
+                color: AppColors.textPrimary,
+                fontWeight: FontWeight.w600,
+              ),
             ),
-          ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildMetadataCard(BuildContext context, ObjectionEntity objection) {
+    final textTheme = Theme.of(context).textTheme;
+    final explanation = objection.explanation?.trim();
+
+    return DecoratedBox(
+      decoration: const BoxDecoration(
+        borderRadius: BorderRadius.all(Radius.circular(16)),
+        boxShadow: AppColors.softCardShadows,
+      ),
+      child: Card(
+        margin: EdgeInsets.zero,
+        color: AppColors.cardSurface,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.all(Radius.circular(16)),
+          side: BorderSide(color: AppColors.dividerBorder),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  ObjectionStatusBadge(status: objection.status),
+                  const Spacer(),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 3.5,
+                    ),
+                    decoration: BoxDecoration(
+                      color: AppColors.accentSkySurface,
+                      borderRadius: const BorderRadius.all(Radius.circular(7)),
+                      border: Border.all(color: const Color(0xFFBAE6FD)),
+                    ),
+                    child: Text(
+                      objection.courseCode,
+                      style: textTheme.labelSmall?.copyWith(
+                        color: AppColors.accentSky,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              _metaRow(context, 'Submitter', objection.submitterName),
+              _metaRow(context, 'Email', objection.submitterEmail),
+              _metaRow(context, 'Note Owner', objection.noteOwnerName),
+              _metaRow(
+                context,
+                'Submitted',
+                _formatSubmittedDate(objection.createdAt),
+              ),
+              const Divider(height: 16, color: AppColors.dividerBorder),
+              Text(
+                'Submitter Explanation',
+                style: textTheme.labelMedium?.copyWith(
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.textSecondary,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                explanation == null || explanation.isEmpty
+                    ? 'No explanation provided.'
+                    : explanation,
+                style: textTheme.bodyMedium?.copyWith(
+                  fontSize: 13.5,
+                  color: AppColors.textPrimary,
+                  height: 1.45,
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
   }
 
-  Widget _buildUpdatedOcrCard(NoteEntity note) {
-    return Card(
-      color: AppColors.successSurface,
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
+  Widget _buildUpdatedOcrCard(BuildContext context, NoteEntity note) {
+    final textTheme = Theme.of(context).textTheme;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
           children: [
-            const Row(
-              children: [
-                Icon(Icons.check_circle_outline, color: AppColors.successGreen),
-                SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    'Current Lecture Note OCR Text',
-                    style: TextStyle(
-                      fontWeight: FontWeight.bold,
-                      color: AppColors.primaryNavy,
-                    ),
-                  ),
-                ),
-              ],
+            const ExcludeSemantics(
+              child: Icon(
+                Icons.check_circle_outline_rounded,
+                size: 17,
+                color: _resolvedText,
+              ),
             ),
-            const SizedBox(height: 12),
-            SelectableText(
-              note.ocrText,
-              style: const TextStyle(color: AppColors.textPrimary),
+            const SizedBox(width: 7),
+            Expanded(
+              child: Text(
+                'Current Lecture Note OCR Text',
+                style: textTheme.titleMedium?.copyWith(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: -0.25,
+                  color: AppColors.textPrimary,
+                ),
+              ),
             ),
           ],
         ),
-      ),
+        const SizedBox(height: 8),
+        DecoratedBox(
+          decoration: const BoxDecoration(
+            borderRadius: BorderRadius.all(Radius.circular(16)),
+            boxShadow: AppColors.softCardShadows,
+          ),
+          child: Card(
+            margin: EdgeInsets.zero,
+            color: AppColors.cardSurface,
+            surfaceTintColor: Colors.transparent,
+            elevation: 0,
+            shape: RoundedRectangleBorder(
+              borderRadius: const BorderRadius.all(Radius.circular(16)),
+              side: BorderSide(
+                color: AppColors.successGreen.withValues(alpha: 0.35),
+              ),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.all(14),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxHeight: 180),
+                child: Scrollbar(
+                  child: SingleChildScrollView(
+                    child: SelectableText(
+                      note.ocrText,
+                      style: textTheme.bodyMedium?.copyWith(
+                        fontSize: 13.5,
+                        color: AppColors.textPrimary,
+                        height: 1.5,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
     );
   }
 
@@ -348,18 +405,20 @@ class _ObjectionReviewDetailPageState extends State<ObjectionReviewDetailPage> {
   }
 
   Widget _buildReviewContent({
+    required BuildContext context,
     required ObjectionEntity objection,
     required NoteEntity note,
     required String currentUserId,
     required bool busy,
   }) {
+    final textTheme = Theme.of(context).textTheme;
     final isResolved = objection.status == ObjectionStatus.resolved;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _buildMetadataCard(objection),
-        const SizedBox(height: 16),
+        _buildMetadataCard(context, objection),
+        const SizedBox(height: 12),
         TextDiffPreviewBox(
           fullNoteOcrText: note.ocrText,
           erroneousSnippet: objection.erroneousSnippet,
@@ -368,25 +427,75 @@ class _ObjectionReviewDetailPageState extends State<ObjectionReviewDetailPage> {
           matchingMode: TextDiffMatchingMode.normalized,
         ),
         if (isResolved) ...[
-          const SizedBox(height: 16),
-          _buildUpdatedOcrCard(note),
+          const SizedBox(height: 12),
+          _buildUpdatedOcrCard(context, note),
         ],
-        const SizedBox(height: 16),
-        Card(
-          child: ListTile(
-            leading: const Icon(
-              Icons.menu_book_outlined,
-              color: AppColors.primaryNavy,
+        const SizedBox(height: 12),
+        DecoratedBox(
+          decoration: const BoxDecoration(
+            borderRadius: BorderRadius.all(Radius.circular(14)),
+            boxShadow: AppColors.softCardShadows,
+          ),
+          child: Card(
+            margin: EdgeInsets.zero,
+            color: AppColors.cardSurface,
+            surfaceTintColor: Colors.transparent,
+            elevation: 0,
+            clipBehavior: Clip.antiAlias,
+            shape: const RoundedRectangleBorder(
+              borderRadius: BorderRadius.all(Radius.circular(14)),
+              side: BorderSide(color: AppColors.dividerBorder),
             ),
-            title: const Text(
-              'Open Full Lecture Note '
-              'in Split-View Reader',
+            child: InkWell(
+              onTap: busy ? null : () => _openLectureNote(objection),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 12,
+                ),
+                child: Row(
+                  children: [
+                    ExcludeSemantics(
+                      child: Container(
+                        width: 32,
+                        height: 32,
+                        decoration: BoxDecoration(
+                          color: AppColors.accentSkySurface,
+                          borderRadius: const BorderRadius.all(
+                            Radius.circular(9),
+                          ),
+                          border: Border.all(color: const Color(0xFFBAE6FD)),
+                        ),
+                        child: const Icon(
+                          Icons.menu_book_outlined,
+                          size: 17,
+                          color: AppColors.accentSky,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        'Open Full Lecture Note in Split-View Reader',
+                        style: textTheme.titleSmall?.copyWith(
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.textPrimary,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: AppDimensions.spaceXS),
+                    const Icon(
+                      Icons.chevron_right_rounded,
+                      size: 20,
+                      color: AppColors.accentSky,
+                    ),
+                  ],
+                ),
+              ),
             ),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: busy ? null : () => _openLectureNote(objection),
           ),
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: 12),
         OwnerApprovalActionBar(
           key: ValueKey('${objection.id}-$currentUserId'),
           objection: objection,
@@ -404,7 +513,7 @@ class _ObjectionReviewDetailPageState extends State<ObjectionReviewDetailPage> {
     );
   }
 
-  Widget _buildContent(ObjectionsState state) {
+  Widget _buildContent(BuildContext context, ObjectionsState state) {
     final user = context.watch<AuthCubit>().state.currentUser;
 
     if (user == null) {
@@ -448,6 +557,7 @@ class _ObjectionReviewDetailPageState extends State<ObjectionReviewDetailPage> {
     }
 
     return _buildReviewContent(
+      context: context,
       objection: objection,
       note: note,
       currentUserId: user.id,
@@ -457,6 +567,11 @@ class _ObjectionReviewDetailPageState extends State<ObjectionReviewDetailPage> {
 
   @override
   Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+    final navigator = Navigator.maybeOf(context);
+    final canPop =
+        ModalRoute.of(context)?.canPop ?? navigator?.canPop() ?? false;
+
     return BlocConsumer<ObjectionsCubit, ObjectionsState>(
       listener: (context, state) => _handleState(state),
       builder: (context, state) {
@@ -474,24 +589,101 @@ class _ObjectionReviewDetailPageState extends State<ObjectionReviewDetailPage> {
           child: Scaffold(
             backgroundColor: AppColors.scaffoldBackground,
             body: SafeArea(
-              child: SingleChildScrollView(
-                child: Column(
-                  children: [
-                    RotaWaveHeader(
-                      title: 'Objection Review Detail',
-                      subtitle: hasMatchingObjection
-                          ? '${objection.courseCode} - '
-                                '${objection.noteTitle}'
-                          : 'Note Owner approval '
-                                'and OCR correction',
-                      showBackButton: !busy,
+              child: Column(
+                children: [
+                  Container(
+                    decoration: const BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [Color(0xFFFFFFFF), Color(0xFFEAF4FC)],
+                      ),
+                      border: Border(
+                        bottom: BorderSide(color: AppColors.dividerBorder),
+                      ),
                     ),
-                    Padding(
-                      padding: const EdgeInsets.all(16),
-                      child: _buildContent(state),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppDimensions.pageHorizontalPadding,
+                      vertical: AppDimensions.spaceSM,
                     ),
-                  ],
-                ),
+                    child: Row(
+                      children: [
+                        if (!busy) ...[
+                          IconButton(
+                            tooltip: MaterialLocalizations.of(
+                              context,
+                            ).backButtonTooltip,
+                            onPressed: canPop
+                                ? () => navigator?.maybePop()
+                                : null,
+                            style: IconButton.styleFrom(
+                              backgroundColor: AppColors.cardSurface,
+                              foregroundColor: AppColors.textPrimary,
+                              side: const BorderSide(
+                                color: AppColors.dividerBorder,
+                              ),
+                              shape: const RoundedRectangleBorder(
+                                borderRadius: BorderRadius.all(
+                                  Radius.circular(11),
+                                ),
+                              ),
+                              minimumSize: const Size(40, 40),
+                              tapTargetSize: MaterialTapTargetSize.padded,
+                            ),
+                            icon: const BackButtonIcon(),
+                          ),
+                          const SizedBox(width: AppDimensions.spaceSM),
+                        ],
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Semantics(
+                                header: true,
+                                child: Text(
+                                  'Objection Review Detail',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: textTheme.titleLarge?.copyWith(
+                                    fontWeight: FontWeight.w700,
+                                    letterSpacing: -0.35,
+                                    color: AppColors.textPrimary,
+                                  ),
+                                ),
+                              ),
+                              Text(
+                                hasMatchingObjection
+                                    ? '${objection.courseCode} • ${objection.noteTitle}'
+                                    : 'Note Owner approval and OCR correction',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: textTheme.bodySmall?.copyWith(
+                                  color: AppColors.textSecondary,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Expanded(
+                    child: SingleChildScrollView(
+                      padding: const EdgeInsets.fromLTRB(
+                        AppDimensions.spaceMD,
+                        12,
+                        AppDimensions.spaceMD,
+                        20,
+                      ),
+                      child: Center(
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 680),
+                          child: _buildContent(context, state),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
           ),

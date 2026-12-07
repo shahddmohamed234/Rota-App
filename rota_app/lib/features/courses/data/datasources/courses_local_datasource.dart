@@ -43,10 +43,7 @@ abstract class CoursesLocalDataSource {
 
   /// Toggles the bookmark state for [noteId] under [userId].
   /// Returns `true` if the note is now saved, `false` if it was removed.
-  Future<bool> toggleSaveNote({
-    required String userId,
-    required String noteId,
-  });
+  Future<bool> toggleSaveNote({required String userId, required String noteId});
 
   /// Returns all discussion posts for [courseId], sorted ascending by
   /// `createdAt`.
@@ -60,6 +57,15 @@ abstract class CoursesLocalDataSource {
     required String authorName,
     required String authorEmail,
     required String content,
+  });
+
+  Future<CourseModel> addCourse({
+    required String code,
+    required String title,
+    required String department,
+    required String instructorName,
+    required int semester,
+    String summaryDescription = '',
   });
 }
 
@@ -83,8 +89,7 @@ class CoursesLocalDataSourceImpl implements CoursesLocalDataSource {
       final List<CourseModel> courses = _hiveService.coursesBox.values
           .whereType<Map>()
           .map(
-            (dynamic raw) =>
-                CourseModel.fromMap(raw as Map<dynamic, dynamic>),
+            (dynamic raw) => CourseModel.fromMap(raw as Map<dynamic, dynamic>),
           )
           .toList();
 
@@ -123,8 +128,7 @@ class CoursesLocalDataSourceImpl implements CoursesLocalDataSource {
         );
       case CourseSortOption.recentlyUpdated:
         courses.sort(
-          (CourseModel a, CourseModel b) =>
-              b.updatedAt.compareTo(a.updatedAt),
+          (CourseModel a, CourseModel b) => b.updatedAt.compareTo(a.updatedAt),
         );
     }
   }
@@ -156,10 +160,7 @@ class CoursesLocalDataSourceImpl implements CoursesLocalDataSource {
     try {
       final List<NoteModel> notes = _hiveService.notesBox.values
           .whereType<Map>()
-          .map(
-            (dynamic raw) =>
-                NoteModel.fromMap(raw as Map<dynamic, dynamic>),
-          )
+          .map((dynamic raw) => NoteModel.fromMap(raw as Map<dynamic, dynamic>))
           .where((NoteModel n) => n.courseId == courseId)
           .toList();
 
@@ -228,9 +229,7 @@ class CoursesLocalDataSourceImpl implements CoursesLocalDataSource {
       }
       return results;
     } catch (e) {
-      throw LocalCacheException(
-        'Failed to load saved notes for $userId: $e',
-      );
+      throw LocalCacheException('Failed to load saved notes for $userId: $e');
     }
   }
 
@@ -267,8 +266,7 @@ class CoursesLocalDataSourceImpl implements CoursesLocalDataSource {
     String courseId,
   ) async {
     try {
-      final List<DiscussionPostModel> posts = _hiveService
-          .discussionsBox.values
+      final List<DiscussionPostModel> posts = _hiveService.discussionsBox.values
           .whereType<Map>()
           .map(
             (dynamic raw) =>
@@ -298,8 +296,7 @@ class CoursesLocalDataSourceImpl implements CoursesLocalDataSource {
     required String content,
   }) async {
     try {
-      final String postId =
-          'post_${DateTime.now().millisecondsSinceEpoch}';
+      final String postId = 'post_${DateTime.now().millisecondsSinceEpoch}';
       final DiscussionPostModel post = DiscussionPostModel(
         id: postId,
         courseId: courseId,
@@ -315,8 +312,9 @@ class CoursesLocalDataSourceImpl implements CoursesLocalDataSource {
       // Increment discussionsCount on the parent course.
       final dynamic rawCourse = _hiveService.coursesBox.get(courseId);
       if (rawCourse != null) {
-        final CourseModel course =
-            CourseModel.fromMap(rawCourse as Map<dynamic, dynamic>);
+        final CourseModel course = CourseModel.fromMap(
+          rawCourse as Map<dynamic, dynamic>,
+        );
         final CourseModel updated = CourseModel(
           id: course.id,
           code: course.code,
@@ -338,6 +336,71 @@ class CoursesLocalDataSourceImpl implements CoursesLocalDataSource {
       throw LocalCacheException(
         'Failed to add discussion post to course $courseId: $e',
       );
+    }
+  }
+
+  @override
+  Future<CourseModel> addCourse({
+    required String code,
+    required String title,
+    required String department,
+    required String instructorName,
+    required int semester,
+    String summaryDescription = '',
+  }) async {
+    try {
+      final String normalizedCode = code.trim().toUpperCase();
+      bool exists = false;
+      for (final dynamic raw in _hiveService.coursesBox.values) {
+        if (raw is Map) {
+          final String existingCode = (raw['code'] as String? ?? '')
+              .trim()
+              .toUpperCase();
+          if (existingCode == normalizedCode) {
+            exists = true;
+            break;
+          }
+        }
+      }
+      if (exists) {
+        throw LocalCacheException(
+          'Course code $normalizedCode already exists.',
+        );
+      }
+
+      final String cleanTitle = title.trim();
+      final String cleanDepartment = department.trim();
+      final String cleanInstructor = instructorName.trim();
+      final String cleanSummary = summaryDescription.trim().isEmpty
+          ? 'Custom course instructed by $cleanInstructor.'
+          : summaryDescription.trim();
+      final String slug = normalizedCode.toLowerCase().replaceAll(
+        RegExp(r'[^a-z0-9]'),
+        '',
+      );
+      final String id =
+          'course_${slug.isEmpty ? 'custom' : slug}_${DateTime.now().millisecondsSinceEpoch}';
+
+      final CourseModel course = CourseModel(
+        id: id,
+        code: normalizedCode,
+        title: cleanTitle,
+        department: cleanDepartment,
+        instructorName: cleanInstructor,
+        semester: semester,
+        summaryDescription: cleanSummary,
+        keyTopics: const <String>[],
+        notesCount: 0,
+        discussionsCount: 0,
+        updatedAt: DateTime.now().toUtc(),
+      );
+
+      await _hiveService.coursesBox.put(course.id, course.toMap());
+      return course;
+    } on RotaAppException {
+      rethrow;
+    } catch (e) {
+      throw LocalCacheException('Failed to add course: $e');
     }
   }
 }

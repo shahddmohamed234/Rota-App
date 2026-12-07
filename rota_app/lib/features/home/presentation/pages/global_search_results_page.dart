@@ -53,8 +53,8 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/constants/app_colors.dart';
+import '../../../../core/constants/app_dimensions.dart';
 import '../../../../core/router/route_names.dart';
-import '../../../../core/widgets/rota_wave_header.dart';
 import '../../../../core/widgets/state_views/empty_state_view.dart';
 import '../../../../core/widgets/state_views/error_state_view.dart';
 import '../../../../core/widgets/state_views/loading_state_view.dart';
@@ -164,40 +164,149 @@ class _GlobalSearchResultsPageState extends State<GlobalSearchResultsPage> {
     _submitSearch('');
   }
 
-  Widget _buildSectionTitle(String title) {
+  static const Color _accentTeal = Color(0xFF007A91);
+
+  Widget _buildSectionTitle(BuildContext context, String title) {
+    final textTheme = Theme.of(context).textTheme;
+
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 16),
+      padding: const EdgeInsets.only(
+        top: AppDimensions.spaceMD,
+        bottom: AppDimensions.spaceSM,
+      ),
+      child: Semantics(
+        header: true,
+        child: Text(
+          title,
+          style: textTheme.titleMedium?.copyWith(
+            fontSize: 16,
+            fontWeight: FontWeight.w700,
+            letterSpacing: -0.25,
+            color: AppColors.textPrimary,
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildCourseTile(BuildContext context, CourseEntity course) {
+    final textTheme = Theme.of(context).textTheme;
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Card(
+        margin: EdgeInsets.zero,
+        color: AppColors.cardSurface,
+        surfaceTintColor: Colors.transparent,
+        clipBehavior: Clip.antiAlias,
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.all(Radius.circular(14)),
+          side: BorderSide(color: AppColors.dividerBorder),
+        ),
+        child: InkWell(
+          onTap: () => context.push(RouteNames.courseDetail(course.id)),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            child: Row(
+              children: [
+                Container(
+                  width: 40,
+                  height: 40,
+                  decoration: const BoxDecoration(
+                    color: AppColors.accentTurquoiseSurface,
+                    borderRadius: BorderRadius.all(Radius.circular(11)),
+                  ),
+                  child: const Icon(
+                    Icons.school_outlined,
+                    size: 20,
+                    color: _accentTeal,
+                  ),
+                ),
+                const SizedBox(width: AppDimensions.spaceSM),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 7,
+                              vertical: 2,
+                            ),
+                            decoration: const BoxDecoration(
+                              color: AppColors.elevatedSurface,
+                              borderRadius: BorderRadius.all(
+                                Radius.circular(6),
+                              ),
+                            ),
+                            child: Text(
+                              course.code,
+                              style: textTheme.labelSmall?.copyWith(
+                                color: AppColors.primaryNavy,
+                                fontWeight: FontWeight.w700,
+                                letterSpacing: 0.25,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          Expanded(
+                            child: Text(
+                              course.department,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: textTheme.bodySmall?.copyWith(
+                                color: AppColors.textMuted,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 5),
+                      Text(
+                        course.title,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: textTheme.titleSmall?.copyWith(
+                          color: AppColors.textPrimary,
+                          fontWeight: FontWeight.w600,
+                          letterSpacing: -0.15,
+                          height: 1.25,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: AppDimensions.spaceXS),
+                const Icon(
+                  Icons.chevron_right_rounded,
+                  size: 20,
+                  color: AppColors.textMuted,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildEmptySectionHint(BuildContext context, String message) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppDimensions.spaceXS),
       child: Text(
-        title,
-        style: const TextStyle(
-          fontSize: 18,
-          fontWeight: FontWeight.bold,
-          color: AppColors.primaryNavy,
-        ),
+        message,
+        style: Theme.of(
+          context,
+        ).textTheme.bodySmall?.copyWith(color: AppColors.textMuted),
       ),
     );
   }
 
-  Widget _buildCourseTile(CourseEntity course) {
-    return Card(
-      color: AppColors.cardSurface,
-      child: ListTile(
-        leading: const Icon(
-          Icons.school_outlined,
-          color: AppColors.accentTurquoise,
-        ),
-        title: Text(course.title),
-        subtitle: Text('${course.code} | ${course.department}'),
-        trailing: const Icon(Icons.chevron_right),
-        onTap: () => context.push(RouteNames.courseDetail(course.id)),
-      ),
-    );
-  }
-
-  Widget _buildResults(HomeState state) {
+  Widget _buildResults(BuildContext context, HomeState state) {
     if (_searchQuery.isEmpty) {
       return const EmptyStateView(
-        icon: Icons.manage_search,
+        icon: Icons.manage_search_rounded,
         title: 'Search inside handwritten & PDF OCR lecture notes',
         message: 'Enter an academic keyword, course code or note title.',
       );
@@ -228,7 +337,7 @@ class _GlobalSearchResultsPageState extends State<GlobalSearchResultsPage> {
 
     if (result.isEmpty) {
       return EmptyStateView(
-        icon: Icons.search_off,
+        icon: Icons.search_off_rounded,
         title: 'No Matching Notes or Courses',
         message: 'No OCR text or course matched "$_searchQuery".',
       );
@@ -237,25 +346,36 @@ class _GlobalSearchResultsPageState extends State<GlobalSearchResultsPage> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _buildSectionTitle('Matched Courses (${result.matchedCourses.length})'),
-        for (final course in result.matchedCourses) _buildCourseTile(course),
         _buildSectionTitle(
+          context,
+          'Matched Courses (${result.matchedCourses.length})',
+        ),
+        if (result.matchedCourses.isEmpty)
+          _buildEmptySectionHint(context, 'No courses matched "$_searchQuery".')
+        else
+          for (final course in result.matchedCourses)
+            _buildCourseTile(context, course),
+        _buildSectionTitle(
+          context,
           'Matched inside Note Titles & OCR Text '
           '(${result.matchedNotes.length})',
         ),
-        for (final item in result.matchedNotes)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 12),
-            child: RecentNoteTile(
-              note: item.note,
-              matchedOcrSnippet: item.matchedSnippetPreview,
-              matchQuery: _searchQuery,
-              onTap: () => context.push(
-                RouteNames.noteReader(item.note.id),
-                extra: _searchQuery,
+        if (result.matchedNotes.isEmpty)
+          _buildEmptySectionHint(context, 'No lecture notes matched "$_searchQuery".')
+        else
+          for (final item in result.matchedNotes)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: RecentNoteTile(
+                note: item.note,
+                matchedOcrSnippet: item.matchedSnippetPreview,
+                matchQuery: _searchQuery,
+                onTap: () => context.push(
+                  RouteNames.noteReader(item.note.id),
+                  extra: _searchQuery,
+                ),
               ),
             ),
-          ),
       ],
     );
   }
@@ -269,45 +389,137 @@ class _GlobalSearchResultsPageState extends State<GlobalSearchResultsPage> {
 
   @override
   Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+    final navigator = Navigator.maybeOf(context);
+    final canPop = ModalRoute.of(context)?.canPop ?? navigator?.canPop() ?? false;
+
     return Scaffold(
       backgroundColor: AppColors.scaffoldBackground,
       body: SafeArea(
         child: Column(
           children: [
-            RotaWaveHeader(
-              title: 'Global Search',
-              showBackButton: true,
-              bottomChild: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: TextField(
-                  controller: _searchController,
-                  autofocus: true,
-                  textInputAction: TextInputAction.search,
-                  onChanged: _executeSearch,
-                  onSubmitted: _submitSearch,
-                  decoration: InputDecoration(
-                    filled: true,
-                    fillColor: AppColors.cardSurface,
-                    hintText: 'Search notes, courses or OCR text...',
-                    prefixIcon: const Icon(Icons.search),
-                    suffixIcon: IconButton(
-                      tooltip: 'Clear search',
-                      icon: const Icon(Icons.clear),
-                      onPressed: _clearSearch,
-                    ),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(14),
+            Container(
+              decoration: const BoxDecoration(
+                color: AppColors.cardSurface,
+                border: Border(
+                  bottom: BorderSide(color: AppColors.dividerBorder),
+                ),
+              ),
+              padding: const EdgeInsets.fromLTRB(
+                AppDimensions.pageHorizontalPadding,
+                AppDimensions.spaceSM,
+                AppDimensions.pageHorizontalPadding,
+                AppDimensions.spaceMD,
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      IconButton(
+                        tooltip: MaterialLocalizations.of(
+                          context,
+                        ).backButtonTooltip,
+                        onPressed: canPop ? () => navigator?.maybePop() : null,
+                        style: IconButton.styleFrom(
+                          backgroundColor: AppColors.scaffoldBackground,
+                          foregroundColor: AppColors.textPrimary,
+                          side: const BorderSide(
+                            color: AppColors.dividerBorder,
+                          ),
+                          shape: const RoundedRectangleBorder(
+                            borderRadius: BorderRadius.all(Radius.circular(11)),
+                          ),
+                          minimumSize: const Size(40, 40),
+                          tapTargetSize: MaterialTapTargetSize.padded,
+                        ),
+                        icon: const BackButtonIcon(),
+                      ),
+                      const SizedBox(width: AppDimensions.spaceSM),
+                      Expanded(
+                        child: Semantics(
+                          header: true,
+                          child: Text(
+                            'Global Search',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: textTheme.titleLarge?.copyWith(
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: -0.35,
+                              color: AppColors.textPrimary,
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: AppDimensions.spaceXS),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 9,
+                          vertical: 4,
+                        ),
+                        decoration: const BoxDecoration(
+                          color: AppColors.accentTurquoiseSurface,
+                          borderRadius: BorderRadius.all(
+                            Radius.circular(AppDimensions.radiusPill),
+                          ),
+                        ),
+                        child: Text(
+                          'Full-Text OCR',
+                          style: textTheme.labelSmall?.copyWith(
+                            color: _accentTeal,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: 0.2,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: AppDimensions.spaceSM),
+                  TextField(
+                    controller: _searchController,
+                    autofocus: true,
+                    textInputAction: TextInputAction.search,
+                    onChanged: _executeSearch,
+                    onSubmitted: _submitSearch,
+                    decoration: InputDecoration(
+                      filled: true,
+                      fillColor: AppColors.scaffoldBackground,
+                      hintText: 'Search notes, courses or OCR text...',
+                      prefixIcon: const Icon(
+                        Icons.search_rounded,
+                        color: AppColors.textSecondary,
+                      ),
+                      suffixIcon: IconButton(
+                        tooltip: 'Clear search',
+                        icon: Icon(
+                          Icons.close_rounded,
+                          size: 18,
+                          color: _searchQuery.isEmpty
+                              ? AppColors.textMuted
+                              : AppColors.textSecondary,
+                        ),
+                        onPressed: _clearSearch,
+                      ),
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: AppDimensions.spaceMD,
+                        vertical: 14,
+                      ),
                     ),
                   ),
-                ),
+                ],
               ),
             ),
             Expanded(
               child: BlocBuilder<HomeCubit, HomeState>(
                 builder: (context, state) {
                   return SingleChildScrollView(
-                    padding: const EdgeInsets.all(16),
-                    child: _buildResults(state),
+                    padding: const EdgeInsets.fromLTRB(
+                      AppDimensions.pageHorizontalPadding,
+                      AppDimensions.spaceXS,
+                      AppDimensions.pageHorizontalPadding,
+                      AppDimensions.spaceLG,
+                    ),
+                    child: _buildResults(context, state),
                   );
                 },
               ),

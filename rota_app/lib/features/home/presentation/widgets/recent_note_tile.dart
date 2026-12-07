@@ -61,105 +61,20 @@ class RecentNoteTile extends StatelessWidget {
 
   static const int _maxAccessiblePreviewLength = 160;
   static final _previewWhitespace = RegExp(r'[\s\u0085]+');
+  static const Color _accentTeal = Color(0xFF007A91);
+  static const Color _verifiedText = Color(0xFF065F46);
+  static const Color _pdfTint = Color(0xFFEEF3F8);
 
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
     final preview = matchedOcrSnippet ?? note.ocrText;
+    final isMatchedSnippet = matchedOcrSnippet != null;
+    final isPdf = note.fileType == NoteFileType.pdfDocument;
+    final isVerifiedEnglish =
+        note.languageStatus == LanguageFilterStatus.validEnglish;
     final metadataStyle = textTheme.bodySmall?.copyWith(
       color: AppColors.textSecondary,
-    );
-    final labelSize = textTheme.bodySmall?.fontSize ?? 12;
-    final largeText =
-        MediaQuery.textScalerOf(context).scale(labelSize) >= labelSize * 1.5;
-
-    final details = Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.start,
-      spacing: AppDimensions.spaceXXS,
-      children: [
-        Text(
-          note.title,
-          style: textTheme.titleMedium?.copyWith(
-            color: AppColors.primaryNavy,
-            fontWeight: FontWeight.bold,
-          ),
-        ),
-        Text('${note.weekLabel} • By ${note.ownerName}', style: metadataStyle),
-        if (preview.trim().isNotEmpty)
-          Text.rich(
-            _highlightedPreview(preview),
-            semanticsLabel: _accessiblePreview(preview),
-            style: metadataStyle,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-          ),
-      ],
-    );
-    final status = Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.end,
-      spacing: AppDimensions.spaceXXS,
-      children: [
-        if (note.languageStatus == LanguageFilterStatus.validEnglish)
-          DecoratedBox(
-            decoration: const BoxDecoration(
-              color: AppColors.successSurface,
-              borderRadius: BorderRadius.all(
-                Radius.circular(AppDimensions.radiusPill),
-              ),
-            ),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppDimensions.spaceXS,
-                vertical: AppDimensions.spaceXXS,
-              ),
-              child: Text(
-                'EN',
-                semanticsLabel: 'Verified English',
-                style: textTheme.labelSmall?.copyWith(
-                  color: AppColors.primaryNavy,
-                ),
-              ),
-            ),
-          ),
-        Text(
-          DateTimeHelper.formatRelativeTime(note.updatedAt),
-          textAlign: TextAlign.end,
-          style: metadataStyle,
-        ),
-      ],
-    );
-    final fileBadge = Ink(
-      decoration: const BoxDecoration(
-        color: AppColors.primaryNavy,
-        borderRadius: BorderRadius.all(Radius.circular(AppDimensions.radiusSM)),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(AppDimensions.spaceXS),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          spacing: AppDimensions.spaceXXS,
-          children: [
-            Icon(
-              switch (note.fileType) {
-                NoteFileType.pdfDocument => Icons.picture_as_pdf_outlined,
-                NoteFileType.handwrittenImage => Icons.image_outlined,
-              },
-              size: AppDimensions.iconMD,
-              color: AppColors.accentTurquoiseLight,
-            ),
-            Text(
-              note.courseCode,
-              textAlign: TextAlign.center,
-              semanticsLabel: '${note.fileType.label}, ${note.courseCode}',
-              style: textTheme.labelSmall?.copyWith(
-                color: AppColors.textOnNavy,
-              ),
-            ),
-          ],
-        ),
-      ),
     );
 
     return Card(
@@ -168,54 +83,153 @@ class RecentNoteTile extends StatelessWidget {
       surfaceTintColor: Colors.transparent,
       clipBehavior: Clip.antiAlias,
       semanticContainer: false,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.all(Radius.circular(14)),
+        side: BorderSide(color: AppColors.dividerBorder),
+      ),
       child: MergeSemantics(
         child: Semantics(
           button: true,
           child: InkWell(
             onTap: onTap,
             child: Padding(
-              padding: const EdgeInsets.all(AppDimensions.spaceSM),
-              child: LayoutBuilder(
-                builder: (context, constraints) {
-                  const gap = AppDimensions.spaceSM;
-                  final stackDetails = largeText || constraints.maxWidth < 320;
-                  if (stackDetails) {
-                    return Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      spacing: gap,
-                      children: [
-                        Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          spacing: gap,
-                          children: [
-                            SizedBox(
-                              width: (constraints.maxWidth / 2).clamp(0, 120),
-                              child: fileBadge,
-                            ),
-                            Expanded(child: status),
-                          ],
-                        ),
-                        details,
-                      ],
-                    );
-                  }
-                  return Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    spacing: gap,
+              padding: const EdgeInsets.all(14),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
                     children: [
-                      SizedBox(
-                        width: AppDimensions.iconHero + AppDimensions.spaceXS,
-                        child: fileBadge,
+                      Container(
+                        width: 32,
+                        height: 32,
+                        decoration: BoxDecoration(
+                          color: isPdf
+                              ? _pdfTint
+                              : AppColors.accentTurquoiseSurface,
+                          borderRadius: const BorderRadius.all(
+                            Radius.circular(9),
+                          ),
+                        ),
+                        child: Icon(
+                          isPdf
+                              ? Icons.picture_as_pdf_outlined
+                              : Icons.image_outlined,
+                          size: 17,
+                          color: isPdf ? AppColors.primaryNavy : _accentTeal,
+                        ),
                       ),
-                      Expanded(child: details),
-                      ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 96),
-                        child: status,
+                      const SizedBox(width: 10),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 7,
+                          vertical: 3,
+                        ),
+                        decoration: const BoxDecoration(
+                          color: AppColors.elevatedSurface,
+                          borderRadius: BorderRadius.all(Radius.circular(6)),
+                        ),
+                        child: Text(
+                          note.courseCode,
+                          semanticsLabel:
+                              '${note.fileType.label}, ${note.courseCode}',
+                          style: textTheme.labelSmall?.copyWith(
+                            color: AppColors.primaryNavy,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: 0.25,
+                          ),
+                        ),
+                      ),
+                      if (isVerifiedEnglish) ...[
+                        const SizedBox(width: 6),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 7,
+                            vertical: 3,
+                          ),
+                          decoration: const BoxDecoration(
+                            color: AppColors.successSurface,
+                            borderRadius: BorderRadius.all(Radius.circular(6)),
+                          ),
+                          child: Text(
+                            'EN',
+                            semanticsLabel: 'Verified English',
+                            style: textTheme.labelSmall?.copyWith(
+                              color: _verifiedText,
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: 0.3,
+                            ),
+                          ),
+                        ),
+                      ],
+                      const SizedBox(width: AppDimensions.spaceXS),
+                      Expanded(
+                        child: Text(
+                          DateTimeHelper.formatRelativeTime(note.updatedAt),
+                          textAlign: TextAlign.end,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: textTheme.labelSmall?.copyWith(
+                            color: AppColors.textMuted,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
                       ),
                     ],
-                  );
-                },
+                  ),
+                  const SizedBox(height: 10),
+                  Text(
+                    note.title,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: textTheme.titleMedium?.copyWith(
+                      color: AppColors.textPrimary,
+                      fontWeight: FontWeight.w600,
+                      letterSpacing: -0.2,
+                      height: 1.28,
+                    ),
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    '${note.weekLabel} • By ${note.ownerName}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: metadataStyle,
+                  ),
+                  if (preview.trim().isNotEmpty) ...[
+                    const SizedBox(height: AppDimensions.spaceXS),
+                    if (isMatchedSnippet)
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: AppDimensions.spaceXS,
+                        ),
+                        decoration: const BoxDecoration(
+                          color: AppColors.scaffoldBackground,
+                          borderRadius: BorderRadius.all(Radius.circular(9)),
+                          border: Border.fromBorderSide(
+                            BorderSide(color: AppColors.dividerBorder),
+                          ),
+                        ),
+                        child: Text.rich(
+                          _highlightedPreview(preview),
+                          semanticsLabel: _accessiblePreview(preview),
+                          style: metadataStyle?.copyWith(height: 1.42),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      )
+                    else
+                      Text.rich(
+                        _highlightedPreview(preview),
+                        semanticsLabel: _accessiblePreview(preview),
+                        style: metadataStyle?.copyWith(height: 1.42),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                  ],
+                ],
               ),
             ),
           ),

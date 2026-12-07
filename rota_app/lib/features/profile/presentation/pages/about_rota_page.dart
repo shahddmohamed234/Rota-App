@@ -43,53 +43,71 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/config/app_config.dart';
 import '../../../../core/constants/app_colors.dart';
-import '../../../../core/widgets/rota_wave_header.dart';
+import '../../../../core/constants/app_dimensions.dart';
 
 class AboutRotaPage extends StatelessWidget {
   const AboutRotaPage({super.key});
 
-  Widget _buildSection({
+  static const Color _accentTeal = Color(0xFF007A91);
+
+  static const _techStack = [
+    'Hive NoSQL',
+    'SharedPreferences',
+    'Clean Architecture',
+    'flutter_bloc Cubit',
+    'go_router',
+    'pdfx',
+    'Google ML Kit OCR',
+    'Google ML Kit Language ID',
+  ];
+
+  Widget _buildSection(
+    BuildContext context, {
     required String title,
     required IconData icon,
     required Widget child,
   }) {
+    final textTheme = Theme.of(context).textTheme;
+
     return Card(
+      margin: EdgeInsets.zero,
       color: AppColors.cardSurface,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
+      surfaceTintColor: Colors.transparent,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.all(Radius.circular(AppDimensions.radiusMD)),
+        side: BorderSide(color: AppColors.dividerBorder),
       ),
       child: Padding(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(AppDimensions.spaceMD),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Row(
               children: [
                 Container(
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
+                  width: 36,
+                  height: 36,
+                  decoration: const BoxDecoration(
                     color: AppColors.accentTurquoiseSurface,
-                    borderRadius: BorderRadius.circular(12),
+                    borderRadius: BorderRadius.all(Radius.circular(10)),
                   ),
-                  child: Icon(
-                    icon,
-                    color: AppColors.primaryNavy,
-                  ),
+                  child: Icon(icon, size: 19, color: _accentTeal),
                 ),
-                const SizedBox(width: 12),
+                const SizedBox(width: AppDimensions.spaceSM),
                 Expanded(
                   child: Text(
                     title,
-                    style: const TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.bold,
-                      color: AppColors.primaryNavy,
+                    style: textTheme.titleMedium?.copyWith(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: -0.25,
+                      color: AppColors.textPrimary,
                     ),
                   ),
                 ),
               ],
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 14),
             child,
           ],
         ),
@@ -97,44 +115,54 @@ class AboutRotaPage extends StatelessWidget {
     );
   }
 
-  Widget _buildRule({
+  Widget _buildRule(
+    BuildContext context, {
     required int number,
     required String title,
     required String description,
   }) {
+    final textTheme = Theme.of(context).textTheme;
+
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 12),
+      padding: const EdgeInsets.symmetric(vertical: AppDimensions.spaceSM),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          CircleAvatar(
-            radius: 18,
-            backgroundColor: AppColors.primaryNavy,
+          Container(
+            width: 28,
+            height: 28,
+            alignment: Alignment.center,
+            decoration: const BoxDecoration(
+              color: AppColors.primaryNavy,
+              borderRadius: BorderRadius.all(Radius.circular(8)),
+            ),
             child: Text(
               '$number',
-              style: const TextStyle(
+              style: textTheme.labelMedium?.copyWith(
                 color: AppColors.textOnNavy,
-                fontWeight: FontWeight.bold,
+                fontWeight: FontWeight.w700,
               ),
             ),
           ),
-          const SizedBox(width: 12),
+          const SizedBox(width: AppDimensions.spaceSM),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
                   title,
-                  style: const TextStyle(
-                    fontWeight: FontWeight.bold,
-                    color: AppColors.primaryNavy,
+                  style: textTheme.titleSmall?.copyWith(
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.textPrimary,
+                    height: 1.3,
                   ),
                 ),
-                const SizedBox(height: 6),
+                const SizedBox(height: 4),
                 Text(
                   description,
-                  style: const TextStyle(
-                    height: 1.5,
+                  style: textTheme.bodySmall?.copyWith(
+                    fontSize: 13,
+                    height: 1.48,
                     color: AppColors.textSecondary,
                   ),
                 ),
@@ -146,52 +174,69 @@ class AboutRotaPage extends StatelessWidget {
     );
   }
 
-  Widget _buildArchitectureCard() {
+  Widget _buildArchitectureCard(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+
     return _buildSection(
+      context,
       title: 'Mission & Offline-First Architecture',
       icon: Icons.architecture_outlined,
-      child: const Column(
+      child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'ROTA is designed to help university students '
-            'share, search and collaboratively improve '
-            'verified English lecture notes through an '
+            'ROTA is designed to help university students share, search and '
+            'collaboratively improve verified English lecture notes through an '
             'offline-first academic platform.',
-            style: TextStyle(
+            style: textTheme.bodyMedium?.copyWith(
               height: 1.5,
               color: AppColors.textSecondary,
             ),
           ),
-          SizedBox(height: 16),
+          const SizedBox(height: AppDimensions.spaceMD),
           Text(
-            'Technical Architecture',
-            style: TextStyle(
-              fontWeight: FontWeight.bold,
-              color: AppColors.primaryNavy,
+            'TECHNICAL ARCHITECTURE',
+            style: textTheme.labelSmall?.copyWith(
+              color: AppColors.textMuted,
+              fontWeight: FontWeight.w700,
+              letterSpacing: 0.7,
             ),
           ),
-          SizedBox(height: 12),
+          const SizedBox(height: 10),
           Wrap(
-            spacing: 8,
-            runSpacing: 8,
+            spacing: AppDimensions.spaceXS,
+            runSpacing: AppDimensions.spaceXS,
             children: [
-              Chip(label: Text('Hive NoSQL')),
-              Chip(label: Text('SharedPreferences')),
-              Chip(label: Text('Clean Architecture')),
-              Chip(label: Text('flutter_bloc Cubit')),
-              Chip(label: Text('go_router')),
-              Chip(label: Text('pdfx')),
-              Chip(label: Text('Google ML Kit OCR')),
-              Chip(label: Text('Google ML Kit Language ID')),
+              for (final item in _techStack)
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 6,
+                  ),
+                  decoration: const BoxDecoration(
+                    color: AppColors.scaffoldBackground,
+                    borderRadius: BorderRadius.all(Radius.circular(8)),
+                    border: Border.fromBorderSide(
+                      BorderSide(color: AppColors.dividerBorder),
+                    ),
+                  ),
+                  child: Text(
+                    item,
+                    style: textTheme.labelSmall?.copyWith(
+                      fontSize: 12,
+                      color: AppColors.textPrimary,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
             ],
           ),
-          SizedBox(height: 16),
+          const SizedBox(height: AppDimensions.spaceMD),
           Text(
-            'The architecture separates presentation, '
-            'domain and data layers, with local storage '
-            'and on-device OCR and language identification.',
-            style: TextStyle(
+            'The architecture separates presentation, domain and data layers, '
+            'with local storage and on-device OCR and language identification.',
+            style: textTheme.bodySmall?.copyWith(
+              fontSize: 13,
               height: 1.5,
               color: AppColors.textSecondary,
             ),
@@ -201,60 +246,61 @@ class AboutRotaPage extends StatelessWidget {
     );
   }
 
-  Widget _buildBusinessRulesCard() {
+  Widget _buildBusinessRulesCard(BuildContext context) {
     return _buildSection(
+      context,
       title: '5 Core Academic & AI Rules',
       icon: Icons.rule_outlined,
       child: Column(
         children: [
           _buildRule(
+            context,
             number: 1,
-            title: '.edu / .edu.tr Domain Gate, '
-                'SHA-256 & No Guest Access',
+            title: '.edu / .edu.tr Domain Gate, SHA-256 & No Guest Access',
             description:
-                'Access is restricted to eligible university '
-                'email accounts. The project specifies local '
-                'SHA-256 password hashing and no guest access.',
+                'Access is restricted to eligible university email accounts. '
+                'The project specifies local SHA-256 password hashing and no '
+                'guest access.',
           ),
-          const Divider(),
+          const Divider(height: 1, color: AppColors.dividerBorder),
           _buildRule(
+            context,
             number: 2,
             title: 'Handwritten Images & PDF (pdfx)',
             description:
-                'Supports handwritten JPG, JPEG and PNG '
-                'images and PDF documents up to '
+                'Supports handwritten JPG, JPEG and PNG images and PDF '
+                'documents up to '
                 '${AppConfig.maxUploadFileSizeMB.toStringAsFixed(0)} MB.',
           ),
-          const Divider(),
+          const Divider(height: 1, color: AppColors.dividerBorder),
           _buildRule(
+            context,
             number: 3,
-            title: 'On-Device Google ML Kit '
-                'English Language Filter Gate',
+            title: 'On-Device Google ML Kit English Language Filter Gate',
             description:
-                'Extracted OCR text must pass the English '
-                'language verification gate before publication.',
+                'Extracted OCR text must pass the English language '
+                'verification gate before publication.',
           ),
-          const Divider(),
+          const Divider(height: 1, color: AppColors.dividerBorder),
           _buildRule(
+            context,
             number: 4,
-            title: 'Human-in-the-Loop OCR Objections '
-                '& Note Owner Approval Patching',
+            title:
+                'Human-in-the-Loop OCR Objections & Note Owner Approval Patching',
             description:
-                'Students can report erroneous OCR text. '
-                'Only the eligible Note Owner can approve '
-                'a correction and patch the stored OCR text. '
-                'The Demo Account Switcher supports evaluation '
-                'of this workflow.',
+                'Students can report erroneous OCR text. Only the eligible '
+                'Note Owner can approve a correction and patch the stored OCR '
+                'text. The Demo Account Switcher supports evaluation of this '
+                'workflow.',
           ),
-          const Divider(),
+          const Divider(height: 1, color: AppColors.dividerBorder),
           _buildRule(
+            context,
             number: 5,
-            title: 'Single Source of Truth '
-                '& Clean Layer Isolation',
+            title: 'Single Source of Truth & Clean Layer Isolation',
             description:
-                'Hive provides the local source of truth '
-                'for academic records. Clean Architecture '
-                'maintains separation between presentation, '
+                'Hive provides the local source of truth for academic records. '
+                'Clean Architecture maintains separation between presentation, '
                 'domain and data layers.',
           ),
         ],
@@ -262,32 +308,37 @@ class AboutRotaPage extends StatelessWidget {
     );
   }
 
-  Widget _buildDeliveryCard() {
+  Widget _buildDeliveryCard(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+
     return _buildSection(
+      context,
       title: 'Delivery Target: ${AppConfig.deliveryTarget}',
       icon: Icons.calendar_today_outlined,
-      child: const Column(
+      child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
             AppConfig.appFullTitle,
-            style: TextStyle(
-              fontWeight: FontWeight.bold,
-              color: AppColors.primaryNavy,
+            style: textTheme.titleSmall?.copyWith(
+              fontWeight: FontWeight.w700,
+              color: AppColors.textPrimary,
             ),
           ),
-          SizedBox(height: 8),
+          const SizedBox(height: 6),
           Text(
             'Application Version: ${AppConfig.appVersion}',
-            style: TextStyle(
+            style: textTheme.bodySmall?.copyWith(
+              fontSize: 13,
               color: AppColors.textSecondary,
             ),
           ),
-          SizedBox(height: 12),
+          const SizedBox(height: 4),
           Text(
             'Student Notes System - Academic Project',
-            style: TextStyle(
-              color: AppColors.textSecondary,
+            style: textTheme.bodySmall?.copyWith(
+              fontSize: 13,
+              color: AppColors.textMuted,
             ),
           ),
         ],
@@ -297,53 +348,120 @@ class AboutRotaPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+    final navigator = Navigator.maybeOf(context);
+    final canPop =
+        ModalRoute.of(context)?.canPop ?? navigator?.canPop() ?? false;
+
     return Scaffold(
       backgroundColor: AppColors.scaffoldBackground,
       body: SafeArea(
-        child: SingleChildScrollView(
-          child: Column(
-            children: [
-              const RotaWaveHeader(
-                title: 'About ROTA',
-                subtitle:
-                    '${AppConfig.appFullTitle} '
-                    '• v${AppConfig.appVersion}',
-                showBackButton: true,
-              ),
-              Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  crossAxisAlignment:
-                      CrossAxisAlignment.stretch,
-                  children: [
-                    const Text(
-                      'Application Architecture & '
-                      'Business Rules',
-                      style: TextStyle(
-                        fontSize: 20,
-                        fontWeight: FontWeight.bold,
-                        color: AppColors.primaryNavy,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    const Text(
-                      'This page describes the intended '
-                      'system architecture and requirements.',
-                      style: TextStyle(
-                        color: AppColors.textSecondary,
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                    _buildArchitectureCard(),
-                    const SizedBox(height: 16),
-                    _buildBusinessRulesCard(),
-                    const SizedBox(height: 16),
-                    _buildDeliveryCard(),
-                  ],
+        child: Column(
+          children: [
+            Container(
+              decoration: const BoxDecoration(
+                color: AppColors.cardSurface,
+                border: Border(
+                  bottom: BorderSide(color: AppColors.dividerBorder),
                 ),
               ),
-            ],
-          ),
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppDimensions.pageHorizontalPadding,
+                vertical: AppDimensions.spaceSM,
+              ),
+              child: Row(
+                children: [
+                  IconButton(
+                    tooltip: MaterialLocalizations.of(
+                      context,
+                    ).backButtonTooltip,
+                    onPressed: canPop ? () => navigator?.maybePop() : null,
+                    style: IconButton.styleFrom(
+                      backgroundColor: AppColors.scaffoldBackground,
+                      foregroundColor: AppColors.textPrimary,
+                      side: const BorderSide(color: AppColors.dividerBorder),
+                      shape: const RoundedRectangleBorder(
+                        borderRadius: BorderRadius.all(Radius.circular(11)),
+                      ),
+                      minimumSize: const Size(40, 40),
+                      tapTargetSize: MaterialTapTargetSize.padded,
+                    ),
+                    icon: const BackButtonIcon(),
+                  ),
+                  const SizedBox(width: AppDimensions.spaceSM),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Semantics(
+                          header: true,
+                          child: Text(
+                            'About ROTA',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: textTheme.titleLarge?.copyWith(
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: -0.35,
+                              color: AppColors.textPrimary,
+                            ),
+                          ),
+                        ),
+                        Text(
+                          '${AppConfig.appFullTitle} • v${AppConfig.appVersion}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: textTheme.bodySmall?.copyWith(
+                            color: AppColors.textSecondary,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Expanded(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppDimensions.pageHorizontalPadding,
+                  vertical: AppDimensions.spaceMD,
+                ),
+                child: Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 680),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Text(
+                          'Application Architecture & Business Rules',
+                          style: textTheme.titleLarge?.copyWith(
+                            fontSize: 19,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: -0.35,
+                            color: AppColors.textPrimary,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          'This page describes the intended system architecture and requirements.',
+                          style: textTheme.bodySmall?.copyWith(
+                            fontSize: 13.5,
+                            color: AppColors.textSecondary,
+                          ),
+                        ),
+                        const SizedBox(height: AppDimensions.spaceMD),
+                        _buildArchitectureCard(context),
+                        const SizedBox(height: 14),
+                        _buildBusinessRulesCard(context),
+                        const SizedBox(height: 14),
+                        _buildDeliveryCard(context),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
         ),
       ),
     );

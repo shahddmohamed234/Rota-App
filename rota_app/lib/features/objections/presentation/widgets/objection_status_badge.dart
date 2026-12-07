@@ -46,21 +46,27 @@ class ObjectionStatusBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final (label, icon, surface) = switch (status) {
+    final (label, icon, surface, foreground, borderColor) = switch (status) {
       ObjectionStatus.inReview => (
         'In Review',
         Icons.hourglass_top_rounded,
         AppColors.warningSurface,
+        const Color(0xFF92400E),
+        AppColors.warningAmber.withValues(alpha: 0.35),
       ),
       ObjectionStatus.resolved => (
         'Resolved (Patched)',
         Icons.check_circle_rounded,
         AppColors.successSurface,
+        const Color(0xFF065F46),
+        AppColors.successGreen.withValues(alpha: 0.3),
       ),
       ObjectionStatus.rejected => (
         'Rejected',
         Icons.cancel_rounded,
         AppColors.errorSurface,
+        const Color(0xFF991B1B),
+        AppColors.errorRed.withValues(alpha: 0.28),
       ),
     };
 
@@ -73,30 +79,28 @@ class ObjectionStatusBadge extends StatelessWidget {
           decoration: BoxDecoration(
             color: surface,
             borderRadius: BorderRadius.circular(
-              compact ? AppDimensions.radiusSM : AppDimensions.radiusPill,
+              compact ? 7 : AppDimensions.radiusPill,
             ),
+            border: Border.all(color: borderColor),
           ),
           child: Padding(
-            padding: const EdgeInsets.symmetric(
-              horizontal: AppDimensions.spaceXS,
-              vertical: AppDimensions.spaceXXS,
-            ),
+            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
             child: Wrap(
-              spacing: AppDimensions.spaceXXS,
-              runSpacing: AppDimensions.spaceXXS,
+              spacing: 5,
+              runSpacing: 2,
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 ExcludeSemantics(
-                  child: Icon(
-                    icon,
-                    size: AppDimensions.iconSM,
-                    color: AppColors.primaryNavy,
-                  ),
+                  child: Icon(icon, size: 14, color: foreground),
                 ),
                 Text(
                   label,
-                  style: Theme.of(context).textTheme.labelMedium
-                      ?.copyWith(color: AppColors.textPrimary),
+                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                    fontSize: 11.5,
+                    color: foreground,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 0.15,
+                  ),
                 ),
               ],
             ),

@@ -66,6 +66,9 @@ class DemoAccountSwitcherCard extends StatelessWidget {
   final List<UserEntity> availableDemoAccounts;
   final ValueChanged<String> onSwitchAccount;
 
+  static const Color _accentTeal = Color(0xFF007A91);
+  static const Color _activeText = Color(0xFF065F46);
+
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
@@ -77,23 +80,40 @@ class DemoAccountSwitcherCard extends StatelessWidget {
 
     return Card(
       color: AppColors.cardSurface,
+      surfaceTintColor: Colors.transparent,
       margin: EdgeInsets.zero,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.all(Radius.circular(AppDimensions.radiusMD)),
-        side: BorderSide(color: AppColors.accentTurquoise),
+      shape: RoundedRectangleBorder(
+        borderRadius: const BorderRadius.all(
+          Radius.circular(AppDimensions.radiusMD),
+        ),
+        side: BorderSide(
+          color: AppColors.accentTurquoise.withValues(alpha: 0.45),
+        ),
       ),
       child: Padding(
         padding: const EdgeInsets.all(AppDimensions.spaceMD),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: AppDimensions.spaceSM,
+          spacing: 10,
           children: [
             Align(
               alignment: AlignmentDirectional.centerStart,
-              child: _badge(
-                'LIVE EVALUATION TOOL • RULE 4',
-                AppColors.accentTurquoiseSurface,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: const BoxDecoration(
+                  color: AppColors.accentTurquoiseSurface,
+                  borderRadius: BorderRadius.all(Radius.circular(6)),
+                ),
+                child: Text(
+                  'LIVE EVALUATION TOOL • RULE 4',
+                  style: textTheme.labelSmall?.copyWith(
+                    fontSize: 10.5,
+                    color: _accentTeal,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 0.5,
+                  ),
+                ),
               ),
             ),
             Semantics(
@@ -102,21 +122,28 @@ class DemoAccountSwitcherCard extends StatelessWidget {
               child: Text(
                 AppStrings.demoSwitcherTitle,
                 style: textTheme.titleMedium?.copyWith(
-                  color: AppColors.primaryNavy,
-                  fontWeight: FontWeight.bold,
+                  fontSize: 16,
+                  color: AppColors.textPrimary,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: -0.25,
                 ),
               ),
             ),
-            const Text(
+            Text(
               AppStrings.demoSwitcherSubtitle,
-              style: TextStyle(color: AppColors.textSecondary),
+              style: textTheme.bodySmall?.copyWith(
+                color: AppColors.textSecondary,
+                height: 1.42,
+              ),
             ),
             _accountTile(context, currentUser),
             for (final account in alternatives) _accountTile(context, account),
             if (alternatives.isEmpty)
-              const Text(
+              Text(
                 'No other demo accounts available.',
-                style: TextStyle(color: AppColors.textSecondary),
+                style: textTheme.bodySmall?.copyWith(
+                  color: AppColors.textSecondary,
+                ),
               ),
           ],
         ),
@@ -125,6 +152,7 @@ class DemoAccountSwitcherCard extends StatelessWidget {
   }
 
   Widget _accountTile(BuildContext context, UserEntity account) {
+    final textTheme = Theme.of(context).textTheme;
     final isActive = account.id == currentUser.id;
     final name = account.fullName.trim();
     final email = account.email.trim();
@@ -144,109 +172,168 @@ class DemoAccountSwitcherCard extends StatelessWidget {
       if (email.isNotEmpty && email != label) email,
       if (email.isEmpty && role != null && role != label) role,
     ].join(', ');
-    const secondary = TextStyle(color: AppColors.textSecondary);
+
+    final statusControl = isActive
+        ? Container(
+            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+            decoration: BoxDecoration(
+              color: AppColors.successSurface,
+              borderRadius: const BorderRadius.all(
+                Radius.circular(AppDimensions.radiusPill),
+              ),
+              border: Border.all(
+                color: AppColors.successGreen.withValues(alpha: 0.3),
+              ),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const ExcludeSemantics(
+                  child: Icon(
+                    Icons.check_circle_rounded,
+                    size: 13,
+                    color: _activeText,
+                  ),
+                ),
+                const SizedBox(width: 4),
+                Text(
+                  'Active',
+                  style: textTheme.labelSmall?.copyWith(
+                    color: _activeText,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ],
+            ),
+          )
+        : FilledButton(
+            onPressed: () => onSwitchAccount(account.id),
+            style: FilledButton.styleFrom(
+              minimumSize: const Size(74, 38),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+              visualDensity: VisualDensity.standard,
+              tapTargetSize: MaterialTapTargetSize.padded,
+              backgroundColor: AppColors.primaryNavy,
+              foregroundColor: AppColors.textOnNavy,
+              shape: const RoundedRectangleBorder(
+                borderRadius: BorderRadius.all(Radius.circular(10)),
+              ),
+              textStyle: const TextStyle(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            child: Text(
+              'Switch',
+              semanticsLabel: 'Switch to $actionLabel',
+              textAlign: TextAlign.center,
+            ),
+          );
 
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: AppColors.elevatedSurface,
-        borderRadius: BorderRadius.circular(AppDimensions.radiusSM),
+        color: AppColors.scaffoldBackground,
+        borderRadius: const BorderRadius.all(Radius.circular(12)),
+        border: Border.all(
+          color: isActive
+              ? AppColors.successGreen.withValues(alpha: 0.35)
+              : AppColors.dividerBorder,
+        ),
       ),
       child: Padding(
         padding: const EdgeInsets.all(AppDimensions.spaceSM),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          spacing: AppDimensions.spaceXS,
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
           children: [
-            MergeSemantics(
-              child: Semantics(
-                selected: isActive,
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  spacing: AppDimensions.spaceXS,
-                  children: [
-                    ExcludeSemantics(
-                      child: CircleAvatar(
-                        radius: AppDimensions.spaceMD,
-                        backgroundColor: AppColors.primaryNavy,
-                        foregroundColor: AppColors.accentTurquoiseLight,
-                        child: initials.isEmpty
-                            ? const Icon(
-                                Icons.person_outline,
-                                size: AppDimensions.iconSM,
-                              )
-                            : Padding(
-                                padding: const EdgeInsets.all(
-                                  AppDimensions.spaceXXS,
+            Expanded(
+              child: MergeSemantics(
+                child: Semantics(
+                  selected: isActive,
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      ExcludeSemantics(
+                        child: Container(
+                          width: 38,
+                          height: 38,
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            color: isActive
+                                ? AppColors.primaryNavy
+                                : AppColors.elevatedSurface,
+                            borderRadius: const BorderRadius.all(
+                              Radius.circular(10),
+                            ),
+                          ),
+                          child: initials.isEmpty
+                              ? Icon(
+                                  Icons.person_outline_rounded,
+                                  size: 18,
+                                  color: isActive
+                                      ? AppColors.textOnNavy
+                                      : AppColors.primaryNavy,
+                                )
+                              : Padding(
+                                  padding: const EdgeInsets.all(4),
+                                  child: FittedBox(
+                                    fit: BoxFit.scaleDown,
+                                    child: Text(
+                                      initials,
+                                      style: textTheme.labelMedium?.copyWith(
+                                        color: isActive
+                                            ? AppColors.textOnNavy
+                                            : AppColors.primaryNavy,
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                                  ),
                                 ),
-                                child: FittedBox(
-                                  fit: BoxFit.scaleDown,
-                                  child: Text(initials),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          spacing: 2,
+                          children: [
+                            Text(
+                              label,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: textTheme.titleSmall?.copyWith(
+                                color: AppColors.textPrimary,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            if (email.isNotEmpty && email != label)
+                              Text(
+                                email,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: textTheme.bodySmall?.copyWith(
+                                  color: AppColors.textSecondary,
                                 ),
                               ),
-                      ),
-                    ),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        spacing: AppDimensions.spaceXXS,
-                        children: [
-                          Text(
-                            label,
-                            style: Theme.of(context).textTheme.titleSmall
-                                ?.copyWith(
-                                  color: AppColors.primaryNavy,
-                                  fontWeight: FontWeight.bold,
+                            if (role != null && role != label)
+                              Text(
+                                role,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: textTheme.labelSmall?.copyWith(
+                                  color: AppColors.textMuted,
                                 ),
-                          ),
-                          if (email.isNotEmpty && email != label)
-                            Text(email, style: secondary),
-                          if (role != null && role != label)
-                            Text(role, style: secondary),
-                          if (isActive)
-                            _badge('Active', AppColors.successSurface),
-                        ],
+                              ),
+                          ],
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             ),
-            if (!isActive)
-              FilledButton(
-                onPressed: () => onSwitchAccount(account.id),
-                style: FilledButton.styleFrom(
-                  minimumSize: const Size.square(kMinInteractiveDimension),
-                  visualDensity: VisualDensity.standard,
-                  tapTargetSize: MaterialTapTargetSize.padded,
-                  backgroundColor: AppColors.accentTurquoise,
-                  foregroundColor: AppColors.primaryNavy,
-                ),
-                child: Text(
-                  'Switch',
-                  semanticsLabel: 'Switch to $actionLabel',
-                  textAlign: TextAlign.center,
-                ),
-              ),
+            const SizedBox(width: AppDimensions.spaceXS),
+            statusControl,
           ],
-        ),
-      ),
-    );
-  }
-
-  Widget _badge(String label, Color color) {
-    return DecoratedBox(
-      decoration: ShapeDecoration(color: color, shape: const StadiumBorder()),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(
-          horizontal: AppDimensions.spaceSM,
-          vertical: AppDimensions.spaceXXS,
-        ),
-        child: Text(
-          label,
-          style: const TextStyle(
-            color: AppColors.primaryNavy,
-            fontWeight: FontWeight.bold,
-          ),
         ),
       ),
     );

@@ -71,33 +71,64 @@ class UploadedNoteSummaryCard extends StatelessWidget {
     ];
 
     return Card(
+      elevation: 0,
+      surfaceTintColor: Colors.transparent,
+      color: AppColors.cardSurface,
+      margin: EdgeInsets.zero,
       clipBehavior: Clip.antiAlias,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: const BorderSide(color: AppColors.dividerBorder),
+      ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          ColoredBox(
-            color: AppColors.successGreen,
-            child: Padding(
-              padding: const EdgeInsets.all(AppDimensions.spaceMD),
-              child: Semantics(
-                header: true,
-                child: Text(
-                  'Published & Indexed for Full-Text OCR Search',
-                  style: textTheme.titleMedium?.copyWith(
-                    color: AppColors.primaryNavy,
-                  ),
+          DecoratedBox(
+            decoration: BoxDecoration(
+              color: AppColors.successSurface,
+              border: Border(
+                bottom: BorderSide(
+                  color: AppColors.successGreen.withValues(alpha: 0.25),
                 ),
+              ),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+              child: Row(
+                children: [
+                  const ExcludeSemantics(
+                    child: Icon(
+                      Icons.verified_rounded,
+                      size: 20,
+                      color: Color(0xFF065F46),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Semantics(
+                      header: true,
+                      child: Text(
+                        'Published & Indexed for Full-Text OCR Search',
+                        style: textTheme.titleSmall?.copyWith(
+                          color: const Color(0xFF065F46),
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: -0.15,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
           ),
           Padding(
-            padding: const EdgeInsets.all(AppDimensions.spaceMD),
+            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 6),
             child: LayoutBuilder(
               builder: (context, constraints) {
                 final textScale =
                     MediaQuery.textScalerOf(context).scale(14) / 14;
-                final useColumns = constraints.maxWidth >= 360 * textScale;
+                final useColumns = constraints.maxWidth >= 340 * textScale;
                 return DefaultTextStyle.merge(
                   style: textTheme.bodyMedium?.copyWith(
                     color: AppColors.textPrimary,
@@ -105,11 +136,15 @@ class UploadedNoteSummaryCard extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      for (final (label, value) in details)
-                        Padding(
-                          padding: const EdgeInsets.only(
-                            bottom: AppDimensions.spaceXS,
+                      for (var i = 0; i < details.length; i++) ...[
+                        if (i > 0)
+                          const Divider(
+                            height: 1,
+                            thickness: 1,
+                            color: AppColors.dividerBorder,
                           ),
+                        Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 11),
                           child: MergeSemantics(
                             child: Flex(
                               direction: useColumns
@@ -121,22 +156,38 @@ class UploadedNoteSummaryCard extends StatelessWidget {
                                   : AppDimensions.spaceXXS,
                               children: [
                                 SizedBox(
-                                  width: useColumns ? 120 * textScale : null,
+                                  width: useColumns ? 124 * textScale : null,
                                   child: Text(
-                                    label,
+                                    details[i].$1,
                                     style: textTheme.labelLarge?.copyWith(
                                       color: AppColors.textSecondary,
+                                      fontWeight: FontWeight.w600,
                                     ),
                                   ),
                                 ),
                                 if (useColumns)
-                                  Expanded(child: Text(value))
+                                  Expanded(
+                                    child: Text(
+                                      details[i].$2,
+                                      style: textTheme.bodyMedium?.copyWith(
+                                        color: AppColors.textPrimary,
+                                        fontWeight: FontWeight.w500,
+                                      ),
+                                    ),
+                                  )
                                 else
-                                  Text(value),
+                                  Text(
+                                    details[i].$2,
+                                    style: textTheme.bodyMedium?.copyWith(
+                                      color: AppColors.textPrimary,
+                                      fontWeight: FontWeight.w500,
+                                    ),
+                                  ),
                               ],
                             ),
                           ),
                         ),
+                      ],
                     ],
                   ),
                 );

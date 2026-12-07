@@ -260,59 +260,145 @@ class _NoteDetailReaderPageState extends State<NoteDetailReaderPage> {
     }
   }
 
-  Widget _buildMetadataBar(NoteEntity note, String userId) {
-    final isOwner = note.isOwnedBy(userId);
+  static const Color _accentTeal = Color(0xFF007A91);
+  static const Color _verifiedText = Color(0xFF065F46);
 
+  Widget _metaTag(
+    BuildContext context,
+    String label,
+    Color background, {
+    required Color foreground,
+    IconData? icon,
+    bool bold = false,
+  }) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3.5),
+      decoration: BoxDecoration(
+        color: background,
+        borderRadius: const BorderRadius.all(Radius.circular(7)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (icon != null) ...[
+            Icon(icon, size: 13, color: foreground),
+            const SizedBox(width: 4),
+          ],
+          Text(
+            label,
+            style: Theme.of(context).textTheme.labelSmall?.copyWith(
+              color: foreground,
+              fontWeight: bold ? FontWeight.w700 : FontWeight.w500,
+              letterSpacing: bold ? 0.2 : 0.1,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildMetadataBar(BuildContext context, NoteEntity note, String userId) {
+    final textTheme = Theme.of(context).textTheme;
+    final isOwner = note.isOwnedBy(userId);
     final isEnglishVerified =
         note.languageStatus.isAllowedToPublish &&
         note.detectedLanguageCode == AppConfig.requiredLanguageCode;
+    final patches = note.appliedObjectionPatchesCount;
+    final fileMeta =
+        '${note.fileType.label} • ${note.fileSizeMB.toStringAsFixed(2)} MB';
 
     return Card(
       margin: EdgeInsets.zero,
       color: AppColors.cardSurface,
+      surfaceTintColor: Colors.transparent,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.all(Radius.circular(14)),
+        side: BorderSide(color: AppColors.dividerBorder),
+      ),
       child: Padding(
-        padding: const EdgeInsets.all(AppDimensions.spaceSM),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              note.title,
-              style: const TextStyle(
-                fontSize: 20,
-                fontWeight: FontWeight.bold,
-                color: AppColors.primaryNavy,
-              ),
-            ),
-            const SizedBox(height: 8),
-            Text('Owner: ${note.ownerName}'),
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 8,
-              runSpacing: 4,
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                if (isOwner)
-                  const Chip(
-                    backgroundColor: AppColors.accentTurquoiseSurface,
-                    label: Text('Note Owner (You)'),
-                  ),
-                Chip(label: Text(note.fileType.label)),
-                Chip(label: Text('${note.fileSizeMB.toStringAsFixed(2)} MB')),
-                if (isEnglishVerified)
-                  const Chip(
-                    backgroundColor: AppColors.successSurface,
-                    avatar: Icon(
-                      Icons.verified_outlined,
-                      color: AppColors.successGreen,
+                Expanded(
+                  child: Text(
+                    note.title,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: textTheme.titleMedium?.copyWith(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: -0.28,
+                      height: 1.24,
+                      color: AppColors.textPrimary,
                     ),
-                    label: Text('English Verified'),
                   ),
+                ),
+                if (isEnglishVerified) ...[
+                  const SizedBox(width: 8),
+                  _metaTag(
+                    context,
+                    'EN Verified',
+                    AppColors.successSurface,
+                    foreground: _verifiedText,
+                    icon: Icons.verified_outlined,
+                    bold: true,
+                  ),
+                ],
               ],
             ),
-            const SizedBox(height: 8),
-            Text(
-              '${note.appliedObjectionPatchesCount} '
-              'Owner-Approved Patches',
-              style: const TextStyle(color: AppColors.textSecondary),
+            const SizedBox(height: 6),
+            Wrap(
+              spacing: 6,
+              runSpacing: 4,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Text(
+                  'Owner: ${note.ownerName}',
+                  style: textTheme.bodySmall?.copyWith(
+                    color: AppColors.textSecondary,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+                if (isOwner)
+                  _metaTag(
+                    context,
+                    'Note Owner (You)',
+                    AppColors.accentTurquoiseSurface,
+                    foreground: _accentTeal,
+                    bold: true,
+                  ),
+                Text(
+                  '•',
+                  style: textTheme.bodySmall?.copyWith(
+                    color: AppColors.textMuted,
+                  ),
+                ),
+                Text(
+                  fileMeta,
+                  style: textTheme.bodySmall?.copyWith(
+                    color: AppColors.textMuted,
+                  ),
+                ),
+                if (patches > 0) ...[
+                  Text(
+                    '•',
+                    style: textTheme.bodySmall?.copyWith(
+                      color: AppColors.textMuted,
+                    ),
+                  ),
+                  Text(
+                    '$patches Owner-Approved ${patches == 1 ? 'Patch' : 'Patches'}',
+                    style: textTheme.bodySmall?.copyWith(
+                      color: _accentTeal,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
+              ],
             ),
           ],
         ),
@@ -320,7 +406,11 @@ class _NoteDetailReaderPageState extends State<NoteDetailReaderPage> {
     );
   }
 
-  Widget _buildContent(CourseDetailState state, String? userId) {
+  Widget _buildContent(
+    BuildContext context,
+    CourseDetailState state,
+    String? userId,
+  ) {
     if (userId == null) {
       return const EmptyStateView(
         title: 'Sign In Required',
@@ -354,13 +444,18 @@ class _NoteDetailReaderPageState extends State<NoteDetailReaderPage> {
     }
 
     return Padding(
-      padding: const EdgeInsets.all(AppDimensions.spaceSM),
+      padding: const EdgeInsets.fromLTRB(
+        AppDimensions.spaceMD,
+        AppDimensions.spaceXS,
+        AppDimensions.spaceMD,
+        AppDimensions.spaceXS,
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           if (_isBusy) const LinearProgressIndicator(),
-          _buildMetadataBar(note, userId),
-          const SizedBox(height: AppDimensions.spaceSM),
+          _buildMetadataBar(context, note, userId),
+          const SizedBox(height: AppDimensions.spaceXS),
           Expanded(
             child: AbsorbPointer(
               absorbing: _isBusy || _isNavigating,
@@ -368,6 +463,7 @@ class _NoteDetailReaderPageState extends State<NoteDetailReaderPage> {
                 key: ValueKey('$userId-${note.id}'),
                 note: note,
                 highlightQuery: widget.highlightQuery,
+                canSubmitObjection: !note.isOwnedBy(userId),
                 onSubmitObjectionWithSnippet: (snippet) {
                   _submitObjection(note, snippet);
                 },
@@ -381,6 +477,7 @@ class _NoteDetailReaderPageState extends State<NoteDetailReaderPage> {
 
   @override
   Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
     final userId = context.watch<AuthCubit>().state.currentUser?.id;
 
     return BlocListener<AuthCubit, AuthState>(
@@ -405,44 +502,66 @@ class _NoteDetailReaderPageState extends State<NoteDetailReaderPage> {
               : null;
 
           final isSaved = note != null && state.isNoteSaved(note.id);
+          final isOwner =
+              note != null && userId != null && note.isOwnedBy(userId);
 
           final canAct = note != null && !_isBusy && !_isNavigating;
 
           return Scaffold(
             backgroundColor: AppColors.scaffoldBackground,
             appBar: AppBar(
-              backgroundColor: AppColors.primaryNavy,
-              foregroundColor: AppColors.textOnNavy,
+              backgroundColor: AppColors.cardSurface,
+              foregroundColor: AppColors.textPrimary,
+              surfaceTintColor: Colors.transparent,
+              elevation: 0,
+              scrolledUnderElevation: 0,
               title: Text(
                 note == null
                     ? 'Lecture Note'
                     : '${note.courseCode} - ${note.weekLabel}',
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
+                style: textTheme.titleLarge?.copyWith(
+                  fontSize: 17,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: -0.3,
+                  color: AppColors.textPrimary,
+                ),
+              ),
+              bottom: const PreferredSize(
+                preferredSize: Size.fromHeight(1),
+                child: Divider(height: 1, color: AppColors.dividerBorder),
               ),
               actions: [
                 IconButton(
                   tooltip: isSaved ? 'Remove Bookmark' : 'Save Note',
-                  icon: Icon(isSaved ? Icons.bookmark : Icons.bookmark_border),
-                  onPressed: canAct
-                      ? () => _toggleBookmark(note)
-                      : null,
-                ),
-                IconButton(
-                  tooltip: 'Objections',
-                  icon: Badge(
-                    isLabelVisible:
-                        (note?.appliedObjectionPatchesCount ?? 0) > 0,
-                    label: Text('${note?.appliedObjectionPatchesCount ?? 0}'),
-                    child: const Icon(Icons.report_outlined),
+                  icon: Icon(
+                    isSaved
+                        ? Icons.bookmark_rounded
+                        : Icons.bookmark_border_rounded,
+                    color: isSaved ? _accentTeal : AppColors.primaryNavy,
                   ),
-                  onPressed: canAct
-                      ? () => _openObjections(note)
-                      : null,
+                  onPressed: canAct ? () => _toggleBookmark(note) : null,
                 ),
+                if (!isOwner)
+                  IconButton(
+                    tooltip: 'Objections',
+                    icon: Badge(
+                      isLabelVisible:
+                          (note?.appliedObjectionPatchesCount ?? 0) > 0,
+                      backgroundColor: AppColors.primaryNavy,
+                      textColor: AppColors.textOnNavy,
+                      label: Text('${note?.appliedObjectionPatchesCount ?? 0}'),
+                      child: const Icon(
+                        Icons.report_outlined,
+                        color: AppColors.primaryNavy,
+                      ),
+                    ),
+                    onPressed: canAct ? () => _openObjections(note) : null,
+                  ),
               ],
             ),
-            body: SafeArea(child: _buildContent(state, userId)),
+            body: SafeArea(child: _buildContent(context, state, userId)),
           );
         },
       ),

@@ -1,39 +1,3 @@
-/*
- * ============================================================================
- * FILE: lib/features/auth/presentation/widgets/onboarding_slide_card.dart
- * OWNER: Developer 2 (UI/UX & Design Lead)
- * PHASE: Phase 2 — Local Data Layer, Cubits, Feature Widgets
- * ============================================================================
- *
- * PURPOSE:
- * Renders an individual onboarding carousel slide card explaining ROTA's core
- * value propositions: `.edu` Verified Student Community, On-Device ML Kit OCR &
- * English Gate, and Human-in-the-Loop OCR Objections.
- *
- * DEPENDS ON (Must be ready before implementing):
- * - `lib/core/constants/app_colors.dart`
- * - `lib/core/constants/app_dimensions.dart`
- *
- * BUSINESS RULES ENFORCED:
- * - UI Identity Constraint: Introduces Rules 1, 2, 3, and 4 using Dark Navy Blue,
- *   Turquoise, and White rounded cards.
- *
- * DETAILED IMPLEMENTATION SPECIFICATION:
- * 1. Define data model `class OnboardingSlideData`:
- *    - `final IconData icon;`
- *    - `final String badgeText;`
- *    - `final String title;`
- *    - `final String description;`
- * 2. Create `class OnboardingSlideCard extends StatelessWidget`:
- *    - Property: `final OnboardingSlideData slide;`
- *    - Layout: Rounded white card with a large Turquoise/Navy icon badge, pill
- *      tag (`badgeText`), bold Navy title, and centered secondary body text.
- *
- * IMPLEMENTATION CHECKLIST (TODO):
- * - [ ] Define `OnboardingSlideData` and `OnboardingSlideCard`.
- * ============================================================================
- */
-
 import 'package:flutter/material.dart';
 
 import '../../../../core/constants/app_colors.dart';
@@ -59,86 +23,152 @@ class OnboardingSlideCard extends StatelessWidget {
 
   final OnboardingSlideData slide;
 
+  _SlidePalette _paletteFor(OnboardingSlideData slide) {
+    final String key = '${slide.badgeText} ${slide.title}'.toLowerCase();
+    if (key.contains('ocr') || key.contains('english')) {
+      return const _SlidePalette(
+        accent: Color(0xFF0F766E),
+        surface: Color(0xFFCCFBF1),
+        outerRing: Color(0xFFF0FDFA),
+        border: Color(0xFF99F6E4),
+      );
+    }
+    if (key.contains('objection') || key.contains('collaborative')) {
+      return const _SlidePalette(
+        accent: Color(0xFF4F46E5),
+        surface: Color(0xFFE0E7FF),
+        outerRing: Color(0xFFEEF2FF),
+        border: Color(0xFFC7D2FE),
+      );
+    }
+    return const _SlidePalette(
+      accent: AppColors.accentSky,
+      surface: AppColors.accentSkySurface,
+      outerRing: Color(0xFFF0F9FF),
+      border: Color(0xFFBAE6FD),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
+    final palette = _paletteFor(slide);
 
-    return Card(
-      color: AppColors.cardSurface,
-      surfaceTintColor: Colors.transparent,
-      elevation: AppDimensions.cardElevation,
-      margin: EdgeInsets.zero,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.all(Radius.circular(AppDimensions.radiusMD)),
+    return DecoratedBox(
+      decoration: const BoxDecoration(
+        borderRadius: BorderRadius.all(Radius.circular(22)),
+        boxShadow: AppColors.softCardShadows,
       ),
-      clipBehavior: Clip.antiAlias,
-      child: SingleChildScrollView(
-        primary: false,
-        padding: const EdgeInsets.all(AppDimensions.spaceLG),
+      child: Card(
+        color: AppColors.cardSurface,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        margin: EdgeInsets.zero,
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.all(Radius.circular(22)),
+          side: BorderSide(color: AppColors.dividerBorder),
+        ),
+        clipBehavior: Clip.antiAlias,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Center(
-              child: ExcludeSemantics(
-                child: DecoratedBox(
-                  decoration: const BoxDecoration(
-                    color: AppColors.accentTurquoiseSurface,
-                    shape: BoxShape.circle,
-                  ),
-                  child: Padding(
-                    padding: const EdgeInsets.all(AppDimensions.spaceMD),
-                    child: Icon(
-                      slide.icon,
-                      color: AppColors.primaryNavy,
-                      size: AppDimensions.iconHero,
+            Container(height: 5, color: palette.accent),
+            Flexible(
+              child: SingleChildScrollView(
+                primary: false,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppDimensions.spaceLG,
+                  vertical: AppDimensions.spaceXL,
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Center(
+                      child: ExcludeSemantics(
+                        child: Container(
+                          width: 124,
+                          height: 124,
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            color: palette.outerRing,
+                            shape: BoxShape.circle,
+                            border: Border.all(
+                              color: palette.border.withValues(alpha: 0.65),
+                            ),
+                          ),
+                          child: Container(
+                            width: 86,
+                            height: 86,
+                            alignment: Alignment.center,
+                            decoration: BoxDecoration(
+                              color: palette.surface,
+                              borderRadius: const BorderRadius.all(
+                                Radius.circular(24),
+                              ),
+                              border: Border.all(color: palette.border),
+                            ),
+                            child: Icon(
+                              slide.icon,
+                              color: palette.accent,
+                              size: 40,
+                            ),
+                          ),
+                        ),
+                      ),
                     ),
-                  ),
-                ),
-              ),
-            ),
-            const SizedBox(height: AppDimensions.spaceMD),
-            Center(
-              child: DecoratedBox(
-                decoration: const BoxDecoration(
-                  color: AppColors.accentTurquoiseSurface,
-                  borderRadius: BorderRadius.all(
-                    Radius.circular(AppDimensions.radiusPill),
-                  ),
-                ),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppDimensions.spaceSM,
-                    vertical: AppDimensions.spaceXS,
-                  ),
-                  child: Text(
-                    slide.badgeText,
-                    textAlign: TextAlign.center,
-                    style: textTheme.labelMedium?.copyWith(
-                      color: AppColors.primaryNavy,
+                    const SizedBox(height: AppDimensions.spaceLG),
+                    Center(
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 6,
+                        ),
+                        decoration: BoxDecoration(
+                          color: palette.surface,
+                          borderRadius: const BorderRadius.all(
+                            Radius.circular(AppDimensions.radiusPill),
+                          ),
+                          border: Border.all(color: palette.border),
+                        ),
+                        child: Text(
+                          slide.badgeText,
+                          textAlign: TextAlign.center,
+                          style: textTheme.labelMedium?.copyWith(
+                            color: palette.accent,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: 0.25,
+                          ),
+                        ),
+                      ),
                     ),
-                  ),
+                    const SizedBox(height: AppDimensions.spaceMD),
+                    Semantics(
+                      header: true,
+                      child: Text(
+                        slide.title,
+                        textAlign: TextAlign.center,
+                        style: textTheme.headlineSmall?.copyWith(
+                          color: AppColors.textPrimary,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: -0.4,
+                          height: 1.24,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: AppDimensions.spaceSM),
+                    Text(
+                      slide.description,
+                      textAlign: TextAlign.center,
+                      style: textTheme.bodyMedium?.copyWith(
+                        color: AppColors.textSecondary,
+                        fontSize: 14.5,
+                        height: 1.55,
+                      ),
+                    ),
+                  ],
                 ),
-              ),
-            ),
-            const SizedBox(height: AppDimensions.spaceSM),
-            Semantics(
-              header: true,
-              child: Text(
-                slide.title,
-                textAlign: TextAlign.center,
-                style: textTheme.headlineSmall?.copyWith(
-                  color: AppColors.primaryNavy,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-            ),
-            const SizedBox(height: AppDimensions.spaceXS),
-            Text(
-              slide.description,
-              textAlign: TextAlign.center,
-              style: textTheme.bodyMedium?.copyWith(
-                color: AppColors.textSecondary,
               ),
             ),
           ],
@@ -146,4 +176,18 @@ class OnboardingSlideCard extends StatelessWidget {
       ),
     );
   }
+}
+
+class _SlidePalette {
+  const _SlidePalette({
+    required this.accent,
+    required this.surface,
+    required this.outerRing,
+    required this.border,
+  });
+
+  final Color accent;
+  final Color surface;
+  final Color outerRing;
+  final Color border;
 }
