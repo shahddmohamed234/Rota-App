@@ -114,11 +114,7 @@ abstract final class AppTheme {
           borderSide: const BorderSide(color: AppColors.errorRed, width: 2),
         ),
         errorStyle: const TextStyle(color: errorText),
-        floatingLabelStyle: const WidgetStateTextStyle.fromMap({
-          WidgetState.error: TextStyle(color: errorText),
-          WidgetState.focused: TextStyle(color: AppColors.primaryNavy),
-          WidgetState.any: TextStyle(color: AppColors.textSecondary),
-        }),
+        floatingLabelStyle: const TextStyle(color: AppColors.primaryNavy),
       ),
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
