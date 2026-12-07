@@ -114,11 +114,9 @@ abstract final class AppTheme {
           borderSide: const BorderSide(color: AppColors.errorRed, width: 2),
         ),
         errorStyle: const TextStyle(color: errorText),
-        floatingLabelStyle: const WidgetStateTextStyle.fromMap({
-          WidgetState.error: TextStyle(color: errorText),
-          WidgetState.focused: TextStyle(color: AppColors.primaryNavy),
-          WidgetState.any: TextStyle(color: AppColors.textSecondary),
-        }),
+        // Dropdowns merge this override as a TextStyle. Let Material derive
+        // the label color from the color scheme and errorStyle.
+        floatingLabelStyle: const TextStyle(),
       ),
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
