@@ -1,55 +1,3 @@
-/*
- * ============================================================================
- * FILE: lib/features/auth/presentation/pages/forgot_password_page.dart
- * OWNER: Developer 6 (Feature Screens & QA Lead)
- * PHASE: Phase 3 — Screens & App Wiring
- * ============================================================================
- *
- * PURPOSE:
- * Implements the 2-step offline password reset screen using ROTA's local Mock
- * 6-digit OTP verification flow for `.edu` / `.edu.tr` accounts.
- *
- * DEPENDS ON (Must be ready before implementing):
- * - `lib/core/constants/app_colors.dart`
- * - `lib/core/constants/app_dimensions.dart`
- * - `lib/core/constants/app_strings.dart`
- * - `lib/core/router/route_names.dart`
- * - `lib/core/utils/validators.dart`
- * - `lib/core/widgets/rota_primary_button.dart`
- * - `lib/core/widgets/rota_wave_header.dart`
- * - `lib/features/auth/presentation/cubit/auth_cubit.dart`
- * - `lib/features/auth/presentation/cubit/auth_state.dart`
- * - `lib/features/auth/presentation/widgets/auth_text_field.dart`
- *
- * BUSINESS RULES ENFORCED:
- * - Rule 1 (.edu Domain Gate & Local Mock 6-Digit OTP Flow):
- *   - Step 1: Student enters their registered `.edu` / `.edu.tr` email and taps
- *     "Send 6-Digit OTP".
- *   - Step 2: Displays an offline demo info banner showing the generated 6-digit
- *     mock OTP (`123456`), plus inputs for the 6-digit OTP code and new password
- *     (which is SHA-256 hashed and saved to Hive upon confirmation).
- *
- * DETAILED IMPLEMENTATION SPECIFICATION:
- * 1. Create `class ForgotPasswordPage extends StatefulWidget`:
- *    - Controllers: `_emailController`, `_otpController`, `_newPasswordController`, `_confirmPasswordController`.
- * 2. Step-Based UI driven by `AuthState`:
- *    - When `state.status != AuthStatus.otpSent`:
- *      - Renders Step 1 card: `.edu` Email input (`Validators.validateEduEmail`) and `"Send 6-Digit Mock OTP"` button calling `authCubit.requestPasswordResetOtp(email)`.
- *    - When `state.status == AuthStatus.otpSent`:
- *      - Renders Step 2 card:
- *        - Turquoise info banner displaying `AppStrings.mockOtpBanner` and `state.activeMockOtp` (`123456`).
- *        - 6-Digit OTP `AuthTextField` (`maxLength: 6`, `Validators.validateOtpCode`).
- *        - New Password & Confirm Password `AuthTextField`s.
- *        - `"Verify OTP & Reset Password"` `RotaPrimaryButton` calling `authCubit.confirmOtpAndResetPassword(...)`.
- * 3. `BlocListener<AuthCubit, AuthState>`:
- *    - On `AuthStatus.passwordResetSuccess`, shows a green success `SnackBar` and navigates back to `RouteNames.loginPath`.
- *
- * IMPLEMENTATION CHECKLIST (TODO):
- * - [ ] Implement 2-step `ForgotPasswordPage` for requesting and verifying the 6-digit Mock OTP.
- * - [ ] Dispose all `TextEditingController` instances on page disposal.
- * ============================================================================
- */
-
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
@@ -116,8 +64,6 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
     );
   }
 
-  static const Color _accentTeal = Color(0xFF007A91);
-
   Widget _buildStepIndicator(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
     final activeStep = _showOtpStep ? 2 : 1;
@@ -131,7 +77,7 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
             Text(
               'STEP $activeStep OF 2',
               style: textTheme.labelSmall?.copyWith(
-                color: _accentTeal,
+                color: AppColors.accentSky,
                 fontWeight: FontWeight.w700,
                 letterSpacing: 0.7,
               ),
@@ -271,11 +217,11 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
           const SizedBox(height: AppDimensions.spaceMD),
           Container(
             padding: const EdgeInsets.all(AppDimensions.spaceMD),
-            decoration: BoxDecoration(
-              color: AppColors.accentTurquoiseSurface.withValues(alpha: 0.7),
-              borderRadius: const BorderRadius.all(Radius.circular(14)),
-              border: Border.all(
-                color: AppColors.accentTurquoiseLight.withValues(alpha: 0.6),
+            decoration: const BoxDecoration(
+              color: AppColors.accentSkySurface,
+              borderRadius: BorderRadius.all(Radius.circular(14)),
+              border: Border.fromBorderSide(
+                BorderSide(color: Color(0xFFBAE6FD)),
               ),
             ),
             child: Column(
@@ -286,7 +232,7 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
                     const Icon(
                       Icons.key_outlined,
                       size: 16,
-                      color: _accentTeal,
+                      color: AppColors.accentSky,
                     ),
                     const SizedBox(width: 6),
                     Flexible(
@@ -382,7 +328,9 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
                       _confirmPasswordController.clear();
                     });
                   },
-            style: TextButton.styleFrom(foregroundColor: AppColors.textSecondary),
+            style: TextButton.styleFrom(
+              foregroundColor: AppColors.textSecondary,
+            ),
             child: const Text('Change Email'),
           ),
         ],
@@ -439,7 +387,11 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
               children: [
                 Container(
                   decoration: const BoxDecoration(
-                    color: AppColors.cardSurface,
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [Color(0xFFFFFFFF), Color(0xFFEAF4FC)],
+                    ),
                     border: Border(
                       bottom: BorderSide(color: AppColors.dividerBorder),
                     ),
@@ -456,7 +408,7 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
                         ).backButtonTooltip,
                         onPressed: canPop ? () => navigator?.maybePop() : null,
                         style: IconButton.styleFrom(
-                          backgroundColor: AppColors.scaffoldBackground,
+                          backgroundColor: AppColors.cardSurface,
                           foregroundColor: AppColors.textPrimary,
                           side: const BorderSide(
                             color: AppColors.dividerBorder,
@@ -510,23 +462,32 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
                     child: Center(
                       child: ConstrainedBox(
                         constraints: const BoxConstraints(maxWidth: 460),
-                        child: Card(
-                          margin: EdgeInsets.zero,
-                          color: AppColors.cardSurface,
-                          surfaceTintColor: Colors.transparent,
-                          shape: const RoundedRectangleBorder(
+                        child: DecoratedBox(
+                          decoration: const BoxDecoration(
                             borderRadius: BorderRadius.all(
                               Radius.circular(AppDimensions.radiusMD),
                             ),
-                            side: BorderSide(color: AppColors.dividerBorder),
+                            boxShadow: AppColors.softCardShadows,
                           ),
-                          child: Padding(
-                            padding: const EdgeInsets.all(
-                              AppDimensions.pageHorizontalPadding,
+                          child: Card(
+                            elevation: 0,
+                            margin: EdgeInsets.zero,
+                            color: AppColors.cardSurface,
+                            surfaceTintColor: Colors.transparent,
+                            shape: const RoundedRectangleBorder(
+                              borderRadius: BorderRadius.all(
+                                Radius.circular(AppDimensions.radiusMD),
+                              ),
+                              side: BorderSide(color: AppColors.dividerBorder),
                             ),
-                            child: _showOtpStep
-                                ? _buildOtpStep(context, state)
-                                : _buildEmailStep(context, state),
+                            child: Padding(
+                              padding: const EdgeInsets.all(
+                                AppDimensions.pageHorizontalPadding,
+                              ),
+                              child: _showOtpStep
+                                  ? _buildOtpStep(context, state)
+                                  : _buildEmailStep(context, state),
+                            ),
                           ),
                         ),
                       ),

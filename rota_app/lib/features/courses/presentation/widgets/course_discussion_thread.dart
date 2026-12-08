@@ -1,40 +1,3 @@
-/*
- * ============================================================================
- * FILE: lib/features/courses/presentation/widgets/course_discussion_thread.dart
- * OWNER: Developer 2 (UI/UX & Design Lead)
- * PHASE: Phase 2 — Local Data Layer, Cubits, Feature Widgets
- * ============================================================================
- *
- * PURPOSE:
- * Renders the Q&A discussion list and bottom message composer inside the
- * "Discussions" tab of `CourseDetailPage`.
- *
- * DEPENDS ON (Must be ready before implementing):
- * - `lib/core/constants/app_colors.dart`
- * - `lib/core/constants/app_dimensions.dart`
- * - `lib/core/utils/date_time_helper.dart`
- * - `lib/core/widgets/state_views/empty_state_view.dart`
- * - `lib/features/courses/domain/entities/discussion_post_entity.dart`
- *
- * BUSINESS RULES ENFORCED:
- * - UI Identity Constraint: Displays student author name, verified `.edu` email
- *   badge, relative timestamp, and message bubble without Karma points.
- *
- * DETAILED IMPLEMENTATION SPECIFICATION:
- * 1. Create `class CourseDiscussionThread extends StatefulWidget`:
- *    - Properties:
- *      - `final List<DiscussionPostEntity> discussions;`
- *      - `final bool isPosting;`
- *      - `final ValueChanged<String> onPostSubmitted;`
- * 2. Layout:
- *    - Upper section: `discussions.isEmpty` -> `EmptyStateView(icon: Icons.forum_outlined, title: 'No Discussions Yet', message: 'Start a course Q&A thread below.')`, else `ListView.separated` of rounded white discussion cards.
- *    - Bottom composer bar: `TextField` ("Ask a question about this course...") + Turquoise `IconButton(icon: Icon(Icons.send_rounded))` calling `onPostSubmitted(_controller.text)` and clearing the field.
- *
- * IMPLEMENTATION CHECKLIST (TODO):
- * - [x] Implement `CourseDiscussionThread` with discussion cards and message composer bar.
- * ============================================================================
- */
-
 import 'package:flutter/material.dart';
 
 import '../../../../core/constants/app_colors.dart';
@@ -105,8 +68,6 @@ class _CourseDiscussionThreadState extends State<CourseDiscussionThread> {
     _controller.dispose();
     super.dispose();
   }
-
-  static const Color _accentTeal = Color(0xFF007A91);
 
   String _initials(String name) {
     final parts = name
@@ -204,6 +165,7 @@ class _CourseDiscussionThreadState extends State<CourseDiscussionThread> {
                 border: Border.fromBorderSide(
                   BorderSide(color: AppColors.dividerBorder),
                 ),
+                boxShadow: AppColors.softCardShadows,
               ),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.end,
@@ -263,100 +225,113 @@ class _CourseDiscussionThreadState extends State<CourseDiscussionThread> {
     final textTheme = Theme.of(context).textTheme;
     final isVerified = Validators.isValidEduEmail(post.authorEmail);
 
-    return Card(
-      color: AppColors.cardSurface,
-      surfaceTintColor: Colors.transparent,
-      margin: EdgeInsets.zero,
-      shape: const RoundedRectangleBorder(
+    return DecoratedBox(
+      decoration: const BoxDecoration(
         borderRadius: BorderRadius.all(Radius.circular(14)),
-        side: BorderSide(color: AppColors.dividerBorder),
+        boxShadow: AppColors.softCardShadows,
       ),
-      child: Padding(
-        padding: const EdgeInsets.all(14),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: [
-                ExcludeSemantics(
-                  child: Container(
-                    width: 32,
-                    height: 32,
-                    alignment: Alignment.center,
-                    decoration: const BoxDecoration(
-                      color: AppColors.elevatedSurface,
-                      borderRadius: BorderRadius.all(Radius.circular(9)),
-                    ),
-                    child: Text(
-                      _initials(displayName),
-                      style: textTheme.labelSmall?.copyWith(
-                        color: AppColors.primaryNavy,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Wrap(
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        spacing: 6,
-                        runSpacing: 2,
-                        children: [
-                          Text(
-                            displayName,
-                            style: textTheme.titleSmall?.copyWith(
-                              color: AppColors.textPrimary,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                          if (isVerified)
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 6,
-                                vertical: 2,
-                              ),
-                              decoration: const BoxDecoration(
-                                color: AppColors.accentTurquoiseSurface,
-                                borderRadius: BorderRadius.all(
-                                  Radius.circular(6),
-                                ),
-                              ),
-                              child: Text(
-                                'Academic email',
-                                style: textTheme.labelSmall?.copyWith(
-                                  color: _accentTeal,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                            ),
-                        ],
-                      ),
-                      const SizedBox(height: 1),
-                      Text(
-                        DateTimeHelper.formatRelativeTime(post.createdAt),
-                        style: textTheme.labelSmall?.copyWith(
-                          color: AppColors.textMuted,
+      child: Card(
+        elevation: 0,
+        color: AppColors.cardSurface,
+        surfaceTintColor: Colors.transparent,
+        margin: EdgeInsets.zero,
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.all(Radius.circular(14)),
+          side: BorderSide(color: AppColors.dividerBorder),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  ExcludeSemantics(
+                    child: Container(
+                      width: 32,
+                      height: 32,
+                      alignment: Alignment.center,
+                      decoration: const BoxDecoration(
+                        color: AppColors.accentSkySurface,
+                        borderRadius: BorderRadius.all(Radius.circular(9)),
+                        border: Border.fromBorderSide(
+                          BorderSide(color: Color(0xFFBAE6FD)),
                         ),
                       ),
-                    ],
+                      child: Text(
+                        _initials(displayName),
+                        style: textTheme.labelSmall?.copyWith(
+                          color: AppColors.accentSky,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
                   ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 10),
-            Text(
-              post.content,
-              style: textTheme.bodyMedium?.copyWith(
-                color: AppColors.textPrimary,
-                height: 1.45,
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Wrap(
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          spacing: 6,
+                          runSpacing: 2,
+                          children: [
+                            Text(
+                              displayName,
+                              style: textTheme.titleSmall?.copyWith(
+                                color: AppColors.textPrimary,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                            if (isVerified)
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 6,
+                                  vertical: 2,
+                                ),
+                                decoration: const BoxDecoration(
+                                  color: AppColors.accentSkySurface,
+                                  borderRadius: BorderRadius.all(
+                                    Radius.circular(6),
+                                  ),
+                                  border: Border.fromBorderSide(
+                                    BorderSide(color: Color(0xFFBAE6FD)),
+                                  ),
+                                ),
+                                child: Text(
+                                  'Academic email',
+                                  style: textTheme.labelSmall?.copyWith(
+                                    color: AppColors.accentSky,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
+                        const SizedBox(height: 1),
+                        Text(
+                          DateTimeHelper.formatRelativeTime(post.createdAt),
+                          style: textTheme.labelSmall?.copyWith(
+                            color: AppColors.textMuted,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
               ),
-            ),
-          ],
+              const SizedBox(height: 10),
+              Text(
+                post.content,
+                style: textTheme.bodyMedium?.copyWith(
+                  color: AppColors.textPrimary,
+                  height: 1.45,
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

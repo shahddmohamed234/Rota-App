@@ -1,46 +1,3 @@
-/*
- * ============================================================================
- * FILE: lib/features/objections/presentation/widgets/text_diff_previes_box.dart
- * OWNER: Developer 2 (UI/UX & Design Lead)
- * PHASE: Phase 2 — Local Data Layer, Cubits, Feature Widgets
- * ============================================================================
- *
- * PURPOSE:
- * Renders the visual side-by-side / stacked red-vs-green OCR text diff preview
- * card on `ObjectionReviewDetailPage` and `SubmitObjectionPage`, showing the
- * erroneous OCR snippet in red (`AppColors.diffRemovedBg`), the proposed
- * correction in green (`AppColors.diffAddedBg`), and surrounding note context
- * computed via `TextPatchHelper.buildDiffPreview`.
- * (Note: Keep exact filename `text_diff_previes_box.dart` as committed in repo.)
- *
- * DEPENDS ON (Must be ready before implementing):
- * - `lib/core/constants/app_colors.dart`
- * - `lib/core/constants/app_dimensions.dart`
- * - `lib/core/utils/text_patch_helper.dart`
- *
- * BUSINESS RULES ENFORCED:
- * - Rule 4 (Human-in-the-Loop OCR Objections & Automatic Patch Preview):
- *   Shows the Note Owner and reviewers the exact before-and-after effect that
- *   approving the objection will have on the note's searchable `ocrText`.
- *
- * DETAILED IMPLEMENTATION SPECIFICATION:
- * 1. Create `class TextDiffPreviewBox extends StatelessWidget`:
- *    - Properties:
- *      - `final String fullNoteOcrText;`
- *      - `final String erroneousSnippet;`
- *      - `final String proposedCorrection;`
- *      - `final bool isAlreadyPatched;`
- * 2. Layout:
- *    - Rounded card with header `"OCR Patch Diff Comparison"`.
- *    - Block 1 ("Erroneous OCR Snippet — Before"): red background (`AppColors.diffRemovedBg`), minus icon (`Icons.remove_circle_outline`), strikethrough monospace/serif text of `erroneousSnippet`.
- *    - Block 2 ("Proposed Correction — After Patch"): green background (`AppColors.diffAddedBg`), plus icon (`Icons.add_circle_outline`), bold green text of `proposedCorrection`.
- *    - Block 3 ("In-Context Note OCR Preview"): uses `TextPatchHelper.buildDiffPreview(...)` to render `RichText` showing surrounding paragraph text with the highlighted replacement inline.
- *
- * IMPLEMENTATION CHECKLIST (TODO):
- * - [x] Implement `TextDiffPreviewBox` rendering Before (red), After (green), and in-context `RichText` preview.
- * ============================================================================
- */
-
 import 'package:flutter/material.dart';
 
 import '../../../../core/constants/app_colors.dart';
@@ -72,7 +29,6 @@ class TextDiffPreviewBox extends StatelessWidget {
   final bool isAlreadyPatched;
   final TextDiffMatchingMode matchingMode;
 
-  static const Color _accentTeal = Color(0xFF007A91);
   static const Color _removedText = Color(0xFF991B1B);
   static const Color _addedText = Color(0xFF065F46);
 
@@ -80,7 +36,9 @@ class TextDiffPreviewBox extends StatelessWidget {
   Widget build(BuildContext context) {
     final trimInputs =
         !isAlreadyPatched && matchingMode == TextDiffMatchingMode.exact;
-    final beforeText = trimInputs ? erroneousSnippet.trim() : erroneousSnippet;
+    final beforeText = trimInputs
+        ? erroneousSnippet.trim()
+        : erroneousSnippet;
     final afterText = trimInputs
         ? proposedCorrection.trim()
         : proposedCorrection;
@@ -128,7 +86,7 @@ class TextDiffPreviewBox extends StatelessWidget {
               child: Icon(
                 Icons.compare_arrows_rounded,
                 size: 17,
-                color: _accentTeal,
+                color: AppColors.accentSky,
               ),
             ),
             const SizedBox(width: 7),
@@ -141,85 +99,98 @@ class TextDiffPreviewBox extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 8),
-        Card(
-          margin: EdgeInsets.zero,
-          color: AppColors.cardSurface,
-          surfaceTintColor: Colors.transparent,
-          clipBehavior: Clip.antiAlias,
-          shape: const RoundedRectangleBorder(
+        DecoratedBox(
+          decoration: const BoxDecoration(
             borderRadius: BorderRadius.all(
               Radius.circular(AppDimensions.radiusMD),
             ),
-            side: BorderSide(color: AppColors.dividerBorder),
+            boxShadow: AppColors.softCardShadows,
           ),
-          child: SelectionArea(
-            child: DefaultTextStyle.merge(
-              style: textTheme.bodyMedium?.copyWith(
-                color: AppColors.textPrimary,
+          child: Card(
+            elevation: 0,
+            margin: EdgeInsets.zero,
+            color: AppColors.cardSurface,
+            surfaceTintColor: Colors.transparent,
+            clipBehavior: Clip.antiAlias,
+            shape: const RoundedRectangleBorder(
+              borderRadius: BorderRadius.all(
+                Radius.circular(AppDimensions.radiusMD),
               ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  LayoutBuilder(
-                    builder: (context, constraints) {
-                      final scale =
-                          MediaQuery.textScalerOf(context).scale(14) / 14;
-                      if (constraints.hasBoundedWidth &&
-                          constraints.maxWidth >= 520 * scale) {
-                        return IntrinsicHeight(
-                          child: Row(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              Expanded(child: before),
-                              const VerticalDivider(
-                                width: 1,
-                                thickness: 1,
-                                color: AppColors.dividerBorder,
-                              ),
-                              Expanded(child: after),
-                            ],
-                          ),
+              side: BorderSide(color: AppColors.dividerBorder),
+            ),
+            child: SelectionArea(
+              child: DefaultTextStyle.merge(
+                style: textTheme.bodyMedium?.copyWith(
+                  color: AppColors.textPrimary,
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    LayoutBuilder(
+                      builder: (context, constraints) {
+                        final scale =
+                            MediaQuery.textScalerOf(context).scale(14) / 14;
+                        if (constraints.hasBoundedWidth &&
+                            constraints.maxWidth >= 520 * scale) {
+                          return IntrinsicHeight(
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                Expanded(child: before),
+                                const VerticalDivider(
+                                  width: 1,
+                                  thickness: 1,
+                                  color: AppColors.dividerBorder,
+                                ),
+                                Expanded(child: after),
+                              ],
+                            ),
+                          );
+                        }
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            before,
+                            const Divider(
+                              height: 1,
+                              thickness: 1,
+                              color: AppColors.dividerBorder,
+                            ),
+                            after,
+                          ],
                         );
-                      }
-                      return Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          before,
-                          const Divider(
-                            height: 1,
-                            thickness: 1,
-                            color: AppColors.dividerBorder,
-                          ),
-                          after,
-                        ],
-                      );
-                    },
-                  ),
-                  const Divider(
-                    height: 1,
-                    thickness: 1,
-                    color: AppColors.dividerBorder,
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.all(13),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'In-Context Note OCR Preview',
-                          style: textTheme.labelMedium?.copyWith(
-                            fontWeight: FontWeight.w700,
-                            color: AppColors.textSecondary,
-                            letterSpacing: 0.15,
-                          ),
-                        ),
-                        const SizedBox(height: 6),
-                        _buildContextPreview(context, beforeText, afterText),
-                      ],
+                      },
                     ),
-                  ),
-                ],
+                    const Divider(
+                      height: 1,
+                      thickness: 1,
+                      color: AppColors.dividerBorder,
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.all(13),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'In-Context Note OCR Preview',
+                            style: textTheme.labelMedium?.copyWith(
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.textSecondary,
+                              letterSpacing: 0.15,
+                            ),
+                          ),
+                          const SizedBox(height: 6),
+                          _buildContextPreview(
+                            context,
+                            beforeText,
+                            afterText,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),

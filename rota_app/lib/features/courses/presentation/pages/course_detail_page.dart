@@ -113,14 +113,10 @@ class _CourseDetailPageState extends State<CourseDetailPage> {
       ..hideCurrentSnackBar()
       ..showSnackBar(
         SnackBar(
-          backgroundColor: isError
-              ? Colors.red.shade700
-              : AppColors.accentTurquoise,
+          backgroundColor: isError ? AppColors.errorRed : AppColors.accentSky,
           content: Text(
             message,
-            style: TextStyle(
-              color: isError ? Colors.white : AppColors.primaryNavy,
-            ),
+            style: const TextStyle(color: Colors.white),
           ),
         ),
       );
@@ -584,7 +580,8 @@ class _CourseDetailPageState extends State<CourseDetailPage> {
               onTabSelected: _selectTab,
             ),
           ),
-          if (_isSaving) const LinearProgressIndicator(),
+          if (_isSaving)
+            const LinearProgressIndicator(color: AppColors.accentSky),
           const SizedBox(height: 10),
           Expanded(child: _buildActiveTab(state)),
         ],

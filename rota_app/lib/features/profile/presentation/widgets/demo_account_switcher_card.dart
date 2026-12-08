@@ -1,48 +1,3 @@
-/*
- * ============================================================================
- * FILE: lib/features/profile/presentation/widgets/demo_account_switcher_card.dart
- * OWNER: Developer 2 (UI/UX & Design Lead)
- * PHASE: Phase 2 — Local Data Layer, Cubits, Feature Widgets
- * ============================================================================
- *
- * PURPOSE:
- * Renders the dedicated **Demo Account Switcher** card on `ProfilePage`
- * required by **Business Rule 4**, allowing live demonstration and testing of
- * Human-in-the-Loop OCR Objections by toggling the active session between
- * **Student A (Note Owner)** and **Student B (Objection Submitter / Reviewer)**
- * with a single tap.
- *
- * DEPENDS ON (Must be ready before implementing):
- * - `lib/core/constants/app_colors.dart`
- * - `lib/core/constants/app_dimensions.dart`
- * - `lib/core/constants/app_strings.dart`
- * - `lib/features/auth/domain/entities/user_entity.dart`
- *
- * BUSINESS RULES ENFORCED:
- * - Rule 4 (Human-in-the-Loop OCR Objections & Note Owner Approval — Demo Account Switcher):
- *   Enables instant switching between seeded `.edu.tr` accounts (e.g., Student A
- *   `user_student_a` <-> Student B `user_student_b`) so evaluators can submit
- *   an objection as Student B, switch to Student A (Note Owner), approve the
- *   objection, and watch the note's searchable OCR text get patched in Hive.
- *
- * DETAILED IMPLEMENTATION SPECIFICATION:
- * 1. Create `class DemoAccountSwitcherCard extends StatelessWidget`:
- *    - Properties:
- *      - `final UserEntity currentUser;`
- *      - `final List<UserEntity> availableDemoAccounts;`
- *      - `final ValueChanged<String> onSwitchAccount;`
- * 2. Layout:
- *    - Rounded card with Dark Navy Blue & Turquoise border and a `"LIVE EVALUATION TOOL • RULE 4"` pill badge.
- *    - Title: `AppStrings.demoSwitcherTitle` (`"Demo Account Switcher (Live Evaluation)"`).
- *    - Subtitle: `AppStrings.demoSwitcherSubtitle`.
- *    - Account Selector Tiles for each `UserEntity` in `availableDemoAccounts`:
- *      - Displays avatar initials, `account.fullName`, `account.email`, role hint (`account.id == 'user_student_a' ? 'Student A — Default Note Owner' : 'Student B — Peer Reviewer / Submitter'`), and an `"Active"` green badge or `"Switch"` Turquoise button invoking `onSwitchAccount(account.id)`.
- *
- * IMPLEMENTATION CHECKLIST (TODO):
- * - [x] Implement `DemoAccountSwitcherCard` listing seeded `.edu` demo accounts and highlighting the active account.
- * ============================================================================
- */
-
 import 'package:flutter/material.dart';
 
 import '../../../../core/config/app_config.dart';
@@ -66,7 +21,6 @@ class DemoAccountSwitcherCard extends StatelessWidget {
   final List<UserEntity> availableDemoAccounts;
   final ValueChanged<String> onSwitchAccount;
 
-  static const Color _accentTeal = Color(0xFF007A91);
   static const Color _activeText = Color(0xFF065F46);
 
   @override
@@ -78,74 +32,86 @@ class DemoAccountSwitcherCard extends StatelessWidget {
         if (account.id.trim().isNotEmpty && seenIds.add(account.id)) account,
     ];
 
-    return Card(
-      color: AppColors.cardSurface,
-      surfaceTintColor: Colors.transparent,
-      margin: EdgeInsets.zero,
-      shape: RoundedRectangleBorder(
-        borderRadius: const BorderRadius.all(
-          Radius.circular(AppDimensions.radiusMD),
-        ),
-        side: BorderSide(
-          color: AppColors.accentTurquoise.withValues(alpha: 0.45),
-        ),
+    return DecoratedBox(
+      decoration: const BoxDecoration(
+        borderRadius: BorderRadius.all(Radius.circular(AppDimensions.radiusMD)),
+        boxShadow: AppColors.softCardShadows,
       ),
-      child: Padding(
-        padding: const EdgeInsets.all(AppDimensions.spaceMD),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: 10,
-          children: [
-            Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                decoration: const BoxDecoration(
-                  color: AppColors.accentTurquoiseSurface,
-                  borderRadius: BorderRadius.all(Radius.circular(6)),
-                ),
-                child: Text(
-                  'LIVE EVALUATION TOOL • RULE 4',
-                  style: textTheme.labelSmall?.copyWith(
-                    fontSize: 10.5,
-                    color: _accentTeal,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: 0.5,
+      child: Card(
+        elevation: 0,
+        color: AppColors.cardSurface,
+        surfaceTintColor: Colors.transparent,
+        margin: EdgeInsets.zero,
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.all(
+            Radius.circular(AppDimensions.radiusMD),
+          ),
+          side: BorderSide(color: Color(0xFFBAE6FD)),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.all(AppDimensions.spaceMD),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: 10,
+            children: [
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 3,
+                  ),
+                  decoration: const BoxDecoration(
+                    color: AppColors.accentSkySurface,
+                    borderRadius: BorderRadius.all(Radius.circular(6)),
+                    border: Border.fromBorderSide(
+                      BorderSide(color: Color(0xFFBAE6FD)),
+                    ),
+                  ),
+                  child: Text(
+                    'LIVE EVALUATION TOOL • RULE 4',
+                    style: textTheme.labelSmall?.copyWith(
+                      fontSize: 10.5,
+                      color: AppColors.accentSky,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: 0.5,
+                    ),
                   ),
                 ),
               ),
-            ),
-            Semantics(
-              container: true,
-              header: true,
-              child: Text(
-                AppStrings.demoSwitcherTitle,
-                style: textTheme.titleMedium?.copyWith(
-                  fontSize: 16,
-                  color: AppColors.textPrimary,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: -0.25,
+              Semantics(
+                container: true,
+                header: true,
+                child: Text(
+                  AppStrings.demoSwitcherTitle,
+                  style: textTheme.titleMedium?.copyWith(
+                    fontSize: 16,
+                    color: AppColors.textPrimary,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: -0.25,
+                  ),
                 ),
               ),
-            ),
-            Text(
-              AppStrings.demoSwitcherSubtitle,
-              style: textTheme.bodySmall?.copyWith(
-                color: AppColors.textSecondary,
-                height: 1.42,
-              ),
-            ),
-            _accountTile(context, currentUser),
-            for (final account in alternatives) _accountTile(context, account),
-            if (alternatives.isEmpty)
               Text(
-                'No other demo accounts available.',
+                AppStrings.demoSwitcherSubtitle,
                 style: textTheme.bodySmall?.copyWith(
                   color: AppColors.textSecondary,
+                  height: 1.42,
                 ),
               ),
-          ],
+              _accountTile(context, currentUser),
+              for (final account in alternatives)
+                _accountTile(context, account),
+              if (alternatives.isEmpty)
+                Text(
+                  'No other demo accounts available.',
+                  style: textTheme.bodySmall?.copyWith(
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+            ],
+          ),
         ),
       ),
     );

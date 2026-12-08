@@ -40,6 +40,7 @@ class _SubmitObjectionPageState extends State<SubmitObjectionPage> {
 
   bool _isLoading = false;
   bool _isSubmitting = false;
+  bool _awaitingSubmitResult = false;
   bool _hasLoaded = false;
   bool _hasNavigated = false;
 
@@ -124,6 +125,16 @@ class _SubmitObjectionPageState extends State<SubmitObjectionPage> {
     }
 
     if (_formKey.currentState?.validate() != true) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(
+            backgroundColor: AppColors.errorRed,
+            content: Text(
+              'Please check the erroneous snippet and proposed correction fields.',
+            ),
+          ),
+        );
       return;
     }
 
@@ -133,6 +144,7 @@ class _SubmitObjectionPageState extends State<SubmitObjectionPage> {
 
     setState(() {
       _isSubmitting = true;
+      _awaitingSubmitResult = true;
       _submittingUserId = user.id;
     });
 
@@ -146,6 +158,22 @@ class _SubmitObjectionPageState extends State<SubmitObjectionPage> {
         proposedCorrection: _correctionController.text.trim(),
         explanation: explanation.isEmpty ? null : explanation,
       );
+
+      if (mounted && _awaitingSubmitResult) {
+        _handleState(cubit.state);
+      }
+    } catch (_) {
+      if (mounted) {
+        _awaitingSubmitResult = false;
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            const SnackBar(
+              backgroundColor: AppColors.errorRed,
+              content: Text('Unable to submit the objection.'),
+            ),
+          );
+      }
     } finally {
       if (mounted) {
         setState(() => _isSubmitting = false);
@@ -155,7 +183,7 @@ class _SubmitObjectionPageState extends State<SubmitObjectionPage> {
 
   void _handleState(ObjectionsState state) {
     if (!mounted ||
-        !_isSubmitting ||
+        !_awaitingSubmitResult ||
         _hasNavigated ||
         ModalRoute.of(context)?.isCurrent != true) {
       return;
@@ -164,6 +192,7 @@ class _SubmitObjectionPageState extends State<SubmitObjectionPage> {
     final user = context.read<AuthCubit>().state.currentUser;
 
     if (user == null || user.id != _submittingUserId) {
+      _awaitingSubmitResult = false;
       return;
     }
 
@@ -174,18 +203,23 @@ class _SubmitObjectionPageState extends State<SubmitObjectionPage> {
         objection.noteId == widget.noteId &&
         objection.submitterId == user.id &&
         objection.status == ObjectionStatus.inReview) {
+      _awaitingSubmitResult = false;
       _hasNavigated = true;
 
       context.pushReplacement(RouteNames.objectionConfirmationPath);
     } else if (state.status == ObjectionsCubitStatus.error) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          backgroundColor: AppColors.errorRed,
-          content: Text(
-            state.errorMessage ?? 'Unable to submit the objection.',
+      _awaitingSubmitResult = false;
+
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            backgroundColor: AppColors.errorRed,
+            content: Text(
+              state.errorMessage ?? 'Unable to submit the objection.',
+            ),
           ),
-        ),
-      );
+        );
     }
   }
 

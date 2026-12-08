@@ -1,59 +1,3 @@
-/*
- * ============================================================================
- * FILE: lib/features/profile/presentation/pages/profile_page.dart
- * OWNER: Developer 6 (Feature Screens & QA Lead)
- * PHASE: Phase 3 — Screens & App Wiring
- * ============================================================================
- *
- * PURPOSE:
- * Main Tab 4 screen (`Profile`) combining `ProfileInfoCard`, the **Rule 4
- * `DemoAccountSwitcherCard`** (`Student A <-> Student B`), and `SettingsMenuTile`
- * navigation links to `EditProfilePage`, `ChangePasswordPage`,
- * `NotificationsPage`, `SavedNotesPage`, `AboutRotaPage`, and Logout.
- *
- * DEPENDS ON (Must be ready before implementing):
- * - `lib/core/constants/app_colors.dart`
- * - `lib/core/constants/app_dimensions.dart`
- * - `lib/core/router/route_names.dart`
- * - `lib/core/widgets/rota_wave_header.dart`
- * - `lib/features/auth/presentation/cubit/auth_cubit.dart`
- * - `lib/features/auth/presentation/cubit/auth_state.dart`
- * - `lib/features/profile/presentation/cubit/profile_cubit.dart`
- * - `lib/features/profile/presentation/cubit/profile_state.dart`
- * - `lib/features/profile/presentation/widgets/demo_account_switcher_card.dart`
- * - `lib/features/profile/presentation/widgets/profile_info_card.dart`
- * - `lib/features/profile/presentation/widgets/settings_menu_tile.dart`
- *
- * BUSINESS RULES ENFORCED:
- * - Rule 1 (.edu Domain Gate & No Guest Access): Logout clears session and
- *   immediately triggers `AuthGuard` redirect to `RouteNames.loginPath`.
- * - Rule 4 (Demo Account Switcher): Embeds `DemoAccountSwitcherCard` bound to
- *   `AuthCubit.switchDemoAccount(targetUserId)` and reloads `ProfileCubit`
- *   notifications whenever the active student switches.
- * - UI Identity Constraint: Zero Karma points anywhere on the profile.
- *
- * DETAILED IMPLEMENTATION SPECIFICATION:
- * 1. Create `class ProfilePage extends StatefulWidget`:
- *    - In `initState()`, loads `ProfileCubit.loadProfileData(userId: currentUser.id)`.
- * 2. UI Sections inside `BlocConsumer<AuthCubit, AuthState>`:
- *    - Listener: when `state.infoMessage != null` (after switching demo accounts), shows a Turquoise `SnackBar` confirming the active account switch and calls `profileCubit.loadProfileData(userId: state.currentUser!.id)`.
- *    - Builder:
- *      - `RotaWaveHeader(title: 'Student Profile', subtitle: 'Manage your .edu account & offline demo session')`
- *      - `ProfileInfoCard(user: currentUser, onEditTap: () => context.push(RouteNames.editProfilePath))`
- *      - `DemoAccountSwitcherCard(currentUser: currentUser, availableDemoAccounts: authState.demoAccounts, onSwitchAccount: (id) => context.read<AuthCubit>().switchDemoAccount(id))`
- *      - Settings Menu List (`SettingsMenuTile`):
- *        1. `Edit Student Profile` -> `RouteNames.editProfilePath`
- *        2. `Change Password (SHA-256)` -> `RouteNames.changePasswordPath`
- *        3. `Local Notifications` (with `unreadNotificationsCount` badge) -> `RouteNames.notificationsPath`
- *        4. `Saved Lecture Notes` -> `RouteNames.savedNotesPath`
- *        5. `About ROTA System` -> `RouteNames.aboutRotaPath`
- *        6. `Log Out` (`isDestructive: true`) -> calls `context.read<AuthCubit>().logout()`
- *
- * IMPLEMENTATION CHECKLIST (TODO):
- * - [ ] Implement `ProfilePage` with `ProfileInfoCard`, `DemoAccountSwitcherCard`, and all 6 `SettingsMenuTile` items.
- * ============================================================================
- */
-
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
@@ -243,14 +187,10 @@ class _ProfilePageState extends State<ProfilePage> {
       ..hideCurrentSnackBar()
       ..showSnackBar(
         SnackBar(
-          backgroundColor: isError
-              ? AppColors.errorRed
-              : AppColors.accentTurquoise,
+          backgroundColor: isError ? AppColors.errorRed : AppColors.accentSky,
           content: Text(
             message,
-            style: TextStyle(
-              color: isError ? Colors.white : AppColors.primaryNavy,
-            ),
+            style: const TextStyle(color: Colors.white),
           ),
         ),
       );
@@ -325,7 +265,9 @@ class _ProfilePageState extends State<ProfilePage> {
     final currentUser = authState.currentUser;
 
     if (authState.isLoading || _isAuthActionInProgress) {
-      return const Center(child: CircularProgressIndicator());
+      return const Center(
+        child: CircularProgressIndicator(color: AppColors.accentSky),
+      );
     }
 
     if (currentUser == null) {
@@ -361,7 +303,7 @@ class _ProfilePageState extends State<ProfilePage> {
         .toList();
 
     return RefreshIndicator(
-      color: AppColors.accentTurquoise,
+      color: AppColors.accentSky,
       onRefresh: _loadProfile,
       child: SingleChildScrollView(
         physics: const AlwaysScrollableScrollPhysics(),
@@ -371,7 +313,11 @@ class _ProfilePageState extends State<ProfilePage> {
           children: [
             Container(
               decoration: const BoxDecoration(
-                color: AppColors.cardSurface,
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [Color(0xFFFFFFFF), Color(0xFFEAF4FC)],
+                ),
                 border: Border(
                   bottom: BorderSide(color: AppColors.dividerBorder),
                 ),
@@ -410,7 +356,7 @@ class _ProfilePageState extends State<ProfilePage> {
               ),
             ),
             if (_isLoadingProfile || profileBusy)
-              const LinearProgressIndicator(),
+              const LinearProgressIndicator(color: AppColors.accentSky),
             Padding(
               padding: const EdgeInsets.symmetric(
                 horizontal: AppDimensions.pageHorizontalPadding,
@@ -445,38 +391,47 @@ class _ProfilePageState extends State<ProfilePage> {
                         ),
                       ),
                       if (notificationLoadFailed && !isBusy)
-                        Card(
-                          margin: EdgeInsets.zero,
-                          color: AppColors.cardSurface,
-                          surfaceTintColor: Colors.transparent,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: const BorderRadius.all(
-                              Radius.circular(14),
-                            ),
-                            side: BorderSide(
-                              color: AppColors.errorRed.withValues(alpha: 0.3),
-                            ),
+                        DecoratedBox(
+                          decoration: const BoxDecoration(
+                            borderRadius: BorderRadius.all(Radius.circular(14)),
+                            boxShadow: AppColors.softCardShadows,
                           ),
-                          child: Padding(
-                            padding: const EdgeInsets.all(
-                              AppDimensions.spaceSM,
+                          child: Card(
+                            elevation: 0,
+                            margin: EdgeInsets.zero,
+                            color: AppColors.cardSurface,
+                            surfaceTintColor: Colors.transparent,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: const BorderRadius.all(
+                                Radius.circular(14),
+                              ),
+                              side: BorderSide(
+                                color: AppColors.errorRed.withValues(
+                                  alpha: 0.3,
+                                ),
+                              ),
                             ),
-                            child: Column(
-                              children: [
-                                Text(
-                                  profileState.errorMessage ??
-                                      'Unable to load profile notifications.',
-                                  textAlign: TextAlign.center,
-                                  style: textTheme.bodySmall?.copyWith(
-                                    color: const Color(0xFFB91C1C),
-                                    fontWeight: FontWeight.w500,
+                            child: Padding(
+                              padding: const EdgeInsets.all(
+                                AppDimensions.spaceSM,
+                              ),
+                              child: Column(
+                                children: [
+                                  Text(
+                                    profileState.errorMessage ??
+                                        'Unable to load profile notifications.',
+                                    textAlign: TextAlign.center,
+                                    style: textTheme.bodySmall?.copyWith(
+                                      color: const Color(0xFFB91C1C),
+                                      fontWeight: FontWeight.w500,
+                                    ),
                                   ),
-                                ),
-                                TextButton(
-                                  onPressed: _loadProfile,
-                                  child: const Text('Retry'),
-                                ),
-                              ],
+                                  TextButton(
+                                    onPressed: _loadProfile,
+                                    child: const Text('Retry'),
+                                  ),
+                                ],
+                              ),
                             ),
                           ),
                         ),

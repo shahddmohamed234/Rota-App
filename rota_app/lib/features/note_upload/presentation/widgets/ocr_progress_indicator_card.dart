@@ -1,44 +1,3 @@
-/*
- * ============================================================================
- * FILE: lib/features/note_upload/presentation/widgets/ocr_progress_indicator_card.dart
- * OWNER: Developer 2 (UI/UX & Design Lead)
- * PHASE: Phase 2 — Local Data Layer, Cubits, Feature Widgets
- * ============================================================================
- *
- * PURPOSE:
- * Renders the animated 3-stage pipeline progress card on `OcrProcessingPage`
- * visualizing:
- * 1) `pdfx` PDF-to-Image / Handwritten Image preparation,
- * 2) On-device Google ML Kit Text Recognition (OCR), and
- * 3) On-device Google ML Kit English Language Identification gate.
- *
- * DEPENDS ON (Must be ready before implementing):
- * - `lib/core/constants/app_colors.dart`
- * - `lib/core/constants/app_dimensions.dart`
- *
- * BUSINESS RULES ENFORCED:
- * - Rules 2 & 3 Pipeline Transparency: Visualizes each on-device AI stage and
- *   percentage progress.
- *
- * DETAILED IMPLEMENTATION SPECIFICATION:
- * 1. Create `class OcrProgressIndicatorCard extends StatelessWidget`:
- *    - Properties:
- *      - `final String stageLabel;`
- *      - `final double progress;` (0.0 to 1.0)
- *      - `final bool isPdfSource;`
- * 2. Layout:
- *    - Rounded white card with circular progress indicator (`progress`), bold
- *      percentage label (`"${(progress * 100).toInt()}%"`), `stageLabel`, and a
- *      3-stage list highlighting the estimated current stage at `0.30`, `0.70`, and `0.95`.
- *      - Step 1: `isPdfSource ? 'Rasterizing PDF pages to images (pdfx)' : 'Preparing handwritten image'`
- *      - Step 2: `'Extracting text with Google ML Kit OCR'`
- *      - Step 3: `'Verifying English language (ML Kit Language ID)'`
- *
- * IMPLEMENTATION CHECKLIST (TODO):
- * - [x] Implement `OcrProgressIndicatorCard` with a 3-stage pipeline list and progress indicator.
- * ============================================================================
- */
-
 import 'package:flutter/material.dart';
 
 import '../../../../core/constants/app_colors.dart';
@@ -82,106 +41,114 @@ class OcrProgressIndicatorCard extends StatelessWidget {
     ];
     final textTheme = Theme.of(context).textTheme;
 
-    return Card(
-      elevation: 0,
-      surfaceTintColor: Colors.transparent,
-      color: AppColors.cardSurface,
-      margin: EdgeInsets.zero,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-        side: const BorderSide(color: AppColors.dividerBorder),
+    return DecoratedBox(
+      decoration: const BoxDecoration(
+        borderRadius: BorderRadius.all(Radius.circular(16)),
+        boxShadow: AppColors.softCardShadows,
       ),
-      child: Padding(
-        padding: const EdgeInsets.all(20),
-        child: DefaultTextStyle.merge(
-          style: const TextStyle(color: AppColors.textPrimary),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Semantics(
-                container: true,
-                liveRegion: true,
-                label: title,
-                value: valid ? percent : 'Progress unavailable',
-                excludeSemantics: true,
-                child: Column(
-                  children: [
-                    SizedBox.square(
-                      dimension: 84,
-                      child: Stack(
-                        alignment: Alignment.center,
-                        children: [
-                          Positioned.fill(
-                            child: TweenAnimationBuilder<double>(
-                              tween: Tween(end: valid ? progress : 0),
-                              duration: MediaQuery.disableAnimationsOf(context)
-                                  ? Duration.zero
-                                  : const Duration(milliseconds: 250),
-                              builder: (context, value, child) =>
-                                  CircularProgressIndicator(
-                                    value: valid ? value : 0,
-                                    strokeWidth: 5.5,
-                                    strokeCap: StrokeCap.round,
-                                    color: finished
-                                        ? AppColors.successGreen
-                                        : const Color(0xFF007A91),
-                                    backgroundColor: AppColors.elevatedSurface,
-                                  ),
+      child: Card(
+        elevation: 0,
+        surfaceTintColor: Colors.transparent,
+        color: AppColors.cardSurface,
+        margin: EdgeInsets.zero,
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.all(Radius.circular(16)),
+          side: BorderSide(color: AppColors.dividerBorder),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.all(20),
+          child: DefaultTextStyle.merge(
+            style: const TextStyle(color: AppColors.textPrimary),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Semantics(
+                  container: true,
+                  liveRegion: true,
+                  label: title,
+                  value: valid ? percent : 'Progress unavailable',
+                  excludeSemantics: true,
+                  child: Column(
+                    children: [
+                      SizedBox.square(
+                        dimension: 84,
+                        child: Stack(
+                          alignment: Alignment.center,
+                          children: [
+                            Positioned.fill(
+                              child: TweenAnimationBuilder<double>(
+                                tween: Tween(end: valid ? progress : 0),
+                                duration:
+                                    MediaQuery.disableAnimationsOf(context)
+                                    ? Duration.zero
+                                    : const Duration(milliseconds: 250),
+                                builder: (context, value, child) =>
+                                    CircularProgressIndicator(
+                                      value: valid ? value : 0,
+                                      strokeWidth: 5.5,
+                                      strokeCap: StrokeCap.round,
+                                      color: finished
+                                          ? AppColors.successGreen
+                                          : AppColors.accentSky,
+                                      backgroundColor:
+                                          AppColors.elevatedSurface,
+                                    ),
+                              ),
                             ),
-                          ),
-                          Text(
-                            percent,
-                            style: textTheme.titleLarge?.copyWith(
-                              color: AppColors.primaryNavy,
-                              fontWeight: FontWeight.w700,
-                              letterSpacing: -0.4,
+                            Text(
+                              percent,
+                              style: textTheme.titleLarge?.copyWith(
+                                color: AppColors.primaryNavy,
+                                fontWeight: FontWeight.w700,
+                                letterSpacing: -0.4,
+                              ),
                             ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                    Text(
-                      title,
-                      textAlign: TextAlign.center,
-                      style: textTheme.titleMedium?.copyWith(
-                        color: AppColors.textPrimary,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: -0.25,
-                      ),
-                    ),
-                    if (!valid) ...[
-                      const SizedBox(height: 4),
-                      Text(
-                        'Progress unavailable',
-                        style: textTheme.bodySmall?.copyWith(
-                          color: AppColors.textMuted,
+                          ],
                         ),
                       ),
+                      const SizedBox(height: 16),
+                      Text(
+                        title,
+                        textAlign: TextAlign.center,
+                        style: textTheme.titleMedium?.copyWith(
+                          color: AppColors.textPrimary,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: -0.25,
+                        ),
+                      ),
+                      if (!valid) ...[
+                        const SizedBox(height: 4),
+                        Text(
+                          'Progress unavailable',
+                          style: textTheme.bodySmall?.copyWith(
+                            color: AppColors.textMuted,
+                          ),
+                        ),
+                      ],
                     ],
-                  ],
+                  ),
                 ),
-              ),
-              const SizedBox(height: 20),
-              const Divider(
-                height: 1,
-                thickness: 1,
-                color: AppColors.dividerBorder,
-              ),
-              const SizedBox(height: 16),
-              for (final (index, label) in stages.indexed) ...[
-                if (index > 0) const SizedBox(height: 10),
-                _StageTile(
-                  stepNumber: index + 1,
-                  label: label,
-                  isActive: index == estimatedStage,
-                  isCompleted:
-                      finished ||
-                      (estimatedStage != null && index < estimatedStage),
+                const SizedBox(height: 20),
+                const Divider(
+                  height: 1,
+                  thickness: 1,
+                  color: AppColors.dividerBorder,
                 ),
+                const SizedBox(height: 16),
+                for (final (index, label) in stages.indexed) ...[
+                  if (index > 0) const SizedBox(height: 10),
+                  _StageTile(
+                    stepNumber: index + 1,
+                    label: label,
+                    isActive: index == estimatedStage,
+                    isCompleted:
+                        finished ||
+                        (estimatedStage != null && index < estimatedStage),
+                  ),
+                ],
               ],
-            ],
+            ),
           ),
         ),
       ),
@@ -209,13 +176,11 @@ class _StageTile extends StatelessWidget {
     return DecoratedBox(
       decoration: BoxDecoration(
         color: isActive
-            ? AppColors.accentTurquoiseSurface.withValues(alpha: 0.45)
+            ? AppColors.accentSkySurface
             : AppColors.scaffoldBackground,
         borderRadius: BorderRadius.circular(12),
         border: Border.all(
-          color: isActive
-              ? const Color(0xFF007A91).withValues(alpha: 0.3)
-              : AppColors.dividerBorder,
+          color: isActive ? const Color(0xFFBAE6FD) : AppColors.dividerBorder,
         ),
       ),
       child: Padding(
@@ -236,13 +201,13 @@ class _StageTile extends StatelessWidget {
                   color: isCompleted
                       ? AppColors.successSurface
                       : isActive
-                      ? const Color(0xFF007A91)
+                      ? AppColors.accentSky
                       : AppColors.cardSurface,
                   border: Border.all(
                     color: isCompleted
                         ? AppColors.successGreen.withValues(alpha: 0.4)
                         : isActive
-                        ? const Color(0xFF007A91)
+                        ? AppColors.accentSky
                         : AppColors.dividerBorder,
                   ),
                 ),
@@ -256,9 +221,7 @@ class _StageTile extends StatelessWidget {
                     : Text(
                         '$stepNumber',
                         style: textTheme.labelSmall?.copyWith(
-                          color: isActive
-                              ? Colors.white
-                              : AppColors.textMuted,
+                          color: isActive ? Colors.white : AppColors.textMuted,
                           fontWeight: FontWeight.w700,
                         ),
                       ),
@@ -273,7 +236,7 @@ class _StageTile extends StatelessWidget {
                     Text(
                       'Estimated current stage',
                       style: textTheme.labelSmall?.copyWith(
-                        color: const Color(0xFF007A91),
+                        color: AppColors.accentSky,
                         fontWeight: FontWeight.w700,
                         letterSpacing: 0.2,
                       ),

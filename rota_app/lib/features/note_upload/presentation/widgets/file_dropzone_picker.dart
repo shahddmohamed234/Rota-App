@@ -1,48 +1,3 @@
-/*
- * ============================================================================
- * FILE: lib/features/note_upload/presentation/widgets/file_dropzone_picker.dart
- * OWNER: Developer 2 (UI/UX & Design Lead)
- * PHASE: Phase 2 — Local Data Layer, Cubits, Feature Widgets
- * ============================================================================
- *
- * PURPOSE:
- * Renders the dashed/rounded file dropzone card on `UploadNotePage` offering
- * 3 input sources (`Camera Handwritten Photo`, `Gallery Image`, `Browse PDF / Image File`)
- * while displaying the strict **20 MB cap** and supported formats (`.jpg`, `.jpeg`, `.png`, `.pdf`),
- * plus a preview of the currently selected `UploadDraftEntity`.
- *
- * DEPENDS ON (Must be ready before implementing):
- * - `lib/core/constants/app_colors.dart`
- * - `lib/core/constants/app_dimensions.dart`
- * - `lib/core/config/app_config.dart`
- * - `lib/features/note_upload/domain/entities/upload_draft_entity.dart`
- *
- * BUSINESS RULES ENFORCED:
- * - Rule 2 (Dual File Format & 20 MB Cap): Clearly communicates the allowed
- *   formats (`JPG, JPEG, PNG, PDF`) and `20 MB` maximum limit, and displays the
- *   selected file's exact size in MB and `NoteFileType` badge.
- *
- * DETAILED IMPLEMENTATION SPECIFICATION:
- * 1. Create `class FileDropzonePicker extends StatelessWidget`:
- *    - Properties:
- *      - `final UploadDraftEntity? selectedDraft;`
- *      - `final VoidCallback onPickCamera;`
- *      - `final VoidCallback onPickGallery;`
- *      - `final VoidCallback onPickDocument;`
- *      - `final VoidCallback? onClearSelection;`
- * 2. Layout:
- *    - Rounded container (`AppDimensions.radiusLG`) with Turquoise border and
- *      `AppColors.accentTurquoiseSurface.withValues(alpha: 0.35)` background.
- *    - When `selectedDraft == null`:
- *      - Shows upload icon, `"Select Lecture Note Source"`, the supported formats and size limit from `AppConfig`, and 3 action buttons (`Camera`, `Gallery`, `PDF / File`).
- *    - When `selectedDraft != null`:
- *      - Shows selected file card with PDF/Image icon, `selectedDraft!.fileName`, `"${selectedDraft!.fileSizeMB.toStringAsFixed(2)} MB / 20.00 MB Max"`, green `"Size & Format Valid"` chip, and `"Change File"` button.
- *
- * IMPLEMENTATION CHECKLIST (TODO):
- * - [x] Implement `FileDropzonePicker` supporting empty picker state and selected `UploadDraftEntity` state.
- * ============================================================================
- */
-
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -82,7 +37,7 @@ class FileDropzonePicker extends StatelessWidget {
     final hasDraft = draft != null;
     final outlineColor = hasDraft
         ? AppColors.successGreen.withValues(alpha: 0.55)
-        : AppColors.accentTurquoise.withValues(alpha: 0.65);
+        : AppColors.accentSky.withValues(alpha: 0.6);
 
     return CustomPaint(
       foregroundPainter: _DropzoneOutline(color: outlineColor),
@@ -90,6 +45,7 @@ class FileDropzonePicker extends StatelessWidget {
         decoration: BoxDecoration(
           color: AppColors.cardSurface,
           borderRadius: BorderRadius.circular(AppDimensions.radiusLG),
+          boxShadow: AppColors.softCardShadows,
         ),
         child: Padding(
           padding: const EdgeInsets.all(18),
@@ -107,8 +63,13 @@ class FileDropzonePicker extends StatelessWidget {
                       decoration: BoxDecoration(
                         color: hasDraft
                             ? AppColors.successSurface
-                            : AppColors.accentTurquoiseSurface,
+                            : AppColors.accentSkySurface,
                         borderRadius: BorderRadius.circular(13),
+                        border: Border.all(
+                          color: hasDraft
+                              ? AppColors.successGreen.withValues(alpha: 0.3)
+                              : const Color(0xFFBAE6FD),
+                        ),
                       ),
                       alignment: Alignment.center,
                       child: Icon(
@@ -119,7 +80,7 @@ class FileDropzonePicker extends StatelessWidget {
                         },
                         color: hasDraft
                             ? const Color(0xFF065F46)
-                            : const Color(0xFF007A91),
+                            : AppColors.accentSky,
                         size: 24,
                       ),
                     ),
@@ -191,7 +152,7 @@ class FileDropzonePicker extends StatelessWidget {
                               child: Icon(
                                 icon,
                                 size: 17,
-                                color: const Color(0xFF007A91),
+                                color: AppColors.accentSky,
                               ),
                             ),
                             const SizedBox(width: 7),

@@ -1,51 +1,3 @@
-/*
- * ============================================================================
- * FILE: lib/features/home/presentation/pages/global_search_results_page.dart
- * OWNER: Developer 6 (Feature Screens & QA Lead)
- * PHASE: Phase 3 — Screens & App Wiring
- * ============================================================================
- *
- * PURPOSE:
- * Dedicated full-text library search page where students type any academic
- * keyword or phrase to search simultaneously across course codes, note titles,
- * and the full extracted/patched English OCR text (`note.ocrText`) stored in Hive.
- *
- * DEPENDS ON (Must be ready before implementing):
- * - `lib/core/constants/app_colors.dart`
- * - `lib/core/constants/app_dimensions.dart`
- * - `lib/core/widgets/rota_wave_header.dart`
- * - `lib/core/widgets/state_views/empty_state_view.dart`
- * - `lib/core/widgets/state_views/loading_state_view.dart`
- * - `lib/features/home/presentation/cubit/home_cubit.dart`
- * - `lib/features/home/presentation/cubit/home_state.dart`
- * - `lib/features/home/presentation/widgets/recent_note_tile.dart`
- *
- * BUSINESS RULES ENFORCED:
- * - Rule 3 & Rule 4: Searches over the live English `note.ocrText` in Hive so
- *   that any OCR text patched via Note Owner objection approval is immediately
- *   discoverable via full-text search.
- *
- * DETAILED IMPLEMENTATION SPECIFICATION:
- * 1. Create `class GlobalSearchResultsPage extends StatefulWidget`:
- *    - Optional `final String? initialQuery;`
- *    - `_searchController = TextEditingController()`
- * 2. UI Structure:
- *    - `RotaWaveHeader` with back button and autofocused search `TextField`
- *      calling `context.read<HomeCubit>().executeFullTextSearch(value)`.
- *    - `BlocBuilder<HomeCubit, HomeState>`:
- *      - If `searchQuery.trim().isEmpty`, shows prompt card (`"Search inside handwritten & PDF OCR lecture notes"`).
- *      - If `status == HomeStatus.searching`, shows `LoadingStateView`.
- *      - If `searchResult != null && searchResult!.isEmpty`, shows `EmptyStateView(title: 'No Matching Notes or Courses', message: 'No OCR text or course matched "${state.searchQuery}".')`.
- *      - Otherwise renders:
- *        - `"Matched Courses (${result.matchedCourses.length})"` section.
- *        - `"Matched inside Note Titles & OCR Text (${result.matchedNotes.length})"` section using `RecentNoteTile(note: item.note, matchedOcrSnippet: item.matchedSnippetPreview, onTap: () => context.push('/courses/note/${item.note.id}'))`.
- *
- * IMPLEMENTATION CHECKLIST (TODO):
- * - [ ] Implement `GlobalSearchResultsPage` wired to `HomeCubit.executeFullTextSearch`.
- * - [ ] Display matched context snippets from `NoteOcrMatchItem.matchedSnippetPreview`.
- * ============================================================================
- */
-
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -164,8 +116,6 @@ class _GlobalSearchResultsPageState extends State<GlobalSearchResultsPage> {
     _submitSearch('');
   }
 
-  static const Color _accentTeal = Color(0xFF007A91);
-
   Widget _buildSectionTitle(BuildContext context, String title) {
     final textTheme = Theme.of(context).textTheme;
 
@@ -194,96 +144,109 @@ class _GlobalSearchResultsPageState extends State<GlobalSearchResultsPage> {
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
-      child: Card(
-        margin: EdgeInsets.zero,
-        color: AppColors.cardSurface,
-        surfaceTintColor: Colors.transparent,
-        clipBehavior: Clip.antiAlias,
-        shape: const RoundedRectangleBorder(
+      child: DecoratedBox(
+        decoration: const BoxDecoration(
           borderRadius: BorderRadius.all(Radius.circular(14)),
-          side: BorderSide(color: AppColors.dividerBorder),
+          boxShadow: AppColors.softCardShadows,
         ),
-        child: InkWell(
-          onTap: () => context.push(RouteNames.courseDetail(course.id)),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-            child: Row(
-              children: [
-                Container(
-                  width: 40,
-                  height: 40,
-                  decoration: const BoxDecoration(
-                    color: AppColors.accentTurquoiseSurface,
-                    borderRadius: BorderRadius.all(Radius.circular(11)),
-                  ),
-                  child: const Icon(
-                    Icons.school_outlined,
-                    size: 20,
-                    color: _accentTeal,
-                  ),
-                ),
-                const SizedBox(width: AppDimensions.spaceSM),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 7,
-                              vertical: 2,
-                            ),
-                            decoration: const BoxDecoration(
-                              color: AppColors.elevatedSurface,
-                              borderRadius: BorderRadius.all(
-                                Radius.circular(6),
-                              ),
-                            ),
-                            child: Text(
-                              course.code,
-                              style: textTheme.labelSmall?.copyWith(
-                                color: AppColors.primaryNavy,
-                                fontWeight: FontWeight.w700,
-                                letterSpacing: 0.25,
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 6),
-                          Expanded(
-                            child: Text(
-                              course.department,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: textTheme.bodySmall?.copyWith(
-                                color: AppColors.textMuted,
-                              ),
-                            ),
-                          ),
-                        ],
+        child: Card(
+          elevation: 0,
+          margin: EdgeInsets.zero,
+          color: AppColors.cardSurface,
+          surfaceTintColor: Colors.transparent,
+          clipBehavior: Clip.antiAlias,
+          shape: const RoundedRectangleBorder(
+            borderRadius: BorderRadius.all(Radius.circular(14)),
+            side: BorderSide(color: AppColors.dividerBorder),
+          ),
+          child: InkWell(
+            onTap: () => context.push(RouteNames.courseDetail(course.id)),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: 14,
+                vertical: 12,
+              ),
+              child: Row(
+                children: [
+                  Container(
+                    width: 40,
+                    height: 40,
+                    decoration: const BoxDecoration(
+                      color: AppColors.accentSkySurface,
+                      borderRadius: BorderRadius.all(Radius.circular(11)),
+                      border: Border.fromBorderSide(
+                        BorderSide(color: Color(0xFFBAE6FD)),
                       ),
-                      const SizedBox(height: 5),
-                      Text(
-                        course.title,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: textTheme.titleSmall?.copyWith(
-                          color: AppColors.textPrimary,
-                          fontWeight: FontWeight.w600,
-                          letterSpacing: -0.15,
-                          height: 1.25,
+                    ),
+                    child: const Icon(
+                      Icons.school_outlined,
+                      size: 20,
+                      color: AppColors.accentSky,
+                    ),
+                  ),
+                  const SizedBox(width: AppDimensions.spaceSM),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 7,
+                                vertical: 2,
+                              ),
+                              decoration: const BoxDecoration(
+                                color: AppColors.elevatedSurface,
+                                borderRadius: BorderRadius.all(
+                                  Radius.circular(6),
+                                ),
+                              ),
+                              child: Text(
+                                course.code,
+                                style: textTheme.labelSmall?.copyWith(
+                                  color: AppColors.primaryNavy,
+                                  fontWeight: FontWeight.w700,
+                                  letterSpacing: 0.25,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 6),
+                            Expanded(
+                              child: Text(
+                                course.department,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: textTheme.bodySmall?.copyWith(
+                                  color: AppColors.textMuted,
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
-                      ),
-                    ],
+                        const SizedBox(height: 5),
+                        Text(
+                          course.title,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: textTheme.titleSmall?.copyWith(
+                            color: AppColors.textPrimary,
+                            fontWeight: FontWeight.w600,
+                            letterSpacing: -0.15,
+                            height: 1.25,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
-                ),
-                const SizedBox(width: AppDimensions.spaceXS),
-                const Icon(
-                  Icons.chevron_right_rounded,
-                  size: 20,
-                  color: AppColors.textMuted,
-                ),
-              ],
+                  const SizedBox(width: AppDimensions.spaceXS),
+                  const Icon(
+                    Icons.chevron_right_rounded,
+                    size: 20,
+                    color: AppColors.textMuted,
+                  ),
+                ],
+              ),
             ),
           ),
         ),
@@ -351,7 +314,10 @@ class _GlobalSearchResultsPageState extends State<GlobalSearchResultsPage> {
           'Matched Courses (${result.matchedCourses.length})',
         ),
         if (result.matchedCourses.isEmpty)
-          _buildEmptySectionHint(context, 'No courses matched "$_searchQuery".')
+          _buildEmptySectionHint(
+            context,
+            'No courses matched "$_searchQuery".',
+          )
         else
           for (final course in result.matchedCourses)
             _buildCourseTile(context, course),
@@ -361,7 +327,10 @@ class _GlobalSearchResultsPageState extends State<GlobalSearchResultsPage> {
           '(${result.matchedNotes.length})',
         ),
         if (result.matchedNotes.isEmpty)
-          _buildEmptySectionHint(context, 'No lecture notes matched "$_searchQuery".')
+          _buildEmptySectionHint(
+            context,
+            'No lecture notes matched "$_searchQuery".',
+          )
         else
           for (final item in result.matchedNotes)
             Padding(
@@ -391,7 +360,8 @@ class _GlobalSearchResultsPageState extends State<GlobalSearchResultsPage> {
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
     final navigator = Navigator.maybeOf(context);
-    final canPop = ModalRoute.of(context)?.canPop ?? navigator?.canPop() ?? false;
+    final canPop =
+        ModalRoute.of(context)?.canPop ?? navigator?.canPop() ?? false;
 
     return Scaffold(
       backgroundColor: AppColors.scaffoldBackground,
@@ -400,7 +370,11 @@ class _GlobalSearchResultsPageState extends State<GlobalSearchResultsPage> {
           children: [
             Container(
               decoration: const BoxDecoration(
-                color: AppColors.cardSurface,
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [Color(0xFFFFFFFF), Color(0xFFEAF4FC)],
+                ),
                 border: Border(
                   bottom: BorderSide(color: AppColors.dividerBorder),
                 ),
@@ -420,15 +394,19 @@ class _GlobalSearchResultsPageState extends State<GlobalSearchResultsPage> {
                         tooltip: MaterialLocalizations.of(
                           context,
                         ).backButtonTooltip,
-                        onPressed: canPop ? () => navigator?.maybePop() : null,
+                        onPressed: canPop
+                            ? () => navigator?.maybePop()
+                            : null,
                         style: IconButton.styleFrom(
-                          backgroundColor: AppColors.scaffoldBackground,
+                          backgroundColor: AppColors.cardSurface,
                           foregroundColor: AppColors.textPrimary,
                           side: const BorderSide(
                             color: AppColors.dividerBorder,
                           ),
                           shape: const RoundedRectangleBorder(
-                            borderRadius: BorderRadius.all(Radius.circular(11)),
+                            borderRadius: BorderRadius.all(
+                              Radius.circular(11),
+                            ),
                           ),
                           minimumSize: const Size(40, 40),
                           tapTargetSize: MaterialTapTargetSize.padded,
@@ -458,15 +436,18 @@ class _GlobalSearchResultsPageState extends State<GlobalSearchResultsPage> {
                           vertical: 4,
                         ),
                         decoration: const BoxDecoration(
-                          color: AppColors.accentTurquoiseSurface,
+                          color: AppColors.accentSkySurface,
                           borderRadius: BorderRadius.all(
                             Radius.circular(AppDimensions.radiusPill),
+                          ),
+                          border: Border.fromBorderSide(
+                            BorderSide(color: Color(0xFFBAE6FD)),
                           ),
                         ),
                         child: Text(
                           'Full-Text OCR',
                           style: textTheme.labelSmall?.copyWith(
-                            color: _accentTeal,
+                            color: AppColors.accentSky,
                             fontWeight: FontWeight.w700,
                             letterSpacing: 0.2,
                           ),
@@ -483,7 +464,7 @@ class _GlobalSearchResultsPageState extends State<GlobalSearchResultsPage> {
                     onSubmitted: _submitSearch,
                     decoration: InputDecoration(
                       filled: true,
-                      fillColor: AppColors.scaffoldBackground,
+                      fillColor: AppColors.cardSurface,
                       hintText: 'Search notes, courses or OCR text...',
                       prefixIcon: const Icon(
                         Icons.search_rounded,
