@@ -1,47 +1,3 @@
-/*
- * ============================================================================
- * FILE: lib/features/profile/presentation/pages/change_password_page.dart
- * OWNER: Developer 6 (Feature Screens & QA Lead)
- * PHASE: Phase 3 — Screens & App Wiring
- * ============================================================================
- *
- * PURPOSE:
- * Form screen allowing the authenticated student to update their password by
- * verifying their current password against its stored SHA-256 hash and saving
- * the new SHA-256 password hash in Hive.
- *
- * DEPENDS ON (Must be ready before implementing):
- * - `lib/core/constants/app_colors.dart`
- * - `lib/core/constants/app_dimensions.dart`
- * - `lib/core/utils/validators.dart`
- * - `lib/core/widgets/rota_primary_button.dart`
- * - `lib/core/widgets/rota_wave_header.dart`
- * - `lib/features/auth/presentation/cubit/auth_cubit.dart`
- * - `lib/features/auth/presentation/widgets/auth_text_field.dart`
- * - `lib/features/profile/presentation/cubit/profile_cubit.dart`
- * - `lib/features/profile/presentation/cubit/profile_state.dart`
- *
- * BUSINESS RULES ENFORCED:
- * - Rule 1 (Local SHA-256 Password Hashing): Validates current password,
- *   8+ character new password, and confirmation match before persisting the
- *   new SHA-256 hash via `ProfileCubit.changePassword`.
- *
- * DETAILED IMPLEMENTATION SPECIFICATION:
- * 1. Create `class ChangePasswordPage extends StatefulWidget`:
- *    - Controllers: `_currentPasswordController`, `_newPasswordController`, `_confirmPasswordController`.
- * 2. UI Layout:
- *    - `RotaWaveHeader(title: 'Change Password', subtitle: 'Protected locally with SHA-256 hashing', showBackButton: true)`
- *    - 3 password `AuthTextField` widgets (`isPassword: true`).
- *    - `RotaPrimaryButton(label: 'Update Password', onPressed: _submitPasswordChange)`.
- * 3. `BlocListener<ProfileCubit, ProfileState>`:
- *    - On `ProfileStatus.passwordChangeSuccess`, shows success `SnackBar` and pops the route.
- *    - On `ProfileStatus.error`, shows error `SnackBar`.
- *
- * IMPLEMENTATION CHECKLIST (TODO):
- * - [ ] Implement `ChangePasswordPage` wired to `ProfileCubit.changePassword`.
- * ============================================================================
- */
-
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
@@ -188,45 +144,55 @@ class _ChangePasswordPageState extends State<ChangePasswordPage> {
   Widget _buildSecurityNotice(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
 
-    return Card(
-      margin: EdgeInsets.zero,
-      color: AppColors.cardSurface,
-      surfaceTintColor: Colors.transparent,
-      shape: const RoundedRectangleBorder(
+    return DecoratedBox(
+      decoration: const BoxDecoration(
         borderRadius: BorderRadius.all(Radius.circular(14)),
-        side: BorderSide(color: AppColors.dividerBorder),
+        boxShadow: AppColors.softCardShadows,
       ),
-      child: Padding(
-        padding: const EdgeInsets.all(14),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Container(
-              width: 34,
-              height: 34,
-              decoration: const BoxDecoration(
-                color: AppColors.accentTurquoiseSurface,
-                borderRadius: BorderRadius.all(Radius.circular(9)),
-              ),
-              child: const Icon(
-                Icons.security_outlined,
-                size: 18,
-                color: Color(0xFF007A91),
-              ),
-            ),
-            const SizedBox(width: AppDimensions.spaceSM),
-            Expanded(
-              child: Text(
-                'Your new password must contain at least 8 characters. '
-                'Password verification and local SHA-256 hashing are handled '
-                'by the business logic layer.',
-                style: textTheme.bodySmall?.copyWith(
-                  color: AppColors.textSecondary,
-                  height: 1.45,
+      child: Card(
+        elevation: 0,
+        margin: EdgeInsets.zero,
+        color: AppColors.cardSurface,
+        surfaceTintColor: Colors.transparent,
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.all(Radius.circular(14)),
+          side: BorderSide(color: AppColors.dividerBorder),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                width: 34,
+                height: 34,
+                decoration: const BoxDecoration(
+                  color: AppColors.accentSkySurface,
+                  borderRadius: BorderRadius.all(Radius.circular(9)),
+                  border: Border.fromBorderSide(
+                    BorderSide(color: Color(0xFFBAE6FD)),
+                  ),
+                ),
+                child: const Icon(
+                  Icons.security_outlined,
+                  size: 18,
+                  color: AppColors.accentSky,
                 ),
               ),
-            ),
-          ],
+              const SizedBox(width: AppDimensions.spaceSM),
+              Expanded(
+                child: Text(
+                  'Your new password must contain at least 8 characters. '
+                  'Password verification and local SHA-256 hashing are handled '
+                  'by the business logic layer.',
+                  style: textTheme.bodySmall?.copyWith(
+                    color: AppColors.textSecondary,
+                    height: 1.45,
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -238,89 +204,98 @@ class _ChangePasswordPageState extends State<ChangePasswordPage> {
       children: [
         _buildSecurityNotice(context),
         const SizedBox(height: 14),
-        Card(
-          margin: EdgeInsets.zero,
-          color: AppColors.cardSurface,
-          surfaceTintColor: Colors.transparent,
-          shape: const RoundedRectangleBorder(
+        DecoratedBox(
+          decoration: const BoxDecoration(
             borderRadius: BorderRadius.all(
               Radius.circular(AppDimensions.radiusMD),
             ),
-            side: BorderSide(color: AppColors.dividerBorder),
+            boxShadow: AppColors.softCardShadows,
           ),
-          child: Padding(
-            padding: const EdgeInsets.all(AppDimensions.pageHorizontalPadding),
-            child: Form(
-              key: _formKey,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  AuthTextField(
-                    controller: _currentPasswordController,
-                    label: 'Current Password',
-                    hintText: 'Enter your current password',
-                    prefixIcon: Icons.lock_outline,
-                    isPassword: true,
-                    obscureText: _hideCurrentPassword,
-                    readOnly: busy,
-                    validator: Validators.validatePassword,
-                    textInputAction: TextInputAction.next,
-                    onObscureTextChanged: busy
-                        ? null
-                        : (value) {
-                            setState(() {
-                              _hideCurrentPassword = value;
-                            });
-                          },
-                  ),
-                  const SizedBox(height: AppDimensions.spaceMD),
-                  AuthTextField(
-                    controller: _newPasswordController,
-                    label: 'New Password',
-                    hintText: 'Enter your new password',
-                    prefixIcon: Icons.lock_outline,
-                    isPassword: true,
-                    obscureText: _hideNewPassword,
-                    readOnly: busy,
-                    validator: Validators.validatePassword,
-                    textInputAction: TextInputAction.next,
-                    onObscureTextChanged: busy
-                        ? null
-                        : (value) {
-                            setState(() {
-                              _hideNewPassword = value;
-                            });
-                          },
-                  ),
-                  const SizedBox(height: AppDimensions.spaceMD),
-                  AuthTextField(
-                    controller: _confirmPasswordController,
-                    label: 'Confirm New Password',
-                    hintText: 'Confirm your new password',
-                    prefixIcon: Icons.lock_outline,
-                    isPassword: true,
-                    obscureText: _hideConfirmPassword,
-                    readOnly: busy,
-                    validator: (value) => Validators.validateConfirmPassword(
-                      value,
-                      _newPasswordController.text,
+          child: Card(
+            elevation: 0,
+            margin: EdgeInsets.zero,
+            color: AppColors.cardSurface,
+            surfaceTintColor: Colors.transparent,
+            shape: const RoundedRectangleBorder(
+              borderRadius: BorderRadius.all(
+                Radius.circular(AppDimensions.radiusMD),
+              ),
+              side: BorderSide(color: AppColors.dividerBorder),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.all(AppDimensions.pageHorizontalPadding),
+              child: Form(
+                key: _formKey,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    AuthTextField(
+                      controller: _currentPasswordController,
+                      label: 'Current Password',
+                      hintText: 'Enter your current password',
+                      prefixIcon: Icons.lock_outline,
+                      isPassword: true,
+                      obscureText: _hideCurrentPassword,
+                      readOnly: busy,
+                      validator: Validators.validatePassword,
+                      textInputAction: TextInputAction.next,
+                      onObscureTextChanged: busy
+                          ? null
+                          : (value) {
+                              setState(() {
+                                _hideCurrentPassword = value;
+                              });
+                            },
                     ),
-                    onObscureTextChanged: busy
-                        ? null
-                        : (value) {
-                            setState(() {
-                              _hideConfirmPassword = value;
-                            });
-                          },
-                  ),
-                  const SizedBox(height: AppDimensions.spaceLG),
-                  RotaPrimaryButton(
-                    label: 'Update Password',
-                    icon: Icons.lock_reset,
-                    isLoading: _isSubmitting,
-                    onPressed: busy ? null : _submitPasswordChange,
-                  ),
-                ],
+                    const SizedBox(height: AppDimensions.spaceMD),
+                    AuthTextField(
+                      controller: _newPasswordController,
+                      label: 'New Password',
+                      hintText: 'Enter your new password',
+                      prefixIcon: Icons.lock_outline,
+                      isPassword: true,
+                      obscureText: _hideNewPassword,
+                      readOnly: busy,
+                      validator: Validators.validatePassword,
+                      textInputAction: TextInputAction.next,
+                      onObscureTextChanged: busy
+                          ? null
+                          : (value) {
+                              setState(() {
+                                _hideNewPassword = value;
+                              });
+                            },
+                    ),
+                    const SizedBox(height: AppDimensions.spaceMD),
+                    AuthTextField(
+                      controller: _confirmPasswordController,
+                      label: 'Confirm New Password',
+                      hintText: 'Confirm your new password',
+                      prefixIcon: Icons.lock_outline,
+                      isPassword: true,
+                      obscureText: _hideConfirmPassword,
+                      readOnly: busy,
+                      validator: (value) => Validators.validateConfirmPassword(
+                        value,
+                        _newPasswordController.text,
+                      ),
+                      onObscureTextChanged: busy
+                          ? null
+                          : (value) {
+                              setState(() {
+                                _hideConfirmPassword = value;
+                              });
+                            },
+                    ),
+                    const SizedBox(height: AppDimensions.spaceLG),
+                    RotaPrimaryButton(
+                      label: 'Update Password',
+                      icon: Icons.lock_reset,
+                      isLoading: _isSubmitting,
+                      onPressed: busy ? null : _submitPasswordChange,
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
@@ -353,7 +328,11 @@ class _ChangePasswordPageState extends State<ChangePasswordPage> {
                 children: [
                   Container(
                     decoration: const BoxDecoration(
-                      color: AppColors.cardSurface,
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [Color(0xFFFFFFFF), Color(0xFFEAF4FC)],
+                      ),
                       border: Border(
                         bottom: BorderSide(color: AppColors.dividerBorder),
                       ),
@@ -373,7 +352,7 @@ class _ChangePasswordPageState extends State<ChangePasswordPage> {
                                 ? () => navigator?.maybePop()
                                 : null,
                             style: IconButton.styleFrom(
-                              backgroundColor: AppColors.scaffoldBackground,
+                              backgroundColor: AppColors.cardSurface,
                               foregroundColor: AppColors.textPrimary,
                               side: const BorderSide(
                                 color: AppColors.dividerBorder,

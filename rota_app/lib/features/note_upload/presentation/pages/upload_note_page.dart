@@ -28,6 +28,7 @@ class UploadNotePage extends StatefulWidget {
 
 class _UploadNotePageState extends State<UploadNotePage> {
   final _formKey = GlobalKey<FormState>();
+  final _scrollController = ScrollController();
 
   final _titleController = TextEditingController();
   final _weekController = TextEditingController(text: 'Week 5');
@@ -149,14 +150,10 @@ class _UploadNotePageState extends State<UploadNotePage> {
 
     messenger.showSnackBar(
       SnackBar(
-        backgroundColor: isError
-            ? AppColors.errorRed
-            : AppColors.accentTurquoise,
+        backgroundColor: isError ? AppColors.errorRed : AppColors.accentSky,
         content: Text(
           message,
-          style: TextStyle(
-            color: isError ? Colors.white : AppColors.primaryNavy,
-          ),
+          style: const TextStyle(color: Colors.white),
         ),
       ),
     );
@@ -189,6 +186,17 @@ class _UploadNotePageState extends State<UploadNotePage> {
     }
 
     if (!isDemo && !(_formKey.currentState?.validate() ?? false)) {
+      _showMessage(
+        'Please enter a Note Title and Lecture Week before selecting a file.',
+        isError: true,
+      );
+      if (_scrollController.hasClients) {
+        _scrollController.animateTo(
+          0,
+          duration: const Duration(milliseconds: 250),
+          curve: Curves.easeOut,
+        );
+      }
       return false;
     }
 
@@ -542,7 +550,10 @@ class _UploadNotePageState extends State<UploadNotePage> {
                   icon: const Icon(Icons.add_rounded, size: 16),
                   label: const Text(
                     'Add Course',
-                    style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                 ),
               ),
@@ -623,7 +634,10 @@ class _UploadNotePageState extends State<UploadNotePage> {
                     border: Border.all(color: AppColors.dividerBorder),
                   ),
                   child: const Padding(
-                    padding: EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+                    padding: EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 9,
+                    ),
                     child: Row(
                       children: [
                         ExcludeSemantics(
@@ -779,7 +793,9 @@ class _UploadNotePageState extends State<UploadNotePage> {
         (user != null && _formUserId != user.id)) {
       return const Padding(
         padding: EdgeInsets.all(40),
-        child: Center(child: CircularProgressIndicator()),
+        child: Center(
+          child: CircularProgressIndicator(color: AppColors.accentSky),
+        ),
       );
     }
 
@@ -904,7 +920,8 @@ class _UploadNotePageState extends State<UploadNotePage> {
                   child: FileDropzonePicker(
                     selectedDraft: draft,
                     onPickCamera: () => _pickFile(FilePickSource.cameraImage),
-                    onPickGallery: () => _pickFile(FilePickSource.galleryImage),
+                    onPickGallery: () =>
+                        _pickFile(FilePickSource.galleryImage),
                     onPickDocument: () =>
                         _pickFile(FilePickSource.documentOrImageFile),
                     onClearSelection: busy ? null : _clearSelection,
@@ -967,6 +984,7 @@ class _UploadNotePageState extends State<UploadNotePage> {
 
   @override
   void dispose() {
+    _scrollController.dispose();
     _titleController.dispose();
     _weekController.dispose();
     super.dispose();
@@ -984,7 +1002,25 @@ class _UploadNotePageState extends State<UploadNotePage> {
           _initializeForm();
         }
       },
-      child: BlocBuilder<NoteUploadCubit, NoteUploadState>(
+      child: BlocConsumer<NoteUploadCubit, NoteUploadState>(
+        listenWhen: (previous, current) =>
+            previous.status != current.status ||
+            previous.currentDraft != current.currentDraft ||
+            previous.noteTitle != current.noteTitle ||
+            previous.weekLabel != current.weekLabel,
+        listener: (context, state) {
+          final latestState = _cubit.state;
+          if (latestState.status == NoteUploadStepStatus.initial &&
+              latestState.currentDraft == null) {
+            if (_isNavigating || _isPicking) {
+              setState(() {
+                _isNavigating = false;
+                _isPicking = false;
+              });
+            }
+            _syncControllers(latestState);
+          }
+        },
         builder: (context, state) {
           return PopScope(
             canPop: !_isPicking && !_pipelineBusy(state),
@@ -995,7 +1031,10 @@ class _UploadNotePageState extends State<UploadNotePage> {
                   children: [
                     _buildHeader(context),
                     Expanded(
-                      child: SingleChildScrollView(child: _buildContent(state)),
+                      child: SingleChildScrollView(
+                        controller: _scrollController,
+                        child: _buildContent(state),
+                      ),
                     ),
                   ],
                 ),

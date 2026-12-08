@@ -1,47 +1,3 @@
-/*
- * ============================================================================
- * FILE: lib/features/note_upload/presentation/widgets/split_view_comparator_card.dart
- * OWNER: Developer 2 (UI/UX & Design Lead)
- * PHASE: Phase 2 — Local Data Layer, Cubits, Feature Widgets
- * ============================================================================
- *
- * PURPOSE:
- * Renders the pre-publication Split-View Comparator on `OcrSplitReviewPage`,
- * placing the original Handwritten Image / `pdfx`-rendered PDF pages in the top
- * zoomable pane and an editable `TextFormField` containing the verified English
- * OCR text in the bottom pane so the uploading student can fix any minor OCR
- * artifacts before publishing.
- *
- * DEPENDS ON (Must be ready before implementing):
- * - `lib/core/constants/app_colors.dart`
- * - `lib/core/constants/app_dimensions.dart`
- * - `lib/features/note_upload/domain/entities/ocr_pipeline_result_entity.dart`
- *
- * BUSINESS RULES ENFORCED:
- * - Rule 2 & Rule 3: Only accessible after a note passes the English Language
- *   Filter Gate (`LanguageFilterStatus.validEnglish`). Displays the rasterized
- *   PDF pages or handwritten image side-by-side / top-and-bottom with the
- *   editable English OCR text.
- *
- * DETAILED IMPLEMENTATION SPECIFICATION:
- * 1. Create `class SplitViewComparatorCard extends StatefulWidget`:
- *    - Properties:
- *      - `final OcrPipelineResultEntity pipelineResult;`
- *      - `final TextEditingController ocrTextController;`
- *      - `final ValueChanged<String> onOcrTextChanged;`
- * 2. Layout:
- *    - Top Pane ("Original Source Document / Rendered PDF Page"):
- *      - Page navigation bar (`Page 1 of N`) if `pipelineResult.renderedImagePaths.length > 1`.
- *      - `InteractiveViewer` rendering the local image file (or a rich preview card with file metadata when testing with simulated sample drafts).
- *    - Divider bar with `"Split-View OCR Verification • Edit text below before publishing"`.
- *    - Bottom Pane ("Extracted English OCR Text (Editable)"):
- *      - Multi-line `TextFormField` bound to `ocrTextController` and `onChanged: onOcrTextChanged`.
- *
- * IMPLEMENTATION CHECKLIST (TODO):
- * - [x] Implement `SplitViewComparatorCard` with zoomable top image/PDF page pane and editable bottom OCR text pane.
- * ============================================================================
- */
-
 import 'dart:io';
 import 'dart:math' as math;
 
@@ -132,7 +88,7 @@ class _SplitViewComparatorCardState extends State<SplitViewComparatorCard> {
               child: Icon(
                 Icons.description_outlined,
                 size: 18,
-                color: Color(0xFF007A91),
+                color: AppColors.accentSky,
               ),
             ),
             const SizedBox(width: 8),
@@ -187,130 +143,137 @@ class _SplitViewComparatorCardState extends State<SplitViewComparatorCard> {
       ],
     );
 
-    return Card(
-      elevation: 0,
-      surfaceTintColor: Colors.transparent,
-      color: AppColors.cardSurface,
-      margin: EdgeInsets.zero,
-      clipBehavior: Clip.antiAlias,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-        side: const BorderSide(color: AppColors.dividerBorder),
+    return DecoratedBox(
+      decoration: const BoxDecoration(
+        borderRadius: BorderRadius.all(Radius.circular(16)),
+        boxShadow: AppColors.softCardShadows,
       ),
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          const padding = EdgeInsets.all(18);
-          final contentWidth = math.max(
-            0.0,
-            constraints.maxWidth - padding.horizontal,
-          );
-          final textScale = MediaQuery.textScalerOf(context).scale(14) / 14;
-          final wide = contentWidth >= 560 * textScale;
-          final paneWidth = wide
-              ? (contentWidth - AppDimensions.spaceMD) / 2
-              : contentWidth;
+      child: Card(
+        elevation: 0,
+        surfaceTintColor: Colors.transparent,
+        color: AppColors.cardSurface,
+        margin: EdgeInsets.zero,
+        clipBehavior: Clip.antiAlias,
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.all(Radius.circular(16)),
+          side: BorderSide(color: AppColors.dividerBorder),
+        ),
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            const padding = EdgeInsets.all(18);
+            final contentWidth = math.max(
+              0.0,
+              constraints.maxWidth - padding.horizontal,
+            );
+            final textScale = MediaQuery.textScalerOf(context).scale(14) / 14;
+            final wide = contentWidth >= 560 * textScale;
+            final paneWidth = wide
+                ? (contentWidth - AppDimensions.spaceMD) / 2
+                : contentWidth;
 
-          final panes = Flex(
-            direction: wide ? Axis.horizontal : Axis.vertical,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            spacing: 18,
-            children: [
-              SizedBox(width: paneWidth, child: source),
-              SizedBox(
-                width: paneWidth,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    DecoratedBox(
-                      decoration: BoxDecoration(
-                        color: AppColors.accentTurquoiseSurface.withValues(
-                          alpha: 0.45,
+            final panes = Flex(
+              direction: wide ? Axis.horizontal : Axis.vertical,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: 18,
+              children: [
+                SizedBox(width: paneWidth, child: source),
+                SizedBox(
+                  width: paneWidth,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      const DecoratedBox(
+                        decoration: BoxDecoration(
+                          color: AppColors.accentSkySurface,
+                          borderRadius: BorderRadius.all(
+                            Radius.circular(10),
+                          ),
+                          border: Border.fromBorderSide(
+                            BorderSide(color: Color(0xFFBAE6FD)),
+                          ),
                         ),
-                        borderRadius: BorderRadius.circular(10),
-                        border: Border.all(
-                          color: AppColors.accentTurquoise.withValues(
-                            alpha: 0.3,
+                        child: Padding(
+                          padding: EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 10,
+                          ),
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              ExcludeSemantics(
+                                child: Padding(
+                                  padding: EdgeInsets.only(top: 1),
+                                  child: Icon(
+                                    Icons.compare_outlined,
+                                    size: 16,
+                                    color: AppColors.accentSky,
+                                  ),
+                                ),
+                              ),
+                              SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  'Split-View OCR Verification • Edit text below before publishing',
+                                  style: TextStyle(
+                                    fontSize: 12.5,
+                                    color: AppColors.primaryNavy,
+                                    fontWeight: FontWeight.w600,
+                                    height: 1.38,
+                                  ),
+                                ),
+                              ),
+                            ],
                           ),
                         ),
                       ),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 10,
-                        ),
+                      const SizedBox(height: 14),
+                      ExcludeSemantics(
                         child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            const ExcludeSemantics(
-                              child: Padding(
-                                padding: EdgeInsets.only(top: 1),
-                                child: Icon(
-                                  Icons.compare_outlined,
-                                  size: 16,
-                                  color: Color(0xFF007A91),
-                                ),
-                              ),
+                            const Icon(
+                              Icons.edit_note_rounded,
+                              size: 19,
+                              color: AppColors.accentSky,
                             ),
-                            const SizedBox(width: 8),
+                            const SizedBox(width: 6),
                             Expanded(
-                              child: Text(
-                                'Split-View OCR Verification • Edit text below before publishing',
-                                style: textTheme.bodySmall?.copyWith(
-                                  color: AppColors.primaryNavy,
-                                  fontWeight: FontWeight.w600,
-                                  height: 1.38,
-                                ),
-                              ),
+                              child: Text(_editorLabel, style: heading),
                             ),
                           ],
                         ),
                       ),
-                    ),
-                    const SizedBox(height: 14),
-                    ExcludeSemantics(
-                      child: Row(
-                        children: [
-                          const Icon(
-                            Icons.edit_note_rounded,
-                            size: 19,
-                            color: Color(0xFF007A91),
+                      const SizedBox(height: 8),
+                      Semantics(
+                        label: _editorLabel,
+                        container: true,
+                        child: TextFormField(
+                          controller: widget.ocrTextController,
+                          onChanged: widget.onOcrTextChanged,
+                          keyboardType: TextInputType.multiline,
+                          minLines: 6,
+                          maxLines: null,
+                          style: const TextStyle(
+                            color: AppColors.textPrimary,
+                            fontSize: 14,
+                            height: 1.55,
                           ),
-                          const SizedBox(width: 6),
-                          Expanded(child: Text(_editorLabel, style: heading)),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Semantics(
-                      label: _editorLabel,
-                      container: true,
-                      child: TextFormField(
-                        controller: widget.ocrTextController,
-                        onChanged: widget.onOcrTextChanged,
-                        keyboardType: TextInputType.multiline,
-                        minLines: 6,
-                        maxLines: null,
-                        style: const TextStyle(
-                          color: AppColors.textPrimary,
-                          fontSize: 14,
-                          height: 1.55,
                         ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
-              ),
-            ],
-          );
-          if (!constraints.hasBoundedHeight) {
-            return Padding(padding: padding, child: panes);
-          }
-          return SingleChildScrollView(
-            primary: false,
-            padding: padding,
-            child: panes,
-          );
-        },
+              ],
+            );
+            if (!constraints.hasBoundedHeight) {
+              return Padding(padding: padding, child: panes);
+            }
+            return SingleChildScrollView(
+              primary: false,
+              padding: padding,
+              child: panes,
+            );
+          },
+        ),
       ),
     );
   }
@@ -318,6 +281,10 @@ class _SplitViewComparatorCardState extends State<SplitViewComparatorCard> {
   Widget _buildPreview(String path, OcrPipelineResultEntity result) {
     final draft = result.draft;
     final textTheme = Theme.of(context).textTheme;
+    final zoomButtonStyle = TextButton.styleFrom(
+      foregroundColor: AppColors.accentSky,
+      textStyle: const TextStyle(fontWeight: FontWeight.w600),
+    );
     final fallback = DecoratedBox(
       decoration: BoxDecoration(
         color: AppColors.scaffoldBackground,
@@ -334,14 +301,15 @@ class _SplitViewComparatorCardState extends State<SplitViewComparatorCard> {
                 width: 40,
                 height: 40,
                 decoration: BoxDecoration(
-                  color: AppColors.accentTurquoiseSurface,
+                  color: AppColors.accentSkySurface,
                   borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: const Color(0xFFBAE6FD)),
                 ),
                 alignment: Alignment.center,
                 child: const Icon(
                   Icons.image_not_supported_outlined,
                   size: 20,
-                  color: Color(0xFF007A91),
+                  color: AppColors.accentSky,
                 ),
               ),
             ),
@@ -402,6 +370,7 @@ class _SplitViewComparatorCardState extends State<SplitViewComparatorCard> {
                       ? const Center(
                           child: CircularProgressIndicator(
                             strokeWidth: 2.5,
+                            color: AppColors.accentSky,
                             semanticsLabel: 'Loading source image',
                           ),
                         )
@@ -410,7 +379,8 @@ class _SplitViewComparatorCardState extends State<SplitViewComparatorCard> {
                           builder: (context, transform, child) =>
                               InteractiveViewer(
                                 transformationController: _zoom,
-                                panEnabled: transform.getMaxScaleOnAxis() > 1,
+                                panEnabled:
+                                    transform.getMaxScaleOnAxis() > 1,
                                 maxScale: _maxScale,
                                 child: child!,
                               ),
@@ -425,6 +395,7 @@ class _SplitViewComparatorCardState extends State<SplitViewComparatorCard> {
                 spacing: AppDimensions.spaceXS,
                 children: [
                   TextButton.icon(
+                    style: zoomButtonStyle,
                     onPressed: () {
                       final scale = math.min(
                         _zoom.value.getMaxScaleOnAxis() * 1.5,
@@ -436,6 +407,7 @@ class _SplitViewComparatorCardState extends State<SplitViewComparatorCard> {
                     label: const Text('Zoom in'),
                   ),
                   TextButton.icon(
+                    style: zoomButtonStyle,
                     onPressed: _resetZoom,
                     icon: const Icon(Icons.restart_alt_rounded, size: 17),
                     label: const Text('Reset zoom'),

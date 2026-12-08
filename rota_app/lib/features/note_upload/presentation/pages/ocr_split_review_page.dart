@@ -1,47 +1,3 @@
-/*
- * ============================================================================
- * FILE: lib/features/note_upload/presentation/pages/ocr_split_review_page.dart
- * OWNER: Developer 6 (Feature Screens & QA Lead)
- * PHASE: Phase 3 — Screens & App Wiring
- * ============================================================================
- *
- * PURPOSE:
- * Displays the Split-View OCR review screen (`SplitViewComparatorCard`) for a
- * note that passed the English Language Filter Gate, allowing the student to
- * compare their original Handwritten Image / `pdfx`-rendered PDF pages against
- * the extracted English OCR text, make final edits, and publish the note to Hive.
- *
- * DEPENDS ON (Must be ready before implementing):
- * - `lib/core/constants/app_colors.dart`
- * - `lib/core/constants/app_dimensions.dart`
- * - `lib/core/router/route_names.dart`
- * - `lib/core/widgets/rota_primary_button.dart`
- * - `lib/features/note_upload/presentation/cubit/note_upload_cubit.dart`
- * - `lib/features/note_upload/presentation/cubit/note_upload_state.dart`
- * - `lib/features/note_upload/presentation/widgets/split_view_comparator_card.dart`
- *
- * BUSINESS RULES ENFORCED:
- * - Rules 2, 3, 5: Ensures the student can inspect the rendered image/PDF pages
- *   and verify the extracted English OCR text before persisting a canonical
- *   `NoteEntity` into `HiveBoxes.notesBox`.
- *
- * DETAILED IMPLEMENTATION SPECIFICATION:
- * 1. Create `class OcrSplitReviewPage extends StatefulWidget`:
- *    - Initializes `late final TextEditingController _ocrController` with `context.read<NoteUploadCubit>().state.editableOcrText`.
- * 2. `BlocConsumer<NoteUploadCubit, NoteUploadState>`:
- *    - Listener:
- *      - When `state.status == NoteUploadStepStatus.publishSuccess`, navigates via `context.go(RouteNames.uploadSuccessPath)`.
- *      - When `state.status == NoteUploadStepStatus.error`, displays error `SnackBar`.
- *    - Builder:
- *      - `AppBar` with title `'Split-View OCR Review'` and green `'EN Verified'` badge.
- *      - `Expanded(child: SplitViewComparatorCard(pipelineResult: state.pipelineResult!, ocrTextController: _ocrController, onOcrTextChanged: cubit.updateReviewedOcrText))`.
- *      - Bottom Bar with `RotaPrimaryButton(label: 'Publish Verified English Note', isLoading: state.status == NoteUploadStepStatus.publishing, onPressed: cubit.publishVerifiedNote)`.
- *
- * IMPLEMENTATION CHECKLIST (TODO):
- * - [ ] Implement `OcrSplitReviewPage` embedding `SplitViewComparatorCard` and publishing via `NoteUploadCubit.publishVerifiedNote()`.
- * ============================================================================
- */
-
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
@@ -67,6 +23,7 @@ class _OcrSplitReviewPageState extends State<OcrSplitReviewPage> {
   late final String? _draftId;
 
   bool _isPublishing = false;
+  bool _awaitingPublishResult = false;
   bool _hasNavigated = false;
 
   @override
@@ -119,11 +76,30 @@ class _OcrSplitReviewPageState extends State<OcrSplitReviewPage> {
 
     FocusScope.of(context).unfocus();
 
-    setState(() => _isPublishing = true);
+    setState(() {
+      _isPublishing = true;
+      _awaitingPublishResult = true;
+    });
 
     try {
       cubit.updateReviewedOcrText(_ocrController.text);
       await cubit.publishVerifiedNote();
+
+      if (mounted && _awaitingPublishResult) {
+        _handleState(cubit.state);
+      }
+    } catch (_) {
+      if (mounted) {
+        _awaitingPublishResult = false;
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            const SnackBar(
+              content: Text('Unable to publish the note. Please try again.'),
+              backgroundColor: AppColors.errorRed,
+            ),
+          );
+      }
     } finally {
       if (mounted) {
         setState(() => _isPublishing = false);
@@ -134,7 +110,7 @@ class _OcrSplitReviewPageState extends State<OcrSplitReviewPage> {
   void _handleState(NoteUploadState state) {
     if (!mounted ||
         _hasNavigated ||
-        !_isPublishing ||
+        !_awaitingPublishResult ||
         ModalRoute.of(context)?.isCurrent != true) {
       return;
     }
@@ -144,23 +120,28 @@ class _OcrSplitReviewPageState extends State<OcrSplitReviewPage> {
     if (user == null ||
         state.pipelineResult?.draft.ownerId != user.id ||
         state.pipelineResult?.draft.draftId != _draftId) {
+      _awaitingPublishResult = false;
       return;
     }
 
     if (state.status == NoteUploadStepStatus.publishSuccess &&
         state.publishedNote != null) {
+      _awaitingPublishResult = false;
       _hasNavigated = true;
       context.go(RouteNames.uploadSuccessPath);
     } else if (state.status == NoteUploadStepStatus.error) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            state.errorMessage ??
-                'Unable to publish the note. Please try again.',
+      _awaitingPublishResult = false;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: Text(
+              state.errorMessage ??
+                  'Unable to publish the note. Please try again.',
+            ),
+            backgroundColor: AppColors.errorRed,
           ),
-          backgroundColor: AppColors.errorRed,
-        ),
-      );
+        );
     }
   }
 
@@ -208,68 +189,74 @@ class _OcrSplitReviewPageState extends State<OcrSplitReviewPage> {
         padding: const EdgeInsets.all(AppDimensions.pageHorizontalPadding),
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 420),
-          child: Card(
-            elevation: 0,
-            surfaceTintColor: Colors.transparent,
-            color: AppColors.cardSurface,
-            margin: EdgeInsets.zero,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(16),
-              side: const BorderSide(color: AppColors.dividerBorder),
+          child: DecoratedBox(
+            decoration: const BoxDecoration(
+              borderRadius: BorderRadius.all(Radius.circular(16)),
+              boxShadow: AppColors.softCardShadows,
             ),
-            child: Padding(
-              padding: const EdgeInsets.all(24),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  ExcludeSemantics(
-                    child: Container(
-                      width: 64,
-                      height: 64,
-                      decoration: BoxDecoration(
-                        color: AppColors.errorSurface,
-                        borderRadius: BorderRadius.circular(18),
-                        border: Border.all(
-                          color: AppColors.errorRed.withValues(alpha: 0.25),
+            child: Card(
+              elevation: 0,
+              surfaceTintColor: Colors.transparent,
+              color: AppColors.cardSurface,
+              margin: EdgeInsets.zero,
+              shape: const RoundedRectangleBorder(
+                borderRadius: BorderRadius.all(Radius.circular(16)),
+                side: BorderSide(color: AppColors.dividerBorder),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    ExcludeSemantics(
+                      child: Container(
+                        width: 64,
+                        height: 64,
+                        decoration: BoxDecoration(
+                          color: AppColors.errorSurface,
+                          borderRadius: BorderRadius.circular(18),
+                          border: Border.all(
+                            color: AppColors.errorRed.withValues(alpha: 0.25),
+                          ),
+                        ),
+                        alignment: Alignment.center,
+                        child: const Icon(
+                          Icons.block_rounded,
+                          color: Color(0xFF991B1B),
+                          size: 32,
                         ),
                       ),
-                      alignment: Alignment.center,
-                      child: const Icon(
-                        Icons.block_rounded,
-                        color: Color(0xFF991B1B),
-                        size: 32,
+                    ),
+                    const SizedBox(height: 16),
+                    const Text(
+                      'OCR Review Unavailable',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 19,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: -0.3,
+                        color: AppColors.textPrimary,
                       ),
                     ),
-                  ),
-                  const SizedBox(height: 16),
-                  const Text(
-                    'OCR Review Unavailable',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize: 19,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: -0.3,
-                      color: AppColors.textPrimary,
+                    const SizedBox(height: 10),
+                    const Text(
+                      'A verified English OCR result belonging '
+                      'to your account is required before '
+                      'reviewing or publishing a note.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        color: AppColors.textSecondary,
+                        height: 1.48,
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 10),
-                  const Text(
-                    'A verified English OCR result belonging '
-                    'to your account is required before '
-                    'reviewing or publishing a note.',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      color: AppColors.textSecondary,
-                      height: 1.48,
+                    const SizedBox(height: 22),
+                    RotaPrimaryButton(
+                      label: 'Return to Upload',
+                      icon: Icons.arrow_back_rounded,
+                      onPressed: () => context.go(RouteNames.uploadPath),
                     ),
-                  ),
-                  const SizedBox(height: 22),
-                  RotaPrimaryButton(
-                    label: 'Return to Upload',
-                    icon: Icons.arrow_back_rounded,
-                    onPressed: () => context.go(RouteNames.uploadPath),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),
@@ -292,21 +279,37 @@ class _OcrSplitReviewPageState extends State<OcrSplitReviewPage> {
       listener: (context, state) => _handleState(state),
       builder: (context, state) {
         final canReview = _canReview(state);
+        final isTransitioningToSuccess =
+            state.pipelineResult != null &&
+            state.status == NoteUploadStepStatus.publishSuccess &&
+            (_hasNavigated || _awaitingPublishResult);
+        final showReviewBody = canReview || isTransitioningToSuccess;
 
         final isPublishing =
-            _isPublishing || state.status == NoteUploadStepStatus.publishing;
+            _isPublishing ||
+            isTransitioningToSuccess ||
+            state.status == NoteUploadStepStatus.publishing;
 
         return PopScope(
           canPop: !isPublishing,
           child: Scaffold(
             backgroundColor: AppColors.scaffoldBackground,
             appBar: AppBar(
-              backgroundColor: AppColors.cardSurface,
+              backgroundColor: Colors.transparent,
               foregroundColor: AppColors.textPrimary,
               elevation: 0,
               scrolledUnderElevation: 0,
               surfaceTintColor: Colors.transparent,
               automaticallyImplyLeading: !isPublishing,
+              flexibleSpace: Container(
+                decoration: const BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [Color(0xFFFFFFFF), Color(0xFFEAF4FC)],
+                  ),
+                ),
+              ),
               title: const Text(
                 'Split-View OCR Review',
                 style: TextStyle(
@@ -317,7 +320,7 @@ class _OcrSplitReviewPageState extends State<OcrSplitReviewPage> {
                 ),
               ),
               actions: [
-                if (canReview)
+                if (showReviewBody)
                   Padding(
                     padding: const EdgeInsets.only(right: 14),
                     child: _buildVerificationBadge(),
@@ -333,12 +336,17 @@ class _OcrSplitReviewPageState extends State<OcrSplitReviewPage> {
               ),
             ),
             body: SafeArea(
-              child: canReview
+              child: showReviewBody
                   ? Column(
                       children: [
                         Expanded(
                           child: Padding(
-                            padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
+                            padding: const EdgeInsets.fromLTRB(
+                              16,
+                              14,
+                              16,
+                              12,
+                            ),
                             child: AbsorbPointer(
                               absorbing: isPublishing,
                               child: SplitViewComparatorCard(
@@ -353,13 +361,14 @@ class _OcrSplitReviewPageState extends State<OcrSplitReviewPage> {
                     )
                   : _buildBlockedView(),
             ),
-            bottomNavigationBar: canReview
+            bottomNavigationBar: showReviewBody
                 ? DecoratedBox(
                     decoration: const BoxDecoration(
                       color: AppColors.cardSurface,
                       border: Border(
                         top: BorderSide(color: AppColors.dividerBorder),
                       ),
+                      boxShadow: AppColors.softCardShadows,
                     ),
                     child: SafeArea(
                       top: false,

@@ -1,54 +1,3 @@
-/*
- * ============================================================================
- * FILE: lib/features/home/presentation/pages/home_dashboard_page.dart
- * OWNER: Developer 6 (Feature Screens & QA Lead)
- * PHASE: Phase 3 — Screens & App Wiring
- * ============================================================================
- *
- * PURPOSE:
- * Main Tab 0 screen (`Home`) presenting the student greeting header, full-text
- * OCR search bar, quick-action shortcuts, featured courses carousel, and
- * recently verified English lecture notes feed.
- *
- * DEPENDS ON (Must be ready before implementing):
- * - `lib/core/constants/app_colors.dart`
- * - `lib/core/constants/app_dimensions.dart`
- * - `lib/core/router/route_names.dart`
- * - `lib/core/widgets/state_views/empty_state_view.dart`
- * - `lib/core/widgets/state_views/error_state_view.dart`
- * - `lib/core/widgets/state_views/loading_state_view.dart`
- * - `lib/features/auth/presentation/cubit/auth_cubit.dart`
- * - `lib/features/auth/presentation/cubit/auth_state.dart`
- * - `lib/features/home/presentation/cubit/home_cubit.dart`
- * - `lib/features/home/presentation/cubit/home_state.dart`
- * - `lib/features/home/presentation/widgets/course_showcase_card.dart`
- * - `lib/features/home/presentation/widgets/home_greeting_header.dart`
- * - `lib/features/home/presentation/widgets/quick_actions_row.dart`
- * - `lib/features/home/presentation/widgets/recent_note_tile.dart`
- *
- * BUSINESS RULES ENFORCED:
- * - Rule 1 (.edu Domain Gate): Listens to `AuthCubit` and displays the active
- *   `.edu` student profile (automatically refreshing when the Demo Account
- *   Switcher toggles between Student A and Student B).
- * - Rule 4 (Note Owner Approval Alert): Surfaces a direct banner when the
- *   current user has `In Review` OCR objections on their notes.
- *
- * DETAILED IMPLEMENTATION SPECIFICATION:
- * 1. Create `class HomeDashboardPage extends StatefulWidget`:
- *    - In `initState()`, loads dashboard for `authCubit.state.currentUser?.id`.
- *    - Includes a `BlocListener<AuthCubit, AuthState>` that re-runs `homeCubit.loadDashboard(...)` whenever `currentUser?.id` changes (e.g., via Demo Account Switcher).
- * 2. UI Sections inside `RefreshIndicator` + `SingleChildScrollView`:
- *    - `HomeGreetingHeader` (tapping search bar navigates to `RouteNames.globalSearchPath`).
- *    - `QuickActionsRow` (navigating to Upload tab, Global Search, Saved Notes, and Objections tab).
- *    - `"Featured Courses"` section header + horizontal `ListView.separated` of `CourseShowcaseCard` items.
- *    - `"Recently Verified English Notes"` section header + vertical list of `RecentNoteTile` items (tapping opens `/courses/note/${note.id}`).
- *
- * IMPLEMENTATION CHECKLIST (TODO):
- * - [ ] Implement `HomeDashboardPage` composing `HomeGreetingHeader`, `QuickActionsRow`, `CourseShowcaseCard`, and `RecentNoteTile`.
- * - [ ] Reload dashboard automatically when `AuthCubit` switches demo accounts.
- * ============================================================================
- */
-
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
@@ -260,123 +209,123 @@ class _HomeDashboardPageState extends State<HomeDashboardPage> {
             backgroundColor: AppColors.scaffoldBackground,
             body: SafeArea(
               child: RefreshIndicator(
-                color: AppColors.accentTurquoise,
+                color: AppColors.accentSky,
                 onRefresh: _loadDashboard,
-                    child: SingleChildScrollView(
-                      physics: const AlwaysScrollableScrollPhysics(),
-                      padding: const EdgeInsets.only(
-                        bottom: AppDimensions.spaceLG,
+                child: SingleChildScrollView(
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  padding: const EdgeInsets.only(
+                    bottom: AppDimensions.spaceLG,
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      _buildGreetingHeader(user, pendingCount),
+                      _buildSectionTitle(context, 'Quick Actions'),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppDimensions.pageHorizontalPadding,
+                        ),
+                        child: _buildQuickActions(pendingCount),
                       ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          _buildGreetingHeader(user, pendingCount),
-                          _buildSectionTitle(context, 'Quick Actions'),
+                      if (isLoading)
+                        const Padding(
+                          padding: EdgeInsets.only(
+                            top: AppDimensions.spaceMD,
+                          ),
+                          child: LoadingStateView(
+                            message: 'Loading your dashboard...',
+                          ),
+                        )
+                      else if (hasError)
+                        Padding(
+                          padding: const EdgeInsets.only(
+                            top: AppDimensions.spaceMD,
+                          ),
+                          child: ErrorStateView(
+                            message:
+                                state.errorMessage ??
+                                'Unable to load dashboard.',
+                            onRetry: _loadDashboard,
+                          ),
+                        )
+                      else if (summary == null)
+                        Padding(
+                          padding: const EdgeInsets.only(
+                            top: AppDimensions.spaceMD,
+                          ),
+                          child: EmptyStateView(
+                            title: 'Dashboard Unavailable',
+                            message: 'Refresh to load your dashboard.',
+                            actionLabel: 'Refresh',
+                            onActionPressed: _loadDashboard,
+                          ),
+                        )
+                      else ...[
+                        _buildSectionTitle(
+                          context,
+                          'Featured Courses',
+                          count: summary.featuredCourses.length,
+                        ),
+                        if (summary.featuredCourses.isEmpty)
+                          const EmptyStateView(
+                            icon: Icons.school_outlined,
+                            title: 'No Featured Courses',
+                            message: 'Available courses will appear here.',
+                          )
+                        else
+                          SizedBox(
+                            height: 196,
+                            child: ListView.separated(
+                              scrollDirection: Axis.horizontal,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal:
+                                    AppDimensions.pageHorizontalPadding,
+                              ),
+                              itemCount: summary.featuredCourses.length,
+                              separatorBuilder: (context, index) =>
+                                  const SizedBox(
+                                    width: AppDimensions.spaceSM,
+                                  ),
+                              itemBuilder: (context, index) =>
+                                  _buildCourseCard(
+                                    summary.featuredCourses[index],
+                                  ),
+                            ),
+                          ),
+                        _buildSectionTitle(
+                          context,
+                          'Recently Verified English Notes',
+                          count: summary.recentNotes.length,
+                        ),
+                        if (summary.recentNotes.isEmpty)
+                          const EmptyStateView(
+                            icon: Icons.description_outlined,
+                            title: 'No Recent Notes',
+                            message:
+                                'Verified English notes will appear here.',
+                          )
+                        else
                           Padding(
                             padding: const EdgeInsets.symmetric(
-                              horizontal: AppDimensions.pageHorizontalPadding,
+                              horizontal:
+                                  AppDimensions.pageHorizontalPadding,
                             ),
-                            child: _buildQuickActions(pendingCount),
-                          ),
-                          if (isLoading)
-                            const Padding(
-                              padding: EdgeInsets.only(
-                                top: AppDimensions.spaceMD,
-                              ),
-                              child: LoadingStateView(
-                                message: 'Loading your dashboard...',
-                              ),
-                            )
-                          else if (hasError)
-                            Padding(
-                              padding: const EdgeInsets.only(
-                                top: AppDimensions.spaceMD,
-                              ),
-                              child: ErrorStateView(
-                                message:
-                                    state.errorMessage ??
-                                    'Unable to load dashboard.',
-                                onRetry: _loadDashboard,
-                              ),
-                            )
-                          else if (summary == null)
-                            Padding(
-                              padding: const EdgeInsets.only(
-                                top: AppDimensions.spaceMD,
-                              ),
-                              child: EmptyStateView(
-                                title: 'Dashboard Unavailable',
-                                message: 'Refresh to load your dashboard.',
-                                actionLabel: 'Refresh',
-                                onActionPressed: _loadDashboard,
-                              ),
-                            )
-                          else ...[
-                            _buildSectionTitle(
-                              context,
-                              'Featured Courses',
-                              count: summary.featuredCourses.length,
-                            ),
-                            if (summary.featuredCourses.isEmpty)
-                              const EmptyStateView(
-                                icon: Icons.school_outlined,
-                                title: 'No Featured Courses',
-                                message: 'Available courses will appear here.',
-                              )
-                            else
-                              SizedBox(
-                                height: 196,
-                                child: ListView.separated(
-                                  scrollDirection: Axis.horizontal,
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal:
-                                        AppDimensions.pageHorizontalPadding,
+                            child: Column(
+                              children: [
+                                for (final note in summary.recentNotes)
+                                  Padding(
+                                    padding: const EdgeInsets.only(
+                                      bottom: 10,
+                                    ),
+                                    child: _buildRecentNote(note),
                                   ),
-                                  itemCount: summary.featuredCourses.length,
-                                  separatorBuilder: (context, index) =>
-                                      const SizedBox(
-                                        width: AppDimensions.spaceSM,
-                                      ),
-                                  itemBuilder: (context, index) =>
-                                      _buildCourseCard(
-                                        summary.featuredCourses[index],
-                                      ),
-                                ),
-                              ),
-                            _buildSectionTitle(
-                              context,
-                              'Recently Verified English Notes',
-                              count: summary.recentNotes.length,
+                              ],
                             ),
-                            if (summary.recentNotes.isEmpty)
-                              const EmptyStateView(
-                                icon: Icons.description_outlined,
-                                title: 'No Recent Notes',
-                                message:
-                                    'Verified English notes will appear here.',
-                              )
-                            else
-                              Padding(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal:
-                                      AppDimensions.pageHorizontalPadding,
-                                ),
-                                child: Column(
-                                  children: [
-                                    for (final note in summary.recentNotes)
-                                      Padding(
-                                        padding: const EdgeInsets.only(
-                                          bottom: 10,
-                                        ),
-                                        child: _buildRecentNote(note),
-                                      ),
-                                  ],
-                                ),
-                              ),
-                          ],
-                        ],
-                      ),
-                    ),
+                          ),
+                      ],
+                    ],
+                  ),
+                ),
               ),
             ),
           );

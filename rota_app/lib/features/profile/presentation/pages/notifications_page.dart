@@ -1,46 +1,3 @@
-/*
- * ============================================================================
- * FILE: lib/features/profile/presentation/pages/notifications_page.dart
- * OWNER: Developer 6 (Feature Screens & QA Lead)
- * PHASE: Phase 3 — Screens & App Wiring
- * ============================================================================
- *
- * PURPOSE:
- * Displays the student's offline local notifications feed (new OCR objections
- * submitted on their notes, or Note Owner decisions on objections they
- * submitted) with a master notification toggle and "Mark All as Read" action.
- *
- * DEPENDS ON (Must be ready before implementing):
- * - `lib/core/constants/app_colors.dart`
- * - `lib/core/constants/app_dimensions.dart`
- * - `lib/core/utils/date_time_helper.dart`
- * - `lib/core/widgets/rota_wave_header.dart`
- * - `lib/core/widgets/state_views/empty_state_view.dart`
- * - `lib/core/widgets/state_views/loading_state_view.dart`
- * - `lib/features/auth/presentation/cubit/auth_cubit.dart`
- * - `lib/features/profile/presentation/cubit/profile_cubit.dart`
- * - `lib/features/profile/presentation/cubit/profile_state.dart`
- *
- * BUSINESS RULES ENFORCED:
- * - Constraint 1 & Rule 4: Displays 100% local in-app notifications stored in
- *   `HiveBoxes.notificationsBox`; tapping a notification navigates directly to
- *   the referenced `/objections/detail/:objectionId` or `/courses/note/:noteId`.
- *
- * DETAILED IMPLEMENTATION SPECIFICATION:
- * 1. Create `class NotificationsPage extends StatefulWidget`:
- *    - In `initState()`, calls `context.read<ProfileCubit>().loadProfileData(userId: currentUser.id)`.
- * 2. UI Sections:
- *    - `RotaWaveHeader(title: 'Local Notifications', subtitle: 'OCR objection alerts & owner review updates', showBackButton: true)`
- *    - Top Control Card: `SwitchListTile` for `"Enable Local OCR Objection Alerts"` + `"Mark All Read"` `TextButton`.
- *    - `BlocBuilder<ProfileCubit, ProfileState>`:
- *      - Renders `EmptyStateView` if `state.notifications.isEmpty`, or `ListView.separated` of notification cards (highlighted with a Turquoise left border if `!notification.isRead`).
- *      - Tapping a notification calls `profileCubit.markNotificationRead(notification.id, userId: currentUser.id)` and navigates to `relatedObjectionId` or `relatedNoteId` if present.
- *
- * IMPLEMENTATION CHECKLIST (TODO):
- * - [ ] Implement `NotificationsPage` with notification toggle, mark-all-read action, and deep-linking to objections/notes.
- * ============================================================================
- */
-
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
@@ -273,8 +230,6 @@ class _NotificationsPageState extends State<NotificationsPage> {
     }
   }
 
-  static const Color _accentTeal = Color(0xFF007A91);
-
   Widget _buildControlCard({
     required BuildContext context,
     required ProfileState state,
@@ -283,80 +238,94 @@ class _NotificationsPageState extends State<NotificationsPage> {
   }) {
     final textTheme = Theme.of(context).textTheme;
 
-    return Card(
-      margin: EdgeInsets.zero,
-      color: AppColors.cardSurface,
-      surfaceTintColor: Colors.transparent,
-      shape: const RoundedRectangleBorder(
+    return DecoratedBox(
+      decoration: const BoxDecoration(
         borderRadius: BorderRadius.all(Radius.circular(AppDimensions.radiusMD)),
-        side: BorderSide(color: AppColors.dividerBorder),
+        boxShadow: AppColors.softCardShadows,
       ),
-      child: Column(
-        children: [
-          SwitchListTile(
-            contentPadding: const EdgeInsets.symmetric(
-              horizontal: AppDimensions.spaceMD,
-              vertical: 6,
-            ),
-            activeThumbColor: AppColors.textOnNavy,
-            activeTrackColor: AppColors.primaryNavy,
-            title: Text(
-              'Enable Local OCR Objection Alerts',
-              style: textTheme.titleSmall?.copyWith(
-                fontWeight: FontWeight.w700,
-                color: AppColors.textPrimary,
-              ),
-            ),
-            subtitle: Text(
-              'Manage your local notification preference',
-              style: textTheme.bodySmall?.copyWith(
-                color: AppColors.textSecondary,
-              ),
-            ),
-            value: state.notificationsEnabled,
-            onChanged: busy ? null : _toggleNotifications,
+      child: Card(
+        elevation: 0,
+        margin: EdgeInsets.zero,
+        color: AppColors.cardSurface,
+        surfaceTintColor: Colors.transparent,
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.all(
+            Radius.circular(AppDimensions.radiusMD),
           ),
-          const Divider(height: 1, color: AppColors.dividerBorder),
-          Padding(
-            padding: const EdgeInsets.symmetric(
-              horizontal: AppDimensions.spaceMD,
-              vertical: 6,
+          side: BorderSide(color: AppColors.dividerBorder),
+        ),
+        child: Column(
+          children: [
+            SwitchListTile(
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: AppDimensions.spaceMD,
+                vertical: 6,
+              ),
+              activeThumbColor: AppColors.textOnNavy,
+              activeTrackColor: AppColors.primaryNavy,
+              title: Text(
+                'Enable Local OCR Objection Alerts',
+                style: textTheme.titleSmall?.copyWith(
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.textPrimary,
+                ),
+              ),
+              subtitle: Text(
+                'Manage your local notification preference',
+                style: textTheme.bodySmall?.copyWith(
+                  color: AppColors.textSecondary,
+                ),
+              ),
+              value: state.notificationsEnabled,
+              onChanged: busy ? null : _toggleNotifications,
             ),
-            child: Row(
-              children: [
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 9,
-                    vertical: 4,
-                  ),
-                  decoration: BoxDecoration(
-                    color: unreadCount > 0
-                        ? AppColors.accentTurquoiseSurface
-                        : AppColors.elevatedSurface,
-                    borderRadius: const BorderRadius.all(
-                      Radius.circular(AppDimensions.radiusPill),
+            const Divider(height: 1, color: AppColors.dividerBorder),
+            Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppDimensions.spaceMD,
+                vertical: 6,
+              ),
+              child: Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 9,
+                      vertical: 4,
                     ),
-                  ),
-                  child: Text(
-                    '$unreadCount Unread',
-                    style: textTheme.labelSmall?.copyWith(
+                    decoration: BoxDecoration(
                       color: unreadCount > 0
-                          ? _accentTeal
-                          : AppColors.textSecondary,
-                      fontWeight: FontWeight.w700,
+                          ? AppColors.accentSkySurface
+                          : AppColors.elevatedSurface,
+                      borderRadius: const BorderRadius.all(
+                        Radius.circular(AppDimensions.radiusPill),
+                      ),
+                      border: unreadCount > 0
+                          ? Border.all(color: const Color(0xFFBAE6FD))
+                          : null,
+                    ),
+                    child: Text(
+                      '$unreadCount Unread',
+                      style: textTheme.labelSmall?.copyWith(
+                        color: unreadCount > 0
+                            ? AppColors.accentSky
+                            : AppColors.textSecondary,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                   ),
-                ),
-                const Spacer(),
-                TextButton(
-                  onPressed: busy || unreadCount == 0 ? null : _markAllRead,
-                  style: TextButton.styleFrom(foregroundColor: _accentTeal),
-                  child: const Text('Mark All Read'),
-                ),
-              ],
+                  const Spacer(),
+                  TextButton(
+                    onPressed: busy || unreadCount == 0 ? null : _markAllRead,
+                    style: TextButton.styleFrom(
+                      foregroundColor: AppColors.accentSky,
+                    ),
+                    child: const Text('Mark All Read'),
+                  ),
+                ],
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -372,125 +341,139 @@ class _NotificationsPageState extends State<NotificationsPage> {
         (notification.relatedObjectionId?.trim().isNotEmpty ?? false) ||
         (notification.relatedNoteId?.trim().isNotEmpty ?? false);
 
-    return Card(
-      margin: EdgeInsets.zero,
-      color: AppColors.cardSurface,
-      surfaceTintColor: Colors.transparent,
-      clipBehavior: Clip.antiAlias,
-      shape: RoundedRectangleBorder(
-        borderRadius: const BorderRadius.all(Radius.circular(14)),
-        side: BorderSide(
-          color: isUnread
-              ? AppColors.accentTurquoise.withValues(alpha: 0.45)
-              : AppColors.dividerBorder,
-        ),
+    return DecoratedBox(
+      decoration: const BoxDecoration(
+        borderRadius: BorderRadius.all(Radius.circular(14)),
+        boxShadow: AppColors.softCardShadows,
       ),
-      child: InkWell(
-        onTap: busy ? null : () => _openNotification(notification),
-        child: Container(
-          decoration: BoxDecoration(
-            border: isUnread
-                ? const Border(
-                    left: BorderSide(
-                      color: AppColors.accentTurquoise,
-                      width: 3.5,
-                    ),
-                  )
-                : null,
+      child: Card(
+        elevation: 0,
+        margin: EdgeInsets.zero,
+        color: AppColors.cardSurface,
+        surfaceTintColor: Colors.transparent,
+        clipBehavior: Clip.antiAlias,
+        shape: RoundedRectangleBorder(
+          borderRadius: const BorderRadius.all(Radius.circular(14)),
+          side: BorderSide(
+            color: isUnread
+                ? const Color(0xFFBAE6FD)
+                : AppColors.dividerBorder,
           ),
-          padding: const EdgeInsets.all(14),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Container(
-                width: 36,
-                height: 36,
-                decoration: BoxDecoration(
-                  color: isUnread
-                      ? AppColors.accentTurquoiseSurface
-                      : AppColors.elevatedSurface,
-                  borderRadius: const BorderRadius.all(Radius.circular(10)),
+        ),
+        child: InkWell(
+          onTap: busy ? null : () => _openNotification(notification),
+          child: Container(
+            decoration: BoxDecoration(
+              border: isUnread
+                  ? const Border(
+                      left: BorderSide(color: AppColors.accentSky, width: 3.5),
+                    )
+                  : null,
+            ),
+            padding: const EdgeInsets.all(14),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(
+                  width: 36,
+                  height: 36,
+                  decoration: BoxDecoration(
+                    color: isUnread
+                        ? AppColors.accentSkySurface
+                        : AppColors.elevatedSurface,
+                    borderRadius: const BorderRadius.all(Radius.circular(10)),
+                    border: isUnread
+                        ? Border.all(color: const Color(0xFFBAE6FD))
+                        : null,
+                  ),
+                  child: Icon(
+                    isUnread
+                        ? Icons.notifications_active_outlined
+                        : Icons.notifications_none_rounded,
+                    size: 19,
+                    color: isUnread
+                        ? AppColors.accentSky
+                        : AppColors.textSecondary,
+                  ),
                 ),
-                child: Icon(
-                  isUnread
-                      ? Icons.notifications_active_outlined
-                      : Icons.notifications_none_rounded,
-                  size: 19,
-                  color: isUnread ? _accentTeal : AppColors.textSecondary,
-                ),
-              ),
-              const SizedBox(width: AppDimensions.spaceSM),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Expanded(
-                          child: Text(
-                            notification.title,
-                            style: textTheme.titleSmall?.copyWith(
-                              fontWeight: isUnread
-                                  ? FontWeight.w700
-                                  : FontWeight.w600,
-                              color: AppColors.textPrimary,
-                              height: 1.28,
-                            ),
-                          ),
-                        ),
-                        if (isUnread) ...[
-                          const SizedBox(width: 6),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 7,
-                              vertical: 2,
-                            ),
-                            decoration: const BoxDecoration(
-                              color: AppColors.accentTurquoiseSurface,
-                              borderRadius: BorderRadius.all(
-                                Radius.circular(6),
-                              ),
-                            ),
+                const SizedBox(width: AppDimensions.spaceSM),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(
                             child: Text(
-                              'Unread',
-                              style: textTheme.labelSmall?.copyWith(
-                                color: _accentTeal,
-                                fontWeight: FontWeight.w700,
+                              notification.title,
+                              style: textTheme.titleSmall?.copyWith(
+                                fontWeight: isUnread
+                                    ? FontWeight.w700
+                                    : FontWeight.w600,
+                                color: AppColors.textPrimary,
+                                height: 1.28,
                               ),
                             ),
                           ),
+                          if (isUnread) ...[
+                            const SizedBox(width: 6),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 7,
+                                vertical: 2,
+                              ),
+                              decoration: const BoxDecoration(
+                                color: AppColors.accentSkySurface,
+                                borderRadius: BorderRadius.all(
+                                  Radius.circular(6),
+                                ),
+                                border: Border.fromBorderSide(
+                                  BorderSide(color: Color(0xFFBAE6FD)),
+                                ),
+                              ),
+                              child: Text(
+                                'Unread',
+                                style: textTheme.labelSmall?.copyWith(
+                                  color: AppColors.accentSky,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ),
+                          ],
                         ],
-                      ],
-                    ),
-                    const SizedBox(height: 5),
-                    Text(
-                      notification.body,
-                      style: textTheme.bodySmall?.copyWith(
-                        fontSize: 13,
-                        color: AppColors.textSecondary,
-                        height: 1.42,
                       ),
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      DateTimeHelper.formatRelativeTime(notification.createdAt),
-                      style: textTheme.labelSmall?.copyWith(
-                        color: AppColors.textMuted,
+                      const SizedBox(height: 5),
+                      Text(
+                        notification.body,
+                        style: textTheme.bodySmall?.copyWith(
+                          fontSize: 13,
+                          color: AppColors.textSecondary,
+                          height: 1.42,
+                        ),
                       ),
-                    ),
-                  ],
+                      const SizedBox(height: 8),
+                      Text(
+                        DateTimeHelper.formatRelativeTime(
+                          notification.createdAt,
+                        ),
+                        style: textTheme.labelSmall?.copyWith(
+                          color: AppColors.textMuted,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-              if (hasLink) ...[
-                const SizedBox(width: 4),
-                const Icon(
-                  Icons.chevron_right_rounded,
-                  size: 20,
-                  color: AppColors.textMuted,
-                ),
+                if (hasLink) ...[
+                  const SizedBox(width: 4),
+                  const Icon(
+                    Icons.chevron_right_rounded,
+                    size: 20,
+                    color: AppColors.textMuted,
+                  ),
+                ],
               ],
-            ],
+            ),
           ),
         ),
       ),
@@ -528,7 +511,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
     final busy = _isBusy || _isProfileBusy(state);
 
     return RefreshIndicator(
-      color: AppColors.accentTurquoise,
+      color: AppColors.accentSky,
       onRefresh: _loadNotifications,
       child: ListView.separated(
         physics: const AlwaysScrollableScrollPhysics(),
@@ -548,7 +531,8 @@ class _NotificationsPageState extends State<NotificationsPage> {
                   unreadCount: unreadCount,
                   busy: busy,
                 ),
-                if (busy) const LinearProgressIndicator(),
+                if (busy)
+                  const LinearProgressIndicator(color: AppColors.accentSky),
               ],
             );
           }
@@ -609,7 +593,11 @@ class _NotificationsPageState extends State<NotificationsPage> {
                   children: [
                     Container(
                       decoration: const BoxDecoration(
-                        color: AppColors.cardSurface,
+                        gradient: LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [Color(0xFFFFFFFF), Color(0xFFEAF4FC)],
+                        ),
                         border: Border(
                           bottom: BorderSide(color: AppColors.dividerBorder),
                         ),
@@ -629,7 +617,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
                                   ? () => navigator?.maybePop()
                                   : null,
                               style: IconButton.styleFrom(
-                                backgroundColor: AppColors.scaffoldBackground,
+                                backgroundColor: AppColors.cardSurface,
                                 foregroundColor: AppColors.textPrimary,
                                 side: const BorderSide(
                                   color: AppColors.dividerBorder,

@@ -1,68 +1,3 @@
-/*
- * ============================================================================
- * FILE: lib/features/objections/presentation/widgets/owner_approval_action_bar.dart
- * OWNER: Developer 2 (UI/UX & Design Lead)
- * PHASE: Phase 2 — Local Data Layer, Cubits, Feature Widgets
- * ============================================================================
- *
- * PURPOSE:
- * Enforces **Business Rule 4 (Note Owner Approval Gate)** in the UI on
- * `ObjectionReviewDetailPage`:
- * - If the current user IS the **Note Owner** (`objection.canBeReviewedBy(currentUserId)`),
- *   renders the interactive **Approve & Patch OCR (`Resolved`)** and
- *   **Reject (`Rejected`)** buttons with an optional review comment input.
- * - If the current user is the **Submitter** or any non-owner student, hides/disables
- *   the approval controls and displays a clear read-only permission explanation banner
- *   with a shortcut hint to test Note Owner approval via the Profile Demo Account Switcher.
- *
- * DEPENDS ON (Must be ready before implementing):
- * - `lib/core/constants/app_colors.dart`
- * - `lib/core/constants/app_dimensions.dart`
- * - `lib/core/constants/app_strings.dart`
- * - `lib/core/enums/objection_status.dart`
- * - `lib/core/widgets/rota_primary_button.dart`
- * - `lib/features/objections/domain/entities/objection_entity.dart`
- *
- * BUSINESS RULES ENFORCED:
- * - Rule 4 (Human-in-the-Loop OCR Objections & Note Owner Approval):
- *   - Only `note.ownerId == currentUser.id` (and `submitterId != currentUser.id`)
- *     sees enabled Approve / Reject action buttons when `status == ObjectionStatus.inReview`.
- *   - Submitters and third-party students see an explicit read-only banner.
- *   - Already finalized objections (`Resolved` or `Rejected`) show the final
- *     verdict summary and timestamp.
- *
- * DETAILED IMPLEMENTATION SPECIFICATION:
- * 1. Create `class OwnerApprovalActionBar extends StatefulWidget`:
- *    - Properties:
- *      - `final ObjectionEntity objection;`
- *      - `final String currentUserId;`
- *      - `final bool isProcessing;`
- *      - `final void Function(String? comment) onApproveAndPatch;`
- *      - `final void Function(String? comment) onReject;`
- *      - `final VoidCallback? onGoToProfileSwitcher;`
- * 2. Conditional Rendering Cases:
- *    - **Case A (`objection.status != ObjectionStatus.inReview`):**
- *      - Renders a finalized verdict card showing whether the Note Owner
- *        Approved (and automatically patched the note's searchable OCR text in
- *        Hive) or Rejected the objection, along with `ownerReviewComment`.
- *    - **Case B (`objection.canBeReviewedBy(currentUserId) == true` — Active Note Owner):**
- *      - Renders an elevated owner control panel:
- *        - Header: `"Note Owner Decision Panel (Automatic OCR Patching)"`
- *        - Optional comment `TextField` (`_commentController`).
- *        - Side-by-side buttons:
- *          - Reject (`RotaPrimaryButton(label: 'Reject', isOutlined: true, backgroundColor: AppColors.errorRed, onPressed: () => onReject(_commentController.text))`)
- *          - Approve & Patch (`RotaPrimaryButton(label: 'Approve & Patch OCR', backgroundColor: AppColors.successGreen, icon: Icons.auto_fix_high_rounded, isLoading: isProcessing, onPressed: () => onApproveAndPatch(_commentController.text))`)
- *    - **Case C (`!objection.canBeReviewedBy(currentUserId)` — Submitter or Non-Owner Viewer):**
- *      - Renders a read-only lock banner (`Icons.lock_outline_rounded`):
- *        - If `objection.isSubmittedBy(currentUserId)`: `"You submitted this objection. Rule 4: Submitters cannot approve their own objection. Waiting for Note Owner (${objection.noteOwnerName})."`
- *        - Else: `AppStrings.ownerOnlyApprovalNotice` (`"Only the Note Owner (${objection.noteOwnerName}) can approve or reject this OCR objection."`)
- *        - Includes a helper button `"Switch to ${objection.noteOwnerName} in Profile Demo Switcher"` calling `onGoToProfileSwitcher`.
- *
- * IMPLEMENTATION CHECKLIST (TODO):
- * - [x] Implement `OwnerApprovalActionBar` covering Case A (Finalized), Case B (Active Note Owner), and Case C (Submitter/Non-Owner Read-Only Lock).
- * ============================================================================
- */
-
 import 'package:flutter/material.dart';
 
 import '../../../../core/constants/app_colors.dart';
@@ -147,7 +82,6 @@ class _OwnerApprovalActionBarState extends State<OwnerApprovalActionBar> {
     });
   }
 
-  static const Color _accentTeal = Color(0xFF007A91);
   static const Color _approveGreen = Color(0xFF059669);
   static const Color _resolvedText = Color(0xFF065F46);
   static const Color _rejectedText = Color(0xFF991B1B);
@@ -161,27 +95,36 @@ class _OwnerApprovalActionBarState extends State<OwnerApprovalActionBar> {
         ? (objection.status == ObjectionStatus.resolved
               ? AppColors.successGreen.withValues(alpha: 0.35)
               : AppColors.errorRed.withValues(alpha: 0.3))
+        : eligible
+        ? const Color(0xFFBAE6FD)
         : AppColors.dividerBorder;
 
-    return Card(
-      margin: EdgeInsets.zero,
-      color: AppColors.cardSurface,
-      surfaceTintColor: Colors.transparent,
-      shape: RoundedRectangleBorder(
-        borderRadius: const BorderRadius.all(
-          Radius.circular(AppDimensions.radiusMD),
-        ),
-        side: BorderSide(color: borderColor),
+    return DecoratedBox(
+      decoration: const BoxDecoration(
+        borderRadius: BorderRadius.all(Radius.circular(AppDimensions.radiusMD)),
+        boxShadow: AppColors.softCardShadows,
       ),
-      child: Padding(
-        padding: const EdgeInsets.all(14),
-        child: DefaultTextStyle.merge(
-          style: const TextStyle(color: AppColors.textPrimary),
-          child: finalized
-              ? _finalVerdict(context)
-              : eligible
-              ? _decisionPanel(context)
-              : _readOnlyNotice(context),
+      child: Card(
+        elevation: 0,
+        margin: EdgeInsets.zero,
+        color: AppColors.cardSurface,
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(
+          borderRadius: const BorderRadius.all(
+            Radius.circular(AppDimensions.radiusMD),
+          ),
+          side: BorderSide(color: borderColor),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: DefaultTextStyle.merge(
+            style: const TextStyle(color: AppColors.textPrimary),
+            child: finalized
+                ? _finalVerdict(context)
+                : eligible
+                ? _decisionPanel(context)
+                : _readOnlyNotice(context),
+          ),
         ),
       ),
     );
@@ -342,7 +285,7 @@ class _OwnerApprovalActionBarState extends State<OwnerApprovalActionBar> {
               child: Icon(
                 Icons.verified_user_outlined,
                 size: 18,
-                color: _accentTeal,
+                color: AppColors.accentSky,
               ),
             ),
             const SizedBox(width: 8),

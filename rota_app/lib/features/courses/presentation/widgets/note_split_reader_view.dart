@@ -1,50 +1,3 @@
-/*
- * ============================================================================
- * FILE: lib/features/courses/presentation/widgets/note_split_reader_view.dart
- * OWNER: Developer 2 (UI/UX & Design Lead)
- * PHASE: Phase 2 — Local Data Layer, Cubits, Feature Widgets
- * ============================================================================
- *
- * PURPOSE:
- * Renders the dual-pane Split-View Reader on `NoteDetailReaderPage`, allowing
- * students to inspect the original Handwritten Image / rendered PDF pages on top
- * (or side-by-side) and the searchable, selectable English OCR text below, with
- * direct text-selection hook to submit a Human-in-the-Loop OCR Objection.
- *
- * DEPENDS ON (Must be ready before implementing):
- * - `lib/core/constants/app_colors.dart`
- * - `lib/core/constants/app_dimensions.dart`
- * - `lib/features/courses/domain/entities/note_entity.dart`
- *
- * BUSINESS RULES ENFORCED:
- * - Rule 2 (Dual File Format): Displays rendered PDF page images (`renderedImagePaths`)
- *   or original handwritten image with pinch-to-zoom (`InteractiveViewer`) and
- *   page switcher.
- * - Rule 4 (Human-in-the-Loop OCR Objections): Provides `SelectableText` for
- *   `note.ocrText` so students can highlight any erroneous OCR snippet and tap
- *   `"Submit OCR Objection"` with that snippet pre-filled.
- *
- * DETAILED IMPLEMENTATION SPECIFICATION:
- * 1. Define `enum ReaderViewMode { splitView, originalFileOnly, ocrTextOnly }`.
- * 2. Create `class NoteSplitReaderView extends StatefulWidget`:
- *    - Properties:
- *      - `final NoteEntity note;`
- *      - `final String? highlightQuery;`
- *      - `final ValueChanged<String?> onSubmitObjectionWithSnippet;`
- * 3. State & Layout:
- *    - Top view-mode switcher bar (`Split View`, `Original Source`, `OCR Text`) + Page indicator if `note.renderedImagePaths.length > 1`.
- *    - Upper Pane (Original Handwritten Image / Rendered PDF Page):
- *      - Wrapped in `InteractiveViewer`; loads local image file if path exists on disk, or renders a rich styled document page preview placeholder containing the note title, file type (`PDF` / `Handwritten JPG`), and page number for seeded demo notes.
- *    - Lower Pane (Verified English OCR Text):
- *      - Header bar with `"Extracted English OCR Text"`, character count, `"${note.appliedObjectionPatchesCount} Owner-Approved Patches"` badge, and `"Spot a typo? Submit Objection"` action chip.
- *      - `SelectableText(note.ocrText)` tracking `_selectedSnippet` via `onSelectionChanged` so tapping `"Submit OCR Objection"` passes `_selectedSnippet` directly to `onSubmitObjectionWithSnippet`.
- *
- * IMPLEMENTATION CHECKLIST (TODO):
- * - [x] Implement `NoteSplitReaderView` with `ReaderViewMode` toggle, `InteractiveViewer` source pane, and `SelectableText` OCR pane.
- * - [x] Pass highlighted/selected OCR text snippet to `onSubmitObjectionWithSnippet`.
- * ============================================================================
- */
-
 import 'dart:io';
 import 'dart:math' as math;
 
@@ -82,7 +35,6 @@ class NoteSplitReaderView extends StatefulWidget {
 
 class _NoteSplitReaderViewState extends State<NoteSplitReaderView> {
   static const _maxZoom = 5.0;
-  static const Color _accentTeal = Color(0xFF007A91);
   final _zoom = TransformationController();
   var _mode = ReaderViewMode.splitView;
   var _page = 0;
@@ -170,7 +122,7 @@ class _NoteSplitReaderViewState extends State<NoteSplitReaderView> {
           text: text.substring(match.start, match.end),
           style: const TextStyle(
             color: AppColors.primaryNavy,
-            backgroundColor: AppColors.accentTurquoiseSurface,
+            backgroundColor: AppColors.accentSkySurface,
           ),
         ),
       );
@@ -282,14 +234,15 @@ class _NoteSplitReaderViewState extends State<NoteSplitReaderView> {
       child: AnimatedContainer(
         duration: kThemeChangeDuration,
         curve: Curves.easeOutCubic,
-        decoration: ShapeDecoration(
+        decoration: BoxDecoration(
           color: selected ? AppColors.cardSurface : Colors.transparent,
-          shape: RoundedRectangleBorder(
-            borderRadius: const BorderRadius.all(Radius.circular(9)),
-            side: selected
-                ? const BorderSide(color: AppColors.dividerBorder)
-                : BorderSide.none,
+          borderRadius: const BorderRadius.all(Radius.circular(9)),
+          border: Border.all(
+            color: selected ? const Color(0xFFBAE6FD) : Colors.transparent,
           ),
+          boxShadow: selected
+              ? AppColors.softCardShadows
+              : const <BoxShadow>[],
         ),
         child: Material(
           type: MaterialType.transparency,
@@ -306,7 +259,10 @@ class _NoteSplitReaderViewState extends State<NoteSplitReaderView> {
             child: ConstrainedBox(
               constraints: const BoxConstraints(minHeight: 34),
               child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 5),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 6,
+                  vertical: 5,
+                ),
                 child: Center(
                   child: Text(
                     label,
@@ -318,7 +274,9 @@ class _NoteSplitReaderViewState extends State<NoteSplitReaderView> {
                       color: selected
                           ? AppColors.primaryNavy
                           : AppColors.textSecondary,
-                      fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                      fontWeight: selected
+                          ? FontWeight.w700
+                          : FontWeight.w500,
                     ),
                   ),
                 ),
@@ -361,10 +319,11 @@ class _NoteSplitReaderViewState extends State<NoteSplitReaderView> {
                     child: Text(
                       'Page image ${_page + 1} of ${_paths.length}',
                       textAlign: TextAlign.center,
-                      style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                        color: AppColors.textPrimary,
-                        fontWeight: FontWeight.w600,
-                      ),
+                      style: Theme.of(context).textTheme.labelMedium
+                          ?.copyWith(
+                            color: AppColors.textPrimary,
+                            fontWeight: FontWeight.w600,
+                          ),
                     ),
                   ),
                 ),
@@ -398,7 +357,7 @@ class _NoteSplitReaderViewState extends State<NoteSplitReaderView> {
   );
 
   ButtonStyle get _textButtonStyle => TextButton.styleFrom(
-    foregroundColor: _accentTeal,
+    foregroundColor: AppColors.accentSky,
     minimumSize: const Size(0, 38),
     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
     tapTargetSize: MaterialTapTargetSize.padded,
@@ -412,7 +371,8 @@ class _NoteSplitReaderViewState extends State<NoteSplitReaderView> {
     final uri = Uri.tryParse(path);
     try {
       if (uri?.scheme == 'file') return FileImage(File.fromUri(uri!));
-      if (uri?.hasScheme != true || RegExp(r'^[A-Za-z]:[\\/]').hasMatch(path)) {
+      if (uri?.hasScheme != true ||
+          RegExp(r'^[A-Za-z]:[\\/]').hasMatch(path)) {
         return FileImage(File(path));
       }
     } on ArgumentError {
@@ -439,6 +399,8 @@ class _NoteSplitReaderViewState extends State<NoteSplitReaderView> {
       frameBuilder: (context, image, frame, _) {
         if (frame == null) {
           return const LinearProgressIndicator(
+            color: AppColors.accentSky,
+            backgroundColor: AppColors.elevatedSurface,
             semanticsLabel: 'Loading source image',
           );
         }
@@ -529,15 +491,18 @@ class _NoteSplitReaderViewState extends State<NoteSplitReaderView> {
             width: 48,
             height: 48,
             decoration: const BoxDecoration(
-              color: AppColors.elevatedSurface,
+              color: AppColors.accentSkySurface,
               borderRadius: BorderRadius.all(Radius.circular(13)),
+              border: Border.fromBorderSide(
+                BorderSide(color: Color(0xFFBAE6FD)),
+              ),
             ),
             child: Icon(
               note.fileType.requiresPdfRendering
                   ? Icons.picture_as_pdf_outlined
                   : Icons.image_not_supported_outlined,
               size: 24,
-              color: AppColors.textSecondary,
+              color: AppColors.accentSky,
             ),
           ),
           const SizedBox(height: 10),
@@ -589,16 +554,22 @@ class _NoteSplitReaderViewState extends State<NoteSplitReaderView> {
           children: [
             Text(
               '$_characters ${_characters == 1 ? 'character' : 'characters'}',
-              style: textTheme.bodySmall?.copyWith(color: AppColors.textMuted),
+              style: textTheme.bodySmall?.copyWith(
+                color: AppColors.textMuted,
+              ),
             ),
             Text(
               '•',
-              style: textTheme.bodySmall?.copyWith(color: AppColors.textMuted),
+              style: textTheme.bodySmall?.copyWith(
+                color: AppColors.textMuted,
+              ),
             ),
             Text(
               '$patches Owner-Approved ${patches == 1 ? 'Patch' : 'Patches'}',
               style: textTheme.bodySmall?.copyWith(
-                color: patches > 0 ? _accentTeal : AppColors.textMuted,
+                color: patches > 0
+                    ? AppColors.accentSky
+                    : AppColors.textMuted,
                 fontWeight: patches > 0 ? FontWeight.w600 : FontWeight.w500,
               ),
             ),
@@ -611,8 +582,8 @@ class _NoteSplitReaderViewState extends State<NoteSplitReaderView> {
               child: OutlinedButton.icon(
                 style: OutlinedButton.styleFrom(
                   foregroundColor: AppColors.primaryNavy,
-                  backgroundColor: AppColors.scaffoldBackground,
-                  side: const BorderSide(color: AppColors.dividerBorder),
+                  backgroundColor: AppColors.accentSkySurface,
+                  side: const BorderSide(color: Color(0xFFBAE6FD)),
                   minimumSize: const Size(0, 36),
                   padding: const EdgeInsets.symmetric(
                     horizontal: 12,
@@ -627,7 +598,11 @@ class _NoteSplitReaderViewState extends State<NoteSplitReaderView> {
                   ),
                 ),
                 onPressed: _submitObjection,
-                icon: const Icon(Icons.flag_outlined, size: 15),
+                icon: const Icon(
+                  Icons.flag_outlined,
+                  size: 15,
+                  color: AppColors.accentSky,
+                ),
                 label: const Text('Submit OCR Objection'),
               ),
             ),
@@ -670,43 +645,54 @@ class _NoteSplitReaderViewState extends State<NoteSplitReaderView> {
   ) {
     final textTheme = Theme.of(context).textTheme;
 
-    return Card(
-      margin: EdgeInsets.zero,
-      color: AppColors.cardSurface,
-      surfaceTintColor: Colors.transparent,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.all(Radius.circular(AppDimensions.radiusMD)),
-        side: BorderSide(color: AppColors.dividerBorder),
+    return DecoratedBox(
+      decoration: const BoxDecoration(
+        borderRadius: BorderRadius.all(
+          Radius.circular(AppDimensions.radiusMD),
+        ),
+        boxShadow: AppColors.softCardShadows,
       ),
-      child: Padding(
-        padding: const EdgeInsets.all(12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: 8,
-          children: [
-            Row(
-              children: [
-                Icon(icon, size: 17, color: _accentTeal),
-                const SizedBox(width: AppDimensions.spaceXS),
-                Expanded(
-                  child: Semantics(
-                    header: true,
-                    container: true,
-                    child: Text(
-                      title,
-                      style: textTheme.titleMedium?.copyWith(
-                        fontSize: 15,
-                        color: AppColors.textPrimary,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: -0.2,
+      child: Card(
+        elevation: 0,
+        margin: EdgeInsets.zero,
+        color: AppColors.cardSurface,
+        surfaceTintColor: Colors.transparent,
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.all(
+            Radius.circular(AppDimensions.radiusMD),
+          ),
+          side: BorderSide(color: AppColors.dividerBorder),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: 8,
+            children: [
+              Row(
+                children: [
+                  Icon(icon, size: 17, color: AppColors.accentSky),
+                  const SizedBox(width: AppDimensions.spaceXS),
+                  Expanded(
+                    child: Semantics(
+                      header: true,
+                      container: true,
+                      child: Text(
+                        title,
+                        style: textTheme.titleMedium?.copyWith(
+                          fontSize: 15,
+                          color: AppColors.textPrimary,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: -0.2,
+                        ),
                       ),
                     ),
                   ),
-                ),
-              ],
-            ),
-            ...children,
-          ],
+                ],
+              ),
+              ...children,
+            ],
+          ),
         ),
       ),
     );

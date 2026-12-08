@@ -1,44 +1,3 @@
-/*
- * ============================================================================
- * FILE: lib/features/note_upload/presentation/pages/ocr_processing_page.dart
- * OWNER: Developer 6 (Feature Screens & QA Lead)
- * PHASE: Phase 3 — Screens & App Wiring
- * ============================================================================
- *
- * PURPOSE:
- * Displays the live progress of `NoteUploadCubit.runOcrAndLanguageGate()` using
- * `OcrProgressIndicatorCard` (`pdfx` page rendering -> Google ML Kit Text
- * Recognition -> Google ML Kit Language ID) and automatically transitions to
- * `EnglishFilterResultPage` once complete.
- *
- * DEPENDS ON (Must be ready before implementing):
- * - `lib/core/constants/app_colors.dart`
- * - `lib/core/constants/app_dimensions.dart`
- * - `lib/core/router/route_names.dart`
- * - `lib/core/widgets/rota_wave_header.dart`
- * - `lib/features/note_upload/presentation/cubit/note_upload_cubit.dart`
- * - `lib/features/note_upload/presentation/cubit/note_upload_state.dart`
- * - `lib/features/note_upload/presentation/widgets/ocr_progress_indicator_card.dart`
- *
- * BUSINESS RULES ENFORCED:
- * - Rule 2 & Rule 3: Executes the on-device AI pipeline and routes both
- *   `englishValid` and `englishBlocked` outcomes to `RouteNames.englishFilterResultPath`.
- *
- * DETAILED IMPLEMENTATION SPECIFICATION:
- * 1. Create `class OcrProcessingPage extends StatefulWidget`:
- *    - In `initState()`, triggers `context.read<NoteUploadCubit>().runOcrAndLanguageGate()` if not already running.
- * 2. `BlocConsumer<NoteUploadCubit, NoteUploadState>`:
- *    - Listener:
- *      - When `state.status == NoteUploadStepStatus.englishValid || state.status == NoteUploadStepStatus.englishBlocked`, calls `context.pushReplacement(RouteNames.englishFilterResultPath)`.
- *      - When `state.status == NoteUploadStepStatus.error`, shows error `SnackBar` and pops back to `UploadNotePage`.
- *    - Builder:
- *      - Renders `RotaWaveHeader(title: 'Processing Lecture Note', subtitle: '100% On-Device Google ML Kit Pipeline')` and centered `OcrProgressIndicatorCard`.
- *
- * IMPLEMENTATION CHECKLIST (TODO):
- * - [ ] Implement `OcrProcessingPage` listening for `englishValid` / `englishBlocked` transitions.
- * ============================================================================
- */
-
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
@@ -157,7 +116,11 @@ class _OcrProcessingPageState extends State<OcrProcessingPage> {
 
     return DecoratedBox(
       decoration: const BoxDecoration(
-        color: AppColors.cardSurface,
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [Color(0xFFFFFFFF), Color(0xFFEAF4FC)],
+        ),
         border: Border(bottom: BorderSide(color: AppColors.dividerBorder)),
       ),
       child: Padding(
@@ -172,12 +135,15 @@ class _OcrProcessingPageState extends State<OcrProcessingPage> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                'Processing Lecture Note',
-                style: textTheme.headlineSmall?.copyWith(
-                  color: AppColors.textPrimary,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: -0.45,
+              Semantics(
+                header: true,
+                child: Text(
+                  'Processing Lecture Note',
+                  style: textTheme.headlineSmall?.copyWith(
+                    color: AppColors.textPrimary,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: -0.45,
+                  ),
                 ),
               ),
               const SizedBox(height: 3),
@@ -227,15 +193,47 @@ class _OcrProcessingPageState extends State<OcrProcessingPage> {
                                 isPdfSource: state.currentDraft?.isPdf ?? false,
                               ),
                               const SizedBox(height: 18),
-                              const Text(
-                                'Please wait while your lecture '
-                                'note is processed and its '
-                                'language is verified.',
-                                textAlign: TextAlign.center,
-                                style: TextStyle(
-                                  color: AppColors.textSecondary,
-                                  fontSize: 13,
-                                  height: 1.45,
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 14,
+                                  vertical: 12,
+                                ),
+                                decoration: const BoxDecoration(
+                                  color: AppColors.accentSkySurface,
+                                  borderRadius: BorderRadius.all(
+                                    Radius.circular(12),
+                                  ),
+                                  border: Border.fromBorderSide(
+                                    BorderSide(color: Color(0xFFBAE6FD)),
+                                  ),
+                                ),
+                                child: const Row(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    ExcludeSemantics(
+                                      child: Padding(
+                                        padding: EdgeInsets.only(top: 1),
+                                        child: Icon(
+                                          Icons.offline_bolt_outlined,
+                                          size: 18,
+                                          color: AppColors.accentSky,
+                                        ),
+                                      ),
+                                    ),
+                                    SizedBox(width: 10),
+                                    Expanded(
+                                      child: Text(
+                                        'Please wait while your lecture '
+                                        'note is processed and its '
+                                        'language is verified.',
+                                        style: TextStyle(
+                                          color: AppColors.textSecondary,
+                                          fontSize: 13,
+                                          height: 1.45,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
                                 ),
                               ),
                             ],

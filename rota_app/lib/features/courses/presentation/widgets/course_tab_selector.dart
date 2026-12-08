@@ -1,40 +1,3 @@
-/*
- * ============================================================================
- * FILE: lib/features/courses/presentation/widgets/course_tab_selector.dart
- * OWNER: Developer 2 (UI/UX & Design Lead)
- * PHASE: Phase 2 — Local Data Layer, Cubits, Feature Widgets
- * ============================================================================
- *
- * PURPOSE:
- * Renders the 3-segment custom pill tab selector (`Lecture Notes`, `Summary`,
- * `Discussions`) on `CourseDetailPage`.
- *
- * DEPENDS ON (Must be ready before implementing):
- * - `lib/core/constants/app_colors.dart`
- * - `lib/core/constants/app_dimensions.dart`
- * - `lib/features/courses/presentation/cubit/course_detail_state.dart`
- *
- * BUSINESS RULES ENFORCED:
- * - UI Identity Constraint: Dark Navy Blue active tab pill with white text and
- *   Turquoise count badges.
- *
- * DETAILED IMPLEMENTATION SPECIFICATION:
- * 1. Create `class CourseTabSelector extends StatelessWidget`:
- *    - Properties:
- *      - `final CourseDetailTab activeTab;`
- *      - `final int notesCount;`
- *      - `final int discussionsCount;`
- *      - `final ValueChanged<CourseDetailTab> onTabSelected;`
- * 2. Layout:
- *    - Rounded `AppColors.elevatedSurface` container holding 3 equal-width
- *      animated segment buttons for `CourseDetailTab.lectureNotes`,
- *      `CourseDetailTab.summary`, and `CourseDetailTab.discussions`.
- *
- * IMPLEMENTATION CHECKLIST (TODO):
- * - [x] Implement `CourseTabSelector` switching between `CourseDetailTab` values.
- * ============================================================================
- */
-
 import 'dart:ui' show SemanticsRole;
 
 import 'package:flutter/material.dart';
@@ -56,8 +19,6 @@ class CourseTabSelector extends StatelessWidget {
   final int notesCount;
   final int discussionsCount;
   final ValueChanged<CourseDetailTab> onTabSelected;
-
-  static const Color _accentTeal = Color(0xFF007A91);
 
   @override
   Widget build(BuildContext context) {
@@ -148,14 +109,13 @@ class CourseTabSelector extends StatelessWidget {
       child: AnimatedContainer(
         duration: kThemeChangeDuration,
         curve: Curves.easeOutCubic,
-        decoration: ShapeDecoration(
+        decoration: BoxDecoration(
           color: selected ? AppColors.cardSurface : Colors.transparent,
-          shape: RoundedRectangleBorder(
-            borderRadius: const BorderRadius.all(Radius.circular(9)),
-            side: selected
-                ? const BorderSide(color: AppColors.dividerBorder)
-                : BorderSide.none,
+          borderRadius: const BorderRadius.all(Radius.circular(9)),
+          border: Border.all(
+            color: selected ? const Color(0xFFBAE6FD) : Colors.transparent,
           ),
+          boxShadow: selected ? AppColors.softCardShadows : const <BoxShadow>[],
         ),
         child: Material(
           type: MaterialType.transparency,
@@ -206,13 +166,18 @@ class CourseTabSelector extends StatelessWidget {
                               ),
                               decoration: BoxDecoration(
                                 color: selected
-                                    ? AppColors.accentTurquoiseSurface
+                                    ? AppColors.accentSkySurface
                                     : AppColors.dividerBorder.withValues(
                                         alpha: 0.7,
                                       ),
                                 borderRadius: const BorderRadius.all(
                                   Radius.circular(AppDimensions.radiusPill),
                                 ),
+                                border: selected
+                                    ? Border.all(
+                                        color: const Color(0xFFBAE6FD),
+                                      )
+                                    : null,
                               ),
                               child: Text(
                                 count > 999 ? '999+' : '$count',
@@ -220,7 +185,7 @@ class CourseTabSelector extends StatelessWidget {
                                 style: textTheme.labelSmall?.copyWith(
                                   fontSize: 11,
                                   color: selected
-                                      ? _accentTeal
+                                      ? AppColors.accentSky
                                       : AppColors.textSecondary,
                                   fontWeight: FontWeight.w700,
                                 ),

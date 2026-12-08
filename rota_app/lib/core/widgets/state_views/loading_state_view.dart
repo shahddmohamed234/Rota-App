@@ -1,37 +1,3 @@
-/*
- * ============================================================================
- * FILE: lib/core/widgets/state_views/loading_state_view.dart
- * OWNER: Developer 2 (UI/UX & Design Lead)
- * PHASE: Phase 1 — Core Services, DTOs, Utils, Shared Widgets
- * ============================================================================
- *
- * PURPOSE:
- * Displays a consistent centered loading indicator with an optional status
- * subtitle while local Hive queries, `pdfx` conversions, or ML Kit OCR operations
- * are in progress.
- *
- * DEPENDS ON (Must be ready before implementing):
- * - `lib/core/constants/app_colors.dart`
- * - `lib/core/constants/app_dimensions.dart`
- *
- * BUSINESS RULES ENFORCED:
- * - UI Identity Constraint: Uses Turquoise (`AppColors.accentTurquoise`) spinner
- *   and Navy typography on clean light surfaces.
- *
- * DETAILED IMPLEMENTATION SPECIFICATION:
- * 1. Create `class LoadingStateView extends StatelessWidget`:
- *    - Properties:
- *      - `final String? message;`
- * 2. Layout:
- *    - `Center` widget containing a `Column(mainAxisSize: MainAxisSize.min)` with
- *      `CircularProgressIndicator(color: AppColors.accentTurquoise)` and, if
- *      `message != null`, a `Text(message!)` styled in `AppColors.textSecondary`.
- *
- * IMPLEMENTATION CHECKLIST (TODO):
- * - [ ] Implement `LoadingStateView` with optional descriptive message.
- * ============================================================================
- */
-
 import 'package:flutter/material.dart';
 
 import '../../constants/app_colors.dart';
@@ -39,9 +5,6 @@ import '../../constants/app_dimensions.dart';
 
 class LoadingStateView extends StatelessWidget {
   const LoadingStateView({super.key, this.message});
-
-  // Matches AppTheme’s focused input border and meets 3:1 on light surfaces.
-  static const _spinnerColor = Color(0xFF007A91);
 
   final String? message;
 
@@ -66,15 +29,9 @@ class LoadingStateView extends StatelessWidget {
                 width: 64,
                 height: 64,
                 decoration: BoxDecoration(
-                  color: AppColors.accentTurquoiseSurface.withValues(
-                    alpha: 0.75,
-                  ),
+                  color: AppColors.accentSkySurface,
                   borderRadius: const BorderRadius.all(Radius.circular(20)),
-                  border: Border.all(
-                    color: AppColors.accentTurquoiseLight.withValues(
-                      alpha: 0.45,
-                    ),
-                  ),
+                  border: Border.all(color: const Color(0xFFBAE6FD)),
                 ),
                 alignment: Alignment.center,
                 child: const SizedBox.square(
@@ -82,7 +39,7 @@ class LoadingStateView extends StatelessWidget {
                   child: CircularProgressIndicator(
                     strokeWidth: 2.8,
                     strokeCap: StrokeCap.round,
-                    color: _spinnerColor,
+                    color: AppColors.accentSky,
                   ),
                 ),
               ),

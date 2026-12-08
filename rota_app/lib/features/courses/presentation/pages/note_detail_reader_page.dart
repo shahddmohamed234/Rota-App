@@ -1,52 +1,3 @@
-/*
- * ============================================================================
- * FILE: lib/features/courses/presentation/pages/note_detail_reader_page.dart
- * OWNER: Developer 6 (Feature Screens & QA Lead)
- * PHASE: Phase 3 — Screens & App Wiring
- * ============================================================================
- *
- * PURPOSE:
- * Full-featured lecture note reader screen wrapping `NoteSplitReaderView` so
- * students can read the original Handwritten Image / PDF alongside the
- * searchable English OCR text, bookmark the note, or launch `SubmitObjectionPage`
- * to report an OCR recognition error.
- *
- * DEPENDS ON (Must be ready before implementing):
- * - `lib/core/constants/app_colors.dart`
- * - `lib/core/constants/app_dimensions.dart`
- * - `lib/core/router/route_names.dart`
- * - `lib/core/widgets/rota_primary_button.dart`
- * - `lib/core/widgets/state_views/error_state_view.dart`
- * - `lib/core/widgets/state_views/loading_state_view.dart`
- * - `lib/features/auth/presentation/cubit/auth_cubit.dart`
- * - `lib/features/courses/presentation/cubit/course_detail_cubit.dart`
- * - `lib/features/courses/presentation/cubit/course_detail_state.dart`
- * - `lib/features/courses/presentation/widgets/note_split_reader_view.dart`
- *
- * BUSINESS RULES ENFORCED:
- * - Rule 2 & Rule 3: Displays the file format (`Handwritten Image` or `PDF`),
- *   size in MB, and `"English Verified"` badge.
- * - Rule 4 (Human-in-the-Loop OCR Objections):
- *   - Any student can tap `"Submit OCR Objection"` (passing any highlighted text
- *     snippet via `extra` or query parameter to `/objections/submit/${note.id}`).
- *   - Displays whether the current user is the **Note Owner** (`note.ownerId == currentUser.id`)
- *     and how many OCR patches have been approved on this note.
- *
- * DETAILED IMPLEMENTATION SPECIFICATION:
- * 1. Create `class NoteDetailReaderPage extends StatefulWidget`:
- *    - Property: `final String noteId;`
- *    - In `initState()`, calls `context.read<CourseDetailCubit>().loadNoteDetail(noteId: widget.noteId, currentUserId: currentUserId)`.
- * 2. UI Layout:
- *    - `AppBar`: displays `note.courseCode` + `note.weekLabel`, bookmark toggle `IconButton`, and `"Objections"` badge button.
- *    - Note Metadata Bar: displays `note.title`, `"Owner: ${note.ownerName}"` (with `"Note Owner (You)"` Turquoise badge if owned by current user), `note.fileType.label`, and `"${note.fileSizeMB.toStringAsFixed(2)} MB"`.
- *    - `Expanded(child: NoteSplitReaderView(note: note, onSubmitObjectionWithSnippet: (snippet) => context.push('/objections/submit/${note.id}', extra: snippet)))`.
- *
- * IMPLEMENTATION CHECKLIST (TODO):
- * - [ ] Implement `NoteDetailReaderPage` loading `NoteEntity` via `CourseDetailCubit.loadNoteDetail`.
- * - [ ] Connect `NoteSplitReaderView` objection callback to `/objections/submit/:noteId`.
- * ============================================================================
- */
-
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
@@ -260,7 +211,6 @@ class _NoteDetailReaderPageState extends State<NoteDetailReaderPage> {
     }
   }
 
-  static const Color _accentTeal = Color(0xFF007A91);
   static const Color _verifiedText = Color(0xFF065F46);
 
   Widget _metaTag(
@@ -268,6 +218,7 @@ class _NoteDetailReaderPageState extends State<NoteDetailReaderPage> {
     String label,
     Color background, {
     required Color foreground,
+    Color? borderColor,
     IconData? icon,
     bool bold = false,
   }) {
@@ -276,6 +227,7 @@ class _NoteDetailReaderPageState extends State<NoteDetailReaderPage> {
       decoration: BoxDecoration(
         color: background,
         borderRadius: const BorderRadius.all(Radius.circular(7)),
+        border: borderColor == null ? null : Border.all(color: borderColor),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -307,83 +259,77 @@ class _NoteDetailReaderPageState extends State<NoteDetailReaderPage> {
     final fileMeta =
         '${note.fileType.label} • ${note.fileSizeMB.toStringAsFixed(2)} MB';
 
-    return Card(
-      margin: EdgeInsets.zero,
-      color: AppColors.cardSurface,
-      surfaceTintColor: Colors.transparent,
-      shape: const RoundedRectangleBorder(
+    return DecoratedBox(
+      decoration: const BoxDecoration(
         borderRadius: BorderRadius.all(Radius.circular(14)),
-        side: BorderSide(color: AppColors.dividerBorder),
+        boxShadow: AppColors.softCardShadows,
       ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(
-                  child: Text(
-                    note.title,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: textTheme.titleMedium?.copyWith(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: -0.28,
-                      height: 1.24,
-                      color: AppColors.textPrimary,
+      child: Card(
+        elevation: 0,
+        margin: EdgeInsets.zero,
+        color: AppColors.cardSurface,
+        surfaceTintColor: Colors.transparent,
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.all(Radius.circular(14)),
+          side: BorderSide(color: AppColors.dividerBorder),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: Text(
+                      note.title,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: textTheme.titleMedium?.copyWith(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: -0.28,
+                        height: 1.24,
+                        color: AppColors.textPrimary,
+                      ),
                     ),
                   ),
-                ),
-                if (isEnglishVerified) ...[
-                  const SizedBox(width: 8),
-                  _metaTag(
-                    context,
-                    'EN Verified',
-                    AppColors.successSurface,
-                    foreground: _verifiedText,
-                    icon: Icons.verified_outlined,
-                    bold: true,
-                  ),
+                  if (isEnglishVerified) ...[
+                    const SizedBox(width: 8),
+                    _metaTag(
+                      context,
+                      'EN Verified',
+                      AppColors.successSurface,
+                      foreground: _verifiedText,
+                      icon: Icons.verified_outlined,
+                      bold: true,
+                    ),
+                  ],
                 ],
-              ],
-            ),
-            const SizedBox(height: 6),
-            Wrap(
-              spacing: 6,
-              runSpacing: 4,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                Text(
-                  'Owner: ${note.ownerName}',
-                  style: textTheme.bodySmall?.copyWith(
-                    color: AppColors.textSecondary,
-                    fontWeight: FontWeight.w500,
+              ),
+              const SizedBox(height: 6),
+              Wrap(
+                spacing: 6,
+                runSpacing: 4,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  Text(
+                    'Owner: ${note.ownerName}',
+                    style: textTheme.bodySmall?.copyWith(
+                      color: AppColors.textSecondary,
+                      fontWeight: FontWeight.w500,
+                    ),
                   ),
-                ),
-                if (isOwner)
-                  _metaTag(
-                    context,
-                    'Note Owner (You)',
-                    AppColors.accentTurquoiseSurface,
-                    foreground: _accentTeal,
-                    bold: true,
-                  ),
-                Text(
-                  '•',
-                  style: textTheme.bodySmall?.copyWith(
-                    color: AppColors.textMuted,
-                  ),
-                ),
-                Text(
-                  fileMeta,
-                  style: textTheme.bodySmall?.copyWith(
-                    color: AppColors.textMuted,
-                  ),
-                ),
-                if (patches > 0) ...[
+                  if (isOwner)
+                    _metaTag(
+                      context,
+                      'Note Owner (You)',
+                      AppColors.accentSkySurface,
+                      foreground: AppColors.accentSky,
+                      borderColor: const Color(0xFFBAE6FD),
+                      bold: true,
+                    ),
                   Text(
                     '•',
                     style: textTheme.bodySmall?.copyWith(
@@ -391,16 +337,30 @@ class _NoteDetailReaderPageState extends State<NoteDetailReaderPage> {
                     ),
                   ),
                   Text(
-                    '$patches Owner-Approved ${patches == 1 ? 'Patch' : 'Patches'}',
+                    fileMeta,
                     style: textTheme.bodySmall?.copyWith(
-                      color: _accentTeal,
-                      fontWeight: FontWeight.w600,
+                      color: AppColors.textMuted,
                     ),
                   ),
+                  if (patches > 0) ...[
+                    Text(
+                      '•',
+                      style: textTheme.bodySmall?.copyWith(
+                        color: AppColors.textMuted,
+                      ),
+                    ),
+                    Text(
+                      '$patches Owner-Approved ${patches == 1 ? 'Patch' : 'Patches'}',
+                      style: textTheme.bodySmall?.copyWith(
+                        color: AppColors.accentSky,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
                 ],
-              ],
-            ),
-          ],
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -453,7 +413,11 @@ class _NoteDetailReaderPageState extends State<NoteDetailReaderPage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (_isBusy) const LinearProgressIndicator(),
+          if (_isBusy)
+            const LinearProgressIndicator(
+              color: AppColors.accentSky,
+              backgroundColor: AppColors.elevatedSurface,
+            ),
           _buildMetadataBar(context, note, userId),
           const SizedBox(height: AppDimensions.spaceXS),
           Expanded(
@@ -510,11 +474,20 @@ class _NoteDetailReaderPageState extends State<NoteDetailReaderPage> {
           return Scaffold(
             backgroundColor: AppColors.scaffoldBackground,
             appBar: AppBar(
-              backgroundColor: AppColors.cardSurface,
+              backgroundColor: Colors.transparent,
               foregroundColor: AppColors.textPrimary,
               surfaceTintColor: Colors.transparent,
               elevation: 0,
               scrolledUnderElevation: 0,
+              flexibleSpace: Container(
+                decoration: const BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [Color(0xFFFFFFFF), Color(0xFFEAF4FC)],
+                  ),
+                ),
+              ),
               title: Text(
                 note == null
                     ? 'Lecture Note'
@@ -539,7 +512,9 @@ class _NoteDetailReaderPageState extends State<NoteDetailReaderPage> {
                     isSaved
                         ? Icons.bookmark_rounded
                         : Icons.bookmark_border_rounded,
-                    color: isSaved ? _accentTeal : AppColors.primaryNavy,
+                    color: isSaved
+                        ? AppColors.accentSky
+                        : AppColors.primaryNavy,
                   ),
                   onPressed: canAct ? () => _toggleBookmark(note) : null,
                 ),
@@ -549,8 +524,8 @@ class _NoteDetailReaderPageState extends State<NoteDetailReaderPage> {
                     icon: Badge(
                       isLabelVisible:
                           (note?.appliedObjectionPatchesCount ?? 0) > 0,
-                      backgroundColor: AppColors.primaryNavy,
-                      textColor: AppColors.textOnNavy,
+                      backgroundColor: AppColors.accentSky,
+                      textColor: Colors.white,
                       label: Text('${note?.appliedObjectionPatchesCount ?? 0}'),
                       child: const Icon(
                         Icons.report_outlined,
